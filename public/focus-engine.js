@@ -48,6 +48,7 @@ export function patchDraft(s,patch){
 }
 export function validateActual(input){
  const values=E.validateSetInput(input);
+ values.kg=Number(values.kg.toFixed(4));for(const key of ['rir','rpe'])if(values[key]!=null)values[key]=Number(values[key].toFixed(2));
  if(input.pain===''||input.pain==null)values.pain=null;
  return values;
 }

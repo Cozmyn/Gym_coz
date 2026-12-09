@@ -15,7 +15,7 @@ export function initialAccount(){
  // Preserve stage-one data in its original local-only profile.
  if(!selection&&!read(selectionKey)&&hasLocal(read(guestKey))){selection={kind:'guest'};try{write(selectionKey,selection)}catch{}}
  const envelope=selection?.kind==='account'?read(memberKey(selection.id)):null;
- return {selection,envelope,state:selection?.kind==='account'?envelope?.state:read(guestKey),handoff:!!envelope?.handoff};
+ return {selection,envelope,state:selection?.kind==='account'?envelope?.state:selection?.kind==='guest'?read(guestKey):null,handoff:!!envelope?.handoff};
 }
 export function createAccountClient({initial,getState,applyState,report,canAdopt}){
  const selection=initial.selection;let envelope=initial.envelope,serial=initial.state?JSON.stringify(initial.state):null,running=false,scheduled=null,status='',conflict=!!envelope?.conflict,remote=null,stopped=false,blocked=false,storageOK=true;
@@ -85,7 +85,7 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
   stopped=true;clearTimeout(scheduled);
   try{
    if(envelope?.dirty||conflict){stopped=false;const ok=await flush();stopped=true;if(!ok||envelope.dirty||conflict)throw err('Există date nesincronizate. Sincronizează sau rezolvă conflictul înainte de deconectare.')}
-   await request('auth/logout','POST',{});
+   await request('auth/logout','POST',{userId:selection.id});
    localStorage.removeItem(memberKey(selection.id));write(selectionKey,{kind:'signedout'});location.reload();
   }catch(e){stopped=false;throw e}
  }
@@ -110,5 +110,5 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
   window.addEventListener('storage',e=>{if(e.key===selectionKey&&!sameSelection(selection,selected())){stopped=true;publish('Contul a fost schimbat în altă filă. Reîncarcă pagina.')}else if(e.key===memberKey(selection.id)){stopped=true;blocked=true;publish('Cont deschis în altă filă. Reîncarcă pagina înainte de sincronizare.')}});
   setInterval(()=>{if(!running&&!conflict&&!stopped)flush()},30000);
  }
- return {selection,member,save,start,flush,login,guest,logout,inspectConflict,resolve,markHandoffDone,exportLocal:()=>download(getState()),get status(){return status},get dirty(){return !!envelope?.dirty},get conflict(){return conflict}};
+ return {selection,member,save,start,flush,login,guest,logout,inspectConflict,resolve,markHandoffDone,exportLocal:()=>download(getState()),exportGuest:()=>download(read(guestKey)||getState(),'gym-local'),get status(){return status},get dirty(){return !!envelope?.dirty},get conflict(){return conflict}};
 }
