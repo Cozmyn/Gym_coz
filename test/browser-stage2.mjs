@@ -1,6 +1,6 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import mysql from 'mysql2/promise';
+import {createPool} from '../src/database.js';
 const browser=await chromium.launch();
 const context=await browser.newContext({viewport:{width:360,height:640},isMobile:true,hasTouch:true,deviceScaleFactor:1});
 const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -47,7 +47,7 @@ try{
  await page.waitForFunction(()=>document.querySelector('#journalSync').textContent.startsWith('Sincronizat'),{},{timeout:20000});
  const state=await page.evaluate(()=>fetch('./api/state').then(r=>r.json()));
  assert.equal(state.state.history[0].logs.length,2);assert.equal(state.state.history[0].logs[1].kg,47.5);
- const db=await mysql.createConnection({host:process.env.DB_HOST,port:Number(process.env.DB_PORT),user:process.env.DB_USER,password:process.env.DB_PASSWORD,database:process.env.DB_NAME});try{const [rows]=await db.execute('SELECT COUNT(*) AS n,SUM(weight_kg*reps) AS volume FROM workout_sets WHERE user_id=?',[state.user.id]);assert.equal(Number(rows[0].n),2);assert.equal(Number(rows[0].volume),955)}finally{await db.end()}
+ const db=createPool();try{const [rows]=await db.execute('SELECT COUNT(*) AS n,SUM(weight_kg*reps) AS volume FROM workout_sets WHERE user_id=?',[state.user.id]);assert.equal(Number(rows[0].n),2);assert.equal(Number(rows[0].volume),955)}finally{await db.end()}
  await page.locator('[data-nav=home]').click();await page.locator('#homeAccount').click();await page.screenshot({path:'account.png',fullPage:true});await page.locator('#accountLogout').click();await page.locator('#account').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('#memberActions').hidden===false);
  const second=await browser.newContext({viewport:{width:390,height:844}}),p2=await second.newPage();await p2.goto(origin);await p2.locator('#accountEmail').fill(email);await p2.locator('#accountPassword').fill(password);await p2.locator('#accountSubmit').click();await p2.locator('#home').waitFor({state:'visible'});await p2.locator('#openJournal').click();assert.match(await p2.locator('#journalList').innerText(),/955 kg/);await second.close();
  assert.deepEqual(errors,[]);

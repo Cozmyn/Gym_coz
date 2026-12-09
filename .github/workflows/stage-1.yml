@@ -29,6 +29,7 @@ jobs:
       DB_PASSWORD: gym_test_password
       DB_NAME: gym_test
       TEST_MYSQL: 1
+      DB_ALLOW_LOCAL_KEY_RETRIEVAL: '1'
       APP_ORIGIN: http://localhost:3000
       SIGNUP_TOKEN: ci-invite-not-production-2026
     steps:
