@@ -1,0 +1,65 @@
+CREATE TABLE IF NOT EXISTS users (
+ id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ email VARCHAR(254) NOT NULL UNIQUE,
+ password_hash VARCHAR(255) CHARACTER SET ascii NOT NULL,
+ created_at BIGINT UNSIGNED NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS login_sessions (
+ token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ expires_at BIGINT UNSIGNED NOT NULL,
+ INDEX login_expiry (expires_at),
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS account_state (
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ revision BIGINT UNSIGNED NOT NULL DEFAULT 0,
+ snapshot LONGTEXT NOT NULL,
+ updated_at BIGINT UNSIGNED NOT NULL,
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS workouts (
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ workout_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ program CHAR(1) NOT NULL,
+ title VARCHAR(120) NOT NULL,
+ status VARCHAR(16) NOT NULL,
+ started_at BIGINT UNSIGNED NOT NULL,
+ finished_at BIGINT UNSIGNED NULL,
+ journal_date DATE NULL,
+ duration_seconds INT UNSIGNED NULL,
+ notes TEXT NOT NULL,
+ archived TINYINT(1) NOT NULL DEFAULT 0,
+ digest CHAR(64) CHARACTER SET ascii NOT NULL,
+ PRIMARY KEY (user_id,workout_id),
+ INDEX workout_dates (user_id,started_at),
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS workout_sets (
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ workout_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ set_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ exercise_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ exercise_name VARCHAR(120) NOT NULL,
+ slot_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ set_number SMALLINT UNSIGNED NOT NULL,
+ weight_kg DECIMAL(10,4) UNSIGNED NOT NULL,
+ reps SMALLINT UNSIGNED NOT NULL,
+ rir DECIMAL(5,2) NULL,
+ rpe DECIMAL(5,2) NULL,
+ pain TINYINT UNSIGNED NULL,
+ notes TEXT NOT NULL,
+ performed_at BIGINT UNSIGNED NOT NULL,
+ confirmed_at BIGINT UNSIGNED NULL,
+ work_started_at BIGINT UNSIGNED NULL,
+ work_ended_at BIGINT UNSIGNED NULL,
+ rest_seconds INT UNSIGNED NULL,
+ PRIMARY KEY (user_id,workout_id,set_id),
+ UNIQUE KEY unique_workout_set (user_id,workout_id,slot_id,set_number),
+ INDEX exercise_history (user_id,exercise_id,performed_at),
+ FOREIGN KEY (user_id,workout_id) REFERENCES workouts(user_id,workout_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

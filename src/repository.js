@@ -1,0 +1,27 @@
+import {digest} from './security.js';
+import {transaction} from './database.js';
+import {emptyState} from './validate.js';
+export async function register(pool,user){await transaction(pool,async c=>{await c.execute('INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)',[user.id,user.email,user.hash,Date.now()]);await c.execute('INSERT INTO account_state (user_id,revision,snapshot,updated_at) VALUES (?,0,?,?)',[user.id,JSON.stringify(emptyState()),Date.now()])})}
+export async function readState(pool,user){const [rows]=await pool.execute('SELECT revision,snapshot,updated_at FROM account_state WHERE user_id=?',[user]);if(!rows.length)throw Error('Missing account state');return {revision:Number(rows[0].revision),state:JSON.parse(rows[0].snapshot),updatedAt:Number(rows[0].updated_at)}}
+export async function writeState(pool,user,expected,state){return transaction(pool,async c=>{
+ const [rows]=await c.execute('SELECT revision,snapshot,updated_at FROM account_state WHERE user_id=? FOR UPDATE',[user]);
+ if(!rows.length)throw Error('Missing account state');
+ const row=rows[0],current=Number(row.revision),encoded=JSON.stringify(state);
+ if(row.snapshot===encoded)return {revision:current,updatedAt:Number(row.updated_at)};
+ if(current!==expected)return {conflict:true,revision:current};
+ const now=Date.now(),workouts=[...state.history,...(state.session?[state.session]:[])];
+ const [old]=await c.execute('SELECT workout_id,digest FROM workouts WHERE user_id=?',[user]),oldMap=new Map(old.map(w=>[w.workout_id,w.digest]));
+ for(const w of workouts){
+  const hash=digest(JSON.stringify(w));if(oldMap.get(w.id)===hash){oldMap.delete(w.id);continue}
+  oldMap.delete(w.id);
+  await c.execute('INSERT INTO workouts (user_id,workout_id,program,title,status,started_at,finished_at,journal_date,duration_seconds,notes,archived,digest) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE program=VALUES(program),title=VALUES(title),status=VALUES(status),started_at=VALUES(started_at),finished_at=VALUES(finished_at),journal_date=VALUES(journal_date),duration_seconds=VALUES(duration_seconds),notes=VALUES(notes),archived=VALUES(archived),digest=VALUES(digest)',[user,w.id,w.program,w.title||'Workout '+w.program,w.status,w.start,w.finished??null,w.journalDate??null,w.durationSeconds??null,w.notes??'',w.archived?1:0,hash]);
+  await c.execute('DELETE FROM workout_sets WHERE user_id=? AND workout_id=?',[user,w.id]);
+  if(w.logs.length){
+   const values=w.logs.map(l=>[user,w.id,l.id,l.exercise,l.name,l.slot,l.number,l.kg,l.reps,l.rir??null,l.rpe??null,l.pain??null,l.notes??'',l.timestamp,l.confirmedAt??null,l.workStartedAt??null,l.workEndedAt??null,l.restActual??null]);
+   for(let i=0;i<values.length;i+=200)await c.query('INSERT INTO workout_sets (user_id,workout_id,set_id,exercise_id,exercise_name,slot_id,set_number,weight_kg,reps,rir,rpe,pain,notes,performed_at,confirmed_at,work_started_at,work_ended_at,rest_seconds) VALUES ?', [values.slice(i,i+200)]);
+  }
+ }
+ for(const id of oldMap.keys())await c.execute('DELETE FROM workouts WHERE user_id=? AND workout_id=?',[user,id]);
+ await c.execute('UPDATE account_state SET revision=?,snapshot=?,updated_at=? WHERE user_id=?',[current+1,encoded,now,user]);
+ return {revision:current+1,updatedAt:now};
+})}
