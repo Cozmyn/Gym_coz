@@ -1,5 +1,16 @@
 # GYM COMMAND CENTER
 
-Aplicație personală de fitness, în română, pentru hosting propriu. Implementarea inițială folosește PHP 8.2+, PDO MySQL/MariaDB și un frontend PWA fără dependențe de runtime Node.
+Aplicație personală de fitness în limba română. Ramura `step-1-live-workout` conține prima etapă, propusă spre aprobare înainte de integrare în `main`.
 
-Nu publicați date personale, fișierul config.php sau backupuri în acest repository public. Consultați docs/INSTALL.md și docs/TESTING.md.
+## Pornire locală
+
+Node.js 22+; fără dependențe externe în etapa 1.
+
+```sh
+npm test
+npm start
+```
+
+Deschide http://localhost:3000. Pentru cPanel, vezi [docs/STEP-1.md](docs/STEP-1.md).
+
+Datele sunt salvate local în browser; autentificarea, baza de date și sincronizarea sunt etapa 2. Nu publica date personale, secrete sau backupuri în repository.
