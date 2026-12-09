@@ -1,5 +1,6 @@
 import * as E from '../public/engine.js';
 import * as F from '../public/focus-engine.js';
+import {validProgramId,normalizeProgram} from '../public/programs.js';
 export class BadInput extends Error{constructor(message,status=400){super(message);this.status=status}}
 const fail=m=>{throw new BadInput(m)};
 const object=(x)=>x&&typeof x==='object'&&!Array.isArray(x);
@@ -15,7 +16,7 @@ function timerFields(v){return object(v)&&int(v.work,0,3600)&&int(v.rest,0,1800)
 function targets(v){return int(v.sets,1,30)&&int(v.min,1,500)&&int(v.max,v.min,500)}
 function validActual(l){return number(l.kg,0,2000)&&int(l.reps,1,500)&&optional(l.rir,v=>number(v,0,10))&&optional(l.rpe,v=>number(v,0,10))&&optional(l.pain,v=>int(v,0,10))&&string(l.notes??'',1000)}
 function validateWorkout(w,active){
- if(!object(w)||!id(w.id)||!['A','B'].includes(w.program)||!epoch(w.start)||!optional(w.finished,epoch)||!optional(w.title,v=>string(v,120))||!optional(w.notes,v=>string(v,3000))||!optional(w.journalDate,date)||!optional(w.durationSeconds,v=>int(v,0,31536000))||!optional(w.archived,v=>typeof v==='boolean')||!Array.isArray(w.items)||!w.items.length||w.items.length>60||!Array.isArray(w.logs)||w.logs.length>1800)fail('Sesiune invalidă.');
+ if(!object(w)||!id(w.id)||!validProgramId(w.program)||!optional(w.programName,v=>string(v,80))||!epoch(w.start)||!optional(w.finished,epoch)||!optional(w.title,v=>string(v,120))||!optional(w.notes,v=>string(v,3000))||!optional(w.journalDate,date)||!optional(w.durationSeconds,v=>int(v,0,31536000))||!optional(w.archived,v=>typeof v==='boolean')||!Array.isArray(w.items)||!w.items.length||w.items.length>60||!Array.isArray(w.logs)||w.logs.length>1800)fail('Sesiune invalidă.');
  if(active?w.status!=='active'||w.finished!=null||w.archived===true:!['completed','partial'].includes(w.status)||w.finished==null||w.finished<w.start)fail('Starea sesiunii este invalidă.');
  const slots=new Map();
  for(const e of w.items){const known=library.get(e?.id);if(!object(e)||!known||e.name!==known.name||!id(e.key)||slots.has(e.key)||!timerFields(e)||!targets(e)||typeof e.skipped!=='boolean'||!string(e.muscles,120)||!string(e.equipment,120)||!string(e.ro,120)||!string(e.pose,40)||typeof e.perSide!=='boolean')fail('Exercițiu invalid.');slots.set(e.key,e)}
@@ -32,10 +33,11 @@ function validateWorkout(w,active){
   if(w.draft!=null){const d=w.draft;if(!object(d)||!['kg','reps','rir','rpe','pain','notes'].every(k=>d[k]==null||typeof d[k]==='number'&&Number.isFinite(d[k])||string(d[k],1000)))fail('Valori provizorii invalide.')}
  }
 }
-export function emptyState(){return {session:null,history:[],prefs:{sound:true,voice:false,vibrate:true,wake:true},standard:{...F.defaults},configs:{}}}
+export function emptyState(){return {session:null,history:[],prefs:{sound:true,voice:false,vibrate:true,wake:true},standard:{...F.defaults},configs:{},programs:[]}}
 export function validateState(s){
  if(!object(s)||!Array.isArray(s.history)||s.history.length>10000||!timerFields(s.standard)||!object(s.prefs)||!['sound','voice','vibrate','wake'].every(k=>typeof s.prefs[k]==='boolean')||!object(s.configs)||Object.keys(s.configs).length>100)fail('Date de sincronizare invalide.');
- for(const [k,v] of Object.entries(s.configs))if(!/^[AB]:ex(?:[0-9]|10)$/.test(k)||!timerFields(v)||!targets(v))fail('Setări exercițiu invalide.');
+ for(const [k,v] of Object.entries(s.configs))if(!/^[AB]:ex(?:[0-9]|1[0-9]|2[0-4])$/.test(k)||!timerFields(v)||!targets(v))fail('Setări exercițiu invalide.');
+ if(s.programs!==undefined){if(!Array.isArray(s.programs)||s.programs.length>100)fail('Programe invalide.');const programIds=new Set();for(const p of s.programs){let clean;try{clean=normalizeProgram(p)}catch(e){fail(e.message)}if(programIds.has(clean.id))fail('Program duplicat.');programIds.add(clean.id)}}
  const ids=new Set();
  for(const w of s.history){validateWorkout(w,false);if(ids.has(w.id))fail('Sesiune duplicată.');ids.add(w.id)}
  if(s.session!=null){validateWorkout(s.session,true);if(ids.has(s.session.id))fail('Sesiune activă duplicată.')}

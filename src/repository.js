@@ -8,7 +8,7 @@ export async function writeState(pool,user,expected,state){return transaction(po
  if(!rows.length)throw Error('Missing account state');
  const row=rows[0],current=Number(row.revision),encoded=JSON.stringify(state);
  if(row.snapshot===encoded)return {revision:current,updatedAt:Number(row.updated_at)};
- if(current!==expected)return {conflict:true,revision:current};
+ if(current!==expected||state.programs===undefined&&JSON.parse(row.snapshot).programs?.length)return {conflict:true,revision:current};
  const now=Date.now(),workouts=[...state.history,...(state.session?[state.session]:[])];
  const [old]=await c.execute('SELECT workout_id,digest FROM workouts WHERE user_id=?',[user]),oldMap=new Map(old.map(w=>[w.workout_id,w.digest]));
  for(const w of workouts){

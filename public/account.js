@@ -3,8 +3,8 @@ function read(key){try{return JSON.parse(localStorage.getItem(key))}catch{return
 function write(key,value){localStorage.setItem(key,JSON.stringify(value))}
 function selected(){const value=read(selectionKey);return value?.kind==='guest'||value?.kind==='account'&&typeof value.id==='string'&&typeof value.email==='string'?value:null}
 function sameSelection(a,b){return a?.kind===b?.kind&&(a?.kind!=='account'||a.id===b.id)}
-function hasLocal(s){return !!(s?.session||s?.history?.length||Object.keys(s?.configs||{}).length)}
-function isEmpty(s){return !s?.session&&!s?.history?.length}
+function hasLocal(s){return !!(s?.session||s?.history?.length||s?.programs?.length||Object.keys(s?.configs||{}).length)}
+function isEmpty(s){return !s?.session&&!s?.history?.length&&!s?.programs?.length}
 function err(message,status=0){const e=new Error(message);e.status=status;return e}
 async function request(path,method='GET',body){let response;try{response=await fetch('./api/'+path,{method,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Gym-Request':'1'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(12000)})}catch{throw err('Conexiune indisponibilă. Datele locale rămân salvate.')}
  let payload;try{payload=await response.json()}catch{throw err('Server indisponibil.',response.status)}

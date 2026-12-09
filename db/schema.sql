@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS account_state (
 CREATE TABLE IF NOT EXISTS workouts (
  user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  workout_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
- program CHAR(1) NOT NULL,
+ program VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  title VARCHAR(120) NOT NULL,
  status VARCHAR(16) NOT NULL,
  started_at BIGINT UNSIGNED NOT NULL,
