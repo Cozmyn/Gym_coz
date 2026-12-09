@@ -15,10 +15,10 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
-      - run: node --check public/app.js && node --check public/sw.js
+      - run: node --check public/app.js && node --check public/focus-engine.js && node --check public/sw.js
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
-      - name: Browser smoke
+      - name: Browser focus mode
         run: |
           npm start > /tmp/gym-server.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://localhost:3000/health && break; sleep 1; done
@@ -28,39 +28,48 @@ jobs:
           const browser=await chromium.launch();
           const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
           const errors=[];
-          page.on('pageerror', e=>errors.push(e.message));
+          page.on('pageerror',e=>errors.push(e.message));
           await page.goto('http://localhost:3000');
+          await page.locator('#homeSettings').click();
+          await page.locator('#std_work').fill('2');
+          await page.locator('#std_rest').fill('3');
+          await page.locator('#std_transition').fill('2');
+          await page.locator('#dialogSave').click();
           await page.locator('[data-program=A]').click();
+          assert.equal(await page.locator('#phase').innerText(),'PREGĂTIT');
+          assert.equal(await page.locator('#exercisePhoto').evaluate(img=>img.complete && img.naturalWidth>0),true);
+          await page.locator('#mainAction').click();
+          await page.waitForFunction(()=>document.querySelector('#phase').textContent==='PAUZĂ');
+          await page.waitForFunction(()=>document.querySelector('#phase').textContent==='CONFIRMĂ SERIA');
+          assert.equal(await page.locator('#save').isVisible(),true);
+          await page.reload();
+          await page.waitForFunction(()=>document.querySelector('#phase').textContent==='CONFIRMĂ SERIA');
           await page.locator('#kg').fill('40');
           await page.locator('#reps').fill('12');
+          await page.screenshot({path:'focus-rest.png'});
           await page.locator('#save').click();
-          await page.waitForFunction(()=>document.querySelector('#phase').textContent==='PAUZĂ ÎNTRE SERII');
-          await page.reload();
-          await page.waitForFunction(()=>document.querySelector('#phase').textContent==='PAUZĂ ÎNTRE SERII');
-          assert.match(await page.locator('#logs').innerText(),/40 kg/);
-          assert.equal(await page.locator('#exercisePhoto').evaluate(img=>img.complete && img.naturalWidth>0),true);
-          await page.locator('#frame').click();
-          assert.match(await page.locator('#exercisePhoto').getAttribute('src'),/ex0-1.jpg/);
-          await page.locator('#logs button').first().click();
-          await page.locator('#editKg').fill('42.5');
-          await page.locator('#dialogForm button[type=submit]').click();
-          assert.match(await page.locator('#sessionVolume').innerText(),/510/);
-          assert.match(await page.locator('#logs').innerText(),/42,5 kg/);
-          await page.screenshot({path:'stage-1-preview.png',fullPage:true});
-          await page.locator('#skipTimer').click();
-          assert.equal(await page.locator('#series').innerText(),'Seria 2 / 2');
-          await page.locator('#kg').fill('45');
-          await page.locator('#reps').fill('10');
-          await page.locator('#save').click();
-          assert.match(await page.locator('#sessionVolume').innerText(),/960/);
-          await page.locator('#skipTimer').click();
-          assert.equal(await page.locator('#exercise').innerText(),'Chest Supported Row');
+          await page.waitForFunction(()=>document.querySelector('#phase').textContent==='EXECUȚIE');
+          await page.waitForFunction(()=>document.querySelector('#phase').textContent==='TRANZIȚIE');
+          await page.locator('#same').click();
+          await page.waitForFunction(()=>document.querySelector('#exercise').textContent==='Chest Supported Row');
+          assert.equal(await page.locator('#phase').innerText(),'EXECUȚIE');
+          await page.setViewportSize({width:360,height:640});
+          await page.waitForFunction(()=>document.querySelector('#quickLog').hidden===false);
+          const layout=await page.locator('#live').evaluate(el=>({h:el.clientHeight,scroll:el.scrollHeight,bottom:el.querySelector('#save').getBoundingClientRect().bottom,vh:innerHeight}));
+          assert.ok(layout.scroll<=layout.h+1,JSON.stringify(layout));
+          assert.ok(layout.bottom<=layout.vh,JSON.stringify(layout));
+          await page.screenshot({path:'focus-small-screen.png'});
+          const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-command-v1')).session);
+          assert.equal(state.logs.length,2);
+          assert.equal(state.logs[0].kg,40);assert.equal(state.logs[1].reps,12);
           assert.deepEqual(errors,[]);
           await browser.close();
           JS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stage-1-preview
-          path: stage-1-preview.png
+          name: focus-preview
+          path: |
+            focus-rest.png
+            focus-small-screen.png
           if-no-files-found: ignore
