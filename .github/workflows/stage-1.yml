@@ -1,7 +1,7 @@
-name: Stage 3 validation
+name: Stage 4 validation
 on:
   push:
-    branches: [step-3-library-programs, main]
+    branches: [step-4-analytics, main]
   pull_request:
     branches: [main]
 permissions:
@@ -41,7 +41,7 @@ jobs:
       - run: npm run db:init
       - run: node test/migration-stage3.mjs
       - run: npm test
-      - run: node --check public/app.js && node --check public/account.js && node --check public/journal.js && node --check public/sw.js && node --check public/library-ui.js && node --check public/programs.js
+      - run: node --check public/app.js && node --check public/account.js && node --check public/journal.js && node --check public/sw.js && node --check public/library-ui.js && node --check public/programs.js && node --check public/analytics.js && node --check public/analytics-ui.js && node --check public/export.js
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
       - name: Browser focus, offline sync, calendar and edit
@@ -50,10 +50,12 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://localhost:3000/health && break; sleep 1; done
           node test/browser-stage2.mjs
           node test/browser-stage3.mjs
+          node test/browser-stage4.mjs
+          python3 test/verify-export.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stage-3-previews
+          name: stage-4-previews
           path: |
             focus-rest.png
             journal.png
@@ -64,4 +66,10 @@ jobs:
             programs.png
             program-editor.png
             custom-focus.png
+            analytics-overview.png
+            analytics-exercise.png
+            analytics-body.png
+            analytics-export.png
+            analytics-test.xlsx
+            analytics-test.csv
           if-no-files-found: ignore
