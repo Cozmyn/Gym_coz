@@ -1,4 +1,6 @@
-import test from 'node:test';import assert from 'node:assert/strict';import http from 'node:http';import {randomUUID} from 'node:crypto';import {createPool,initialize} from '../src/database.js';import {createApi} from '../src/api.js';import * as F from '../public/focus-engine.js';
+import test from 'node:test';import assert from 'node:assert/strict';import http from 'node:http';import {randomUUID,scryptSync} from 'node:crypto';
+import {resetPassword} from '../src/reset-password.js';
+import {consumeLimit} from '../src/rate-limit.js';import {createPool,initialize} from '../src/database.js';import {createApi} from '../src/api.js';import * as F from '../public/focus-engine.js';
 test('real MySQL: auth, isolation, atomic sync, idempotency, conflicts and normalized sets',{skip:process.env.TEST_MYSQL!=='1',timeout:60000},async t=>{
  const pool=createPool();await initialize(pool);
  let api;const server=http.createServer((req,res)=>api(req,res,new URL(req.url,'http://localhost')));
@@ -26,7 +28,10 @@ test('real MySQL: auth, isolation, atomic sync, idempotency, conflicts and norma
  write.revision=1;assert.equal((await call('state','PUT',write,a.cookie)).status,200);
  const [edited]=await pool.execute('SELECT COUNT(*) AS n,SUM(weight_kg*reps) AS volume FROM workout_sets WHERE user_id=?',[a.payload.user.id]);assert.equal(Number(edited[0].n),2);assert.equal(Number(edited[0].volume),955);
  const invalid=structuredClone(write);invalid.revision=2;invalid.state.history[0].logs[0].reps=0;assert.equal((await call('state','PUT',invalid,a.cookie)).status,400);assert.equal((await call('state','GET',undefined,a.cookie)).payload.revision,2);
- const login=await call('auth/login','POST',{email:a.payload.user.email,password});assert.equal(login.status,200);assert.equal(login.payload.state.history.length,1);
+ const salt='1234567890abcdef1234567890abcdef',legacy='scrypt-v1:'+salt+':'+scryptSync(password,salt,64,{N:32768,r:8,p:1,maxmem:64*1024*1024}).toString('hex');await pool.execute('UPDATE users SET password_hash=? WHERE id=?',[legacy,a.payload.user.id]);
+ const login=await call('auth/login','POST',{email:a.payload.user.email,password});assert.equal(login.status,200);assert.equal(login.payload.state.history.length,1);const [hashes]=await pool.execute('SELECT password_hash FROM users WHERE id=?',[a.payload.user.id]);assert.match(hashes[0].password_hash,/^scrypt-v2:/);
  assert.equal((await call('auth/login','POST',{email:a.payload.user.email,password:'wrong'})).status,401);
  assert.equal((await call('auth/logout','POST',{},login.cookie)).status,200);assert.equal((await call('state','GET',undefined,login.cookie)).status,401);
+ const recoveryPassword='recovery-test-password-2026';assert.ok(await resetPassword(pool,a.payload.user.email,recoveryPassword));assert.equal((await call('state','GET',undefined,a.cookie)).status,401);assert.equal((await call('auth/login','POST',{email:a.payload.user.email,password})).status,401);const recovered=await call('auth/login','POST',{email:a.payload.user.email,password:recoveryPassword});assert.equal(recovered.status,200);assert.equal(recovered.payload.state.history.length,1);
+ const key='test-'+randomUUID(),now=Date.now();assert.equal(await consumeLimit(pool,key,2,1000,now),true);assert.equal(await consumeLimit(pool,key,2,1000,now+1),true);assert.equal(await consumeLimit(pool,key,2,1000,now+2),false);assert.equal(await consumeLimit(pool,key,2,1000,now+1001),true);
 });

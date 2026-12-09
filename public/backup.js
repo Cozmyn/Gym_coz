@@ -9,7 +9,7 @@ export function parseBackup(text){
  const s=file.state;
  if(s.session)throw Error('Backupul conține o sesiune activă. Finalizează sesiunea pe dispozitivul original și exportă din nou.');
  // Reconstruct only the recognized account fields; validate before any write.
- const defaults=emptyState(),state={session:null,history:s.history,prefs:s.prefs,standard:s.standard,configs:s.configs,programs:s.programs??[],measurements:s.measurements??[]};
+ const state={session:null,history:s.history,prefs:s.prefs,standard:s.standard,configs:s.configs,programs:s.programs??[],measurements:s.measurements??[]};
  validateState(state);if(new TextEncoder().encode(JSON.stringify(state)).length>MAX_SYNC_STATE)throw Error('Backupul depășește limita actuală de sincronizare.');
  return state;
 }

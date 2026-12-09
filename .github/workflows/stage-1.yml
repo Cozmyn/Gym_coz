@@ -1,17 +1,25 @@
-name: Stage 4 validation
+name: Stage 5 release validation
 on:
   push:
-    branches: [step-4-analytics, main]
+    branches: [step-5-release, main]
   pull_request:
     branches: [main]
 permissions:
   contents: read
 jobs:
   verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: mysql
+            image: mysql:8.4
+          - database: mariadb
+            image: mariadb:10.11
     runs-on: ubuntu-latest
     services:
-      mysql:
-        image: mysql:8.4
+      db:
+        image: ${{ matrix.image }}
         env:
           MYSQL_ROOT_PASSWORD: root_test
           MYSQL_DATABASE: gym_test
@@ -38,24 +46,30 @@ jobs:
         with:
           node-version: '22'
       - run: npm install
+      - name: Record dependency lock
+        if: matrix.database == 'mysql'
+        run: node -e "console.log('GYM_LOCK='+JSON.stringify(require('./package-lock.json')))"
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run db:init
       - run: node test/migration-stage3.mjs
       - run: npm test
-      - run: node --check public/app.js && node --check public/account.js && node --check public/journal.js && node --check public/sw.js && node --check public/library-ui.js && node --check public/programs.js && node --check public/analytics.js && node --check public/analytics-ui.js && node --check public/export.js
+      - run: node --check public/app.js && node --check public/account.js && node --check public/journal.js && node --check public/sw.js && node --check public/library-ui.js && node --check public/programs.js && node --check public/analytics.js && node --check public/analytics-ui.js && node --check public/export.js && node --check public/backup.js && node --check server.js && node --check app.js
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
-      - name: Browser focus, offline sync, calendar and edit
+      - name: Browser focus, offline sync, calendar, programs, analytics and recovery
         run: |
           npm start > /tmp/gym-server.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://localhost:3000/health && break; sleep 1; done
+          curl -fsS http://localhost:3000/health
           node test/browser-stage2.mjs
           node test/browser-stage3.mjs
           node test/browser-stage4.mjs
           python3 test/verify-export.py
+          node test/browser-stage5.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stage-4-previews
+          name: stage-5-previews-${{ matrix.database }}
           path: |
             focus-rest.png
             journal.png
@@ -72,4 +86,6 @@ jobs:
             analytics-export.png
             analytics-test.xlsx
             analytics-test.csv
+            release-account.png
+            release-focus.png
           if-no-files-found: ignore

@@ -21,7 +21,7 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
  const selection=initial.selection;let envelope=initial.envelope,serial=initial.state?JSON.stringify(initial.state):null,running=false,scheduled=null,status='',conflict=!!envelope?.conflict,remote=null,stopped=false,blocked=false,storageOK=true,lastStored=initial.envelope?JSON.stringify(initial.envelope):null,retryAt=0,failures=0,suspended=0;
  const member=selection?.kind==='account';
  function publish(text){status=text;report(text)}
- function persistEnvelope(){try{if(member){const next=JSON.stringify(envelope);if(next!==lastStored||!storageOK){localStorage.setItem(memberKey(selection.id),next);lastStored=next}}storageOK=true;return true}catch{storageOK=false;publish('Stocare locală indisponibilă — nu închide aplicația.');return false}}
+ function persistEnvelope(){if(blocked||member&&!sameSelection(selection,selected())){blocked=true;stopped=true;publish('Altă filă activă · exportă copia locală și reîncarcă pagina.');return false}try{if(member){const next=JSON.stringify(envelope);if(next!==lastStored||!storageOK){localStorage.setItem(memberKey(selection.id),next);lastStored=next}}storageOK=true;return true}catch{storageOK=false;publish('Stocare locală indisponibilă — nu închide aplicația.');return false}}
  function save(state){
   const next=JSON.stringify(state);
   if(!selection)return true;
@@ -33,7 +33,7 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
   const ok=persistEnvelope();if(ok&&envelope.dirty&&!conflict)schedule();return ok;
  }
  function schedule(delay=600){if(stopped||!member||conflict||suspended)return;clearTimeout(scheduled);scheduled=setTimeout(()=>{scheduled=null;flush()},Math.max(delay,retryAt-Date.now()))}
- function markHandoffDone(){if(member&&envelope){envelope.handoff=false;persistEnvelope()}}
+ function markHandoffDone(){if(member&&envelope&&!blocked){envelope.handoff=false;persistEnvelope()}}
  function adopt(payload){
   if(payload.user?.id!==selection.id)throw err('Contul de pe server diferă. Reconectează-te.',401);
   envelope={state:payload.state,revision:payload.revision,dirty:false,conflict:false,handoff:!!payload.state.session};serial=JSON.stringify(payload.state);conflict=false;remote=null;
@@ -52,17 +52,19 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
     if(!storageOK)return false;
     const sent=serial,body=JSON.parse(sent),base=envelope.revision;
     const payload=await request('state','PUT',{userId:selection.id,revision:base,state:body});
+    if(blocked||!sameSelection(selection,selected()))return false;
     envelope={...envelope,revision:payload.revision,dirty:serial!==sent,conflict:false};
     if(!persistEnvelope())return false;
     publish(envelope.dirty?'Salvat local · sincronizare în așteptare':'Sincronizat · '+new Date(payload.updatedAt||Date.now()).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'}));
    }else if(canAdopt()){
     const revision=envelope.revision,payload=await request('state');
     if(payload.user?.id!==selection.id)throw err('Contul serverului diferă. Reconectează-te.',401);
-    if(!envelope.dirty&&envelope.revision===revision&&canAdopt()&&payload.revision!==revision)adopt(payload);
+    if(!blocked&&sameSelection(selection,selected())&&!envelope.dirty&&envelope.revision===revision&&canAdopt()&&payload.revision!==revision)adopt(payload);
     else publish(envelope.dirty?'Salvat local · sincronizare în așteptare':'Sincronizat');
    }else publish('Salvat local · cont conectat');
    failures=0;retryAt=0;suspended=0;return !envelope.dirty;
   }catch(e){
+   if(blocked||!sameSelection(selection,selected()))return false;
    if(e.status===409){conflict=true;envelope.conflict=true;persistEnvelope();publish('Conflict de sincronizare · nicio dată nu a fost suprascrisă')}
    else if(e.status===401){suspended=401;publish('Sesiune expirată · reconectează-te din Cont')}
    else if(e.status===400||e.status===413){suspended=e.status;publish('Datele locale sunt păstrate, dar serverul le-a respins: '+e.message)}
@@ -94,7 +96,7 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
  }
  async function inspectConflict(){if(!member)throw err('Cont necesar.');if(running)throw err('Sincronizarea este în curs.');const p=await request('state');if(p.user?.id!==selection.id)throw err('Alt cont conectat. Reconectează-te.',401);remote=p;return p}
  async function resolve(choice,expected){
-  if(!member||!remote||remote.revision!==expected||running)throw err('Reîncarcă versiunile înainte de rezolvare.');
+  if(!member||blocked||!remote||remote.revision!==expected||running)throw err('Reîncarcă versiunile înainte de rezolvare.');
   if(getState().session||remote.state.session)throw err('Încheie sesiunea activă înainte de rezolvarea manuală sau exportă copia locală și reia de pe dispozitivul inițial.');
   if(choice==='remote'){const latest=await inspectConflict();if(latest.revision!==expected)throw err('Serverul s-a schimbat. Verifică din nou.');download(getState(),'gym-local-conflict');adopt(latest);return}
   if(choice==='local'){
@@ -113,7 +115,7 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
    const payload=await request('state');
    if(payload.user?.id!==selection.id||!isRestorableEmpty(payload.state)||payload.revision!==envelope.revision||envelope.dirty)throw err('Contul serverului nu este gol sau sincronizat. Nu a fost înlocuită nicio dată.');
   }
-  if(blocked||!sameSelection(selection,selected())||!isRestorableEmpty(getState()))throw err('Profilul s-a schimbat.');
+  if(blocked||running||conflict||!sameSelection(selection,selected())||!isRestorableEmpty(getState()))throw err('Profilul s-a schimbat.');
   if(!confirm('Restaurezi '+state.history.length+' sesiuni, '+state.programs.length+' programe și '+state.measurements.length+' măsurători în acest profil gol?'))return false;
   if(!save(state))throw err('Nu s-a putut salva local backupul. Verifică spațiul disponibil.');
   applyState(state,{handoff:false});return true;
