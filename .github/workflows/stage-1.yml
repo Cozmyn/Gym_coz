@@ -1,7 +1,7 @@
-name: Stage 2 validation
+name: Stage 3 validation
 on:
   push:
-    branches: [step-2-journal-sync, main]
+    branches: [step-3-library-programs, main]
   pull_request:
     branches: [main]
 permissions:
@@ -39,8 +39,9 @@ jobs:
           node-version: '22'
       - run: npm install
       - run: npm run db:init
+      - run: node test/migration-stage3.mjs
       - run: npm test
-      - run: node --check public/app.js && node --check public/account.js && node --check public/journal.js && node --check public/sw.js
+      - run: node --check public/app.js && node --check public/account.js && node --check public/journal.js && node --check public/sw.js && node --check public/library-ui.js && node --check public/programs.js
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
       - name: Browser focus, offline sync, calendar and edit
@@ -48,13 +49,19 @@ jobs:
           npm start > /tmp/gym-server.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://localhost:3000/health && break; sleep 1; done
           node test/browser-stage2.mjs
+          node test/browser-stage3.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stage-2-previews
+          name: stage-3-previews
           path: |
             focus-rest.png
             journal.png
             journal-detail.png
             account.png
+            library.png
+            exercise-detail.png
+            programs.png
+            program-editor.png
+            custom-focus.png
           if-no-files-found: ignore
