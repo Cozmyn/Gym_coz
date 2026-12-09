@@ -63,3 +63,19 @@ CREATE TABLE IF NOT EXISTS workout_sets (
  INDEX exercise_history (user_id,exercise_id,performed_at),
  FOREIGN KEY (user_id,workout_id) REFERENCES workouts(user_id,workout_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS body_measurements (
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ measurement_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ measurement_date DATE NOT NULL,
+ weight_kg DECIMAL(7,2) UNSIGNED NULL,
+ waist_cm DECIMAL(7,2) UNSIGNED NULL,
+ chest_cm DECIMAL(7,2) UNSIGNED NULL,
+ hips_cm DECIMAL(7,2) UNSIGNED NULL,
+ arm_cm DECIMAL(7,2) UNSIGNED NULL,
+ thigh_cm DECIMAL(7,2) UNSIGNED NULL,
+ notes TEXT NOT NULL,
+ PRIMARY KEY (user_id,measurement_id),
+ UNIQUE KEY user_measurement_date (user_id,measurement_date),
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

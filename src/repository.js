@@ -8,7 +8,8 @@ export async function writeState(pool,user,expected,state){return transaction(po
  if(!rows.length)throw Error('Missing account state');
  const row=rows[0],current=Number(row.revision),encoded=JSON.stringify(state);
  if(row.snapshot===encoded)return {revision:current,updatedAt:Number(row.updated_at)};
- if(current!==expected||state.programs===undefined&&JSON.parse(row.snapshot).programs?.length)return {conflict:true,revision:current};
+ const previous=JSON.parse(row.snapshot);
+ if(current!==expected||state.programs===undefined&&previous.programs?.length||state.measurements===undefined&&previous.measurements?.length)return {conflict:true,revision:current};
  const now=Date.now(),workouts=[...state.history,...(state.session?[state.session]:[])];
  const [old]=await c.execute('SELECT workout_id,digest FROM workouts WHERE user_id=?',[user]),oldMap=new Map(old.map(w=>[w.workout_id,w.digest]));
  for(const w of workouts){
@@ -22,6 +23,11 @@ export async function writeState(pool,user,expected,state){return transaction(po
   }
  }
  for(const id of oldMap.keys())await c.execute('DELETE FROM workouts WHERE user_id=? AND workout_id=?',[user,id]);
+ if(JSON.stringify(previous.measurements||[])!==JSON.stringify(state.measurements||[])){
+  await c.execute('DELETE FROM body_measurements WHERE user_id=?',[user]);
+  const values=(state.measurements||[]).map(m=>[user,m.id,m.date,m.weight,m.waist,m.chest,m.hips,m.arm,m.thigh,m.notes]);
+  for(let i=0;i<values.length;i+=200){const chunk=values.slice(i,i+200);await c.execute('INSERT INTO body_measurements (user_id,measurement_id,measurement_date,weight_kg,waist_cm,chest_cm,hips_cm,arm_cm,thigh_cm,notes) VALUES '+chunk.map(()=>'(?,?,?,?,?,?,?,?,?,?)').join(','),chunk.flat())}
+ }
  await c.execute('UPDATE account_state SET revision=?,snapshot=?,updated_at=? WHERE user_id=?',[current+1,encoded,now,user]);
  return {revision:current+1,updatedAt:now};
 })}
