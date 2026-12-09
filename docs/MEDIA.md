@@ -35,3 +35,30 @@ Goblet Squat la bancă: fotografiile Goblet Squat fără bancă sunt o variantă
 - ex23: Cable_Crunch/0.jpg și /1.jpg
 - ex24: Pushups/0.jpg și /1.jpg
 Aceeași sursă și aceleași limite de drepturi ca în etapa 1. Instrucțiunile în română sunt redactate pentru aplicație, nu sunt evaluare individuală a tehnicii.
+
+## Extindere la 50
+- ex25: Barbell_Bench_Press_-_Medium_Grip/0.jpg și /1.jpg
+- ex26: Barbell_Squat/0.jpg și /1.jpg
+- ex27: Barbell_Deadlift/0.jpg și /1.jpg
+- ex28: Bent_Over_Barbell_Row/0.jpg și /1.jpg
+- ex29: Standing_Military_Press/0.jpg și /1.jpg
+- ex30: Barbell_Curl/0.jpg și /1.jpg
+- ex31: Pullups/0.jpg și /1.jpg
+- ex32: Chin-Up/0.jpg și /1.jpg
+- ex33: Dips_-_Chest_Version/0.jpg și /1.jpg
+- ex34: Bodyweight_Squat/0.jpg și /1.jpg
+- ex35: Plank/0.jpg și /1.jpg
+- ex36: Side_Bridge/0.jpg și /1.jpg
+- ex37: Crunches/0.jpg și /1.jpg
+- ex38: Hanging_Leg_Raise/0.jpg și /1.jpg
+- ex39: Mountain_Climbers/0.jpg și /1.jpg
+- ex40: Bodyweight_Walking_Lunge/0.jpg și /1.jpg
+- ex41: Dumbbell_Flyes/0.jpg și /1.jpg
+- ex42: Hammer_Curls/0.jpg și /1.jpg
+- ex43: One-Arm_Dumbbell_Row/0.jpg și /1.jpg
+- ex44: Dumbbell_Step_Ups/0.jpg și /1.jpg
+- ex45: Cable_Crossover/0.jpg și /1.jpg
+- ex46: Cable_Rope_Overhead_Triceps_Extension/0.jpg și /1.jpg
+- ex47: Seated_Calf_Raise/0.jpg și /1.jpg
+- ex48: Hyperextensions_Back_Extensions/0.jpg și /1.jpg
+- ex49: Russian_Twist/0.jpg și /1.jpg

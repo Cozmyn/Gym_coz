@@ -1,5 +1,6 @@
 import * as E from './engine.js';
 import {programId,materialize} from './programs.js';
+import {bodyweightIds} from './catalog.js';
 export const defaults={work:40,rest:90,transition:30,prepare:0,step:2.5};
 export const labels={ready:'PREGĂTIT',prepare:'PREGĂTIRE',work:'EXECUȚIE',untimed:'EXECUȚIE LIBERĂ',rest:'PAUZĂ',transition:'TRANZIȚIE',wait:'CONFIRMĂ SERIA',complete:'FINALIZAT'};
 export function create(program,now,id,standard={},configs={},template=null){
@@ -20,7 +21,7 @@ export function previous(s,history=[]){
 }
 export function newDraft(s,history=[]){
  const e=E.current(s),last=previous(s,history);
- return {kg:last?.kg??'',reps:last?.reps??e.max,rir:'',rpe:'',pain:'',notes:''};
+ return {kg:last?.kg??(bodyweightIds.includes(e.id)?0:''),reps:last?.reps??e.max,rir:'',rpe:'',pain:'',notes:''};
 }
 export function start(s,now,history=[]){
  if(s.phase!=='ready')return false;

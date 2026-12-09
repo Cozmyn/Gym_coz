@@ -16,7 +16,7 @@ const server=http.createServer(async(req,res)=>{
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);return res.end()}
  if(url.pathname==='/health'){try{await pool.query('SELECT 1');res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end('{"ok":true,"stage":3}')}catch{res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end('{"ok":false}')}
  }
- const name=Object.hasOwn(files,url.pathname)?files[url.pathname]:/^\/media\/ex(?:[0-9]|1[0-9]|2[0-4])-[01]\.jpg$/.test(url.pathname)?url.pathname.slice(1):null;
+ const name=Object.hasOwn(files,url.pathname)?files[url.pathname]:/^\/media\/ex(?:[0-9]|[1-4][0-9])-[01]\.jpg$/.test(url.pathname)?url.pathname.slice(1):null;
  if(!name){res.writeHead(404);return res.end('Not found')}
  try{const content=await readFile(path.join(root,name));res.writeHead(200,{'Content-Type':types[path.extname(name)],'Cache-Control':'no-cache'});res.end(req.method==='HEAD'?undefined:content)}catch{res.writeHead(500);res.end('Server error')}
 });

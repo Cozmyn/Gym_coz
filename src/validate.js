@@ -36,7 +36,7 @@ function validateWorkout(w,active){
 export function emptyState(){return {session:null,history:[],prefs:{sound:true,voice:false,vibrate:true,wake:true},standard:{...F.defaults},configs:{},programs:[]}}
 export function validateState(s){
  if(!object(s)||!Array.isArray(s.history)||s.history.length>10000||!timerFields(s.standard)||!object(s.prefs)||!['sound','voice','vibrate','wake'].every(k=>typeof s.prefs[k]==='boolean')||!object(s.configs)||Object.keys(s.configs).length>100)fail('Date de sincronizare invalide.');
- for(const [k,v] of Object.entries(s.configs))if(!/^[AB]:ex(?:[0-9]|1[0-9]|2[0-4])$/.test(k)||!timerFields(v)||!targets(v))fail('Setări exercițiu invalide.');
+ for(const [k,v] of Object.entries(s.configs))if(!/^[AB]:ex(?:[0-9]|[1-4][0-9])$/.test(k)||!timerFields(v)||!targets(v))fail('Setări exercițiu invalide.');
  if(s.programs!==undefined){if(!Array.isArray(s.programs)||s.programs.length>100)fail('Programe invalide.');const programIds=new Set();for(const p of s.programs){let clean;try{clean=normalizeProgram(p)}catch(e){fail(e.message)}if(programIds.has(clean.id))fail('Program duplicat.');programIds.add(clean.id)}}
  const ids=new Set();
  for(const w of s.history){validateWorkout(w,false);if(ids.has(w.id))fail('Sesiune duplicată.');ids.add(w.id)}
