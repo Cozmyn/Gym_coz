@@ -17,3 +17,21 @@ Fotografiile provin din https://github.com/yuhonas/free-exercise-db (sursa decla
 | ex10 | Dead_Bug |
 
 Goblet Squat la bancă: fotografiile Goblet Squat fără bancă sunt o variantă apropiată, nu exact aceeași mișcare. Marcaj vizibil în UI. Pentru exercițiile unilaterale, repetările se înregistrează conform țintei pe parte; volumul nominal al seriei este kg × repetări introduse (nu dublăm automat). Seriile corectate păstrează ID-ul, exercițiul, timpul și pauza efectivă. Datele de antrenament nu sunt incluse în repository.
+
+## Etapa 3 — fotografii suplimentare
+
+- ex11: Leg_Extensions/0.jpg și /1.jpg
+- ex12: Lying_Leg_Curls/0.jpg și /1.jpg
+- ex13: Barbell_Hip_Thrust/0.jpg și /1.jpg
+- ex14: Dumbbell_Rear_Lunge/0.jpg și /1.jpg
+- ex15: Seated_Cable_Rows/0.jpg și /1.jpg
+- ex16: Dumbbell_Bench_Press/0.jpg și /1.jpg
+- ex17: Incline_Dumbbell_Press/0.jpg și /1.jpg
+- ex18: Dumbbell_Shoulder_Press/0.jpg și /1.jpg
+- ex19: Side_Lateral_Raise/0.jpg și /1.jpg
+- ex20: Face_Pull/0.jpg și /1.jpg
+- ex21: Dumbbell_Bicep_Curl/0.jpg și /1.jpg
+- ex22: Triceps_Pushdown/0.jpg și /1.jpg
+- ex23: Cable_Crunch/0.jpg și /1.jpg
+- ex24: Pushups/0.jpg și /1.jpg
+Aceeași sursă și aceleași limite de drepturi ca în etapa 1. Instrucțiunile în română sunt redactate pentru aplicație, nu sunt evaluare individuală a tehnicii.

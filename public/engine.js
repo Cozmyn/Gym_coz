@@ -1,3 +1,4 @@
+import {extraExercises} from './catalog.js';
 export const library=[
   {
     "id": "ex0",
@@ -187,6 +188,7 @@ export const library=[
     "step": 2.5
   }
 ];
+library.push(...extraExercises);
 export const plans={
   "A": [
     {
