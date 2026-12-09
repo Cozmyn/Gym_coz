@@ -432,12 +432,9 @@ export function nextIndex(s){let i=s.index+1;while(i<s.items.length&&(s.items[i]
 
 export function record(s,input,now,id){
   tick(s,now);if(!["ready","work","log"].includes(s.phase))throw Error("Așteaptă finalul pauzei.");
-  const e=current(s);const kg=Number(input.kg),reps=Number(input.reps),pain=Number(input.pain||0);
-  const optional=v=>v===""||v==null?null:Number(v);
-  const rir=optional(input.rir),rpe=optional(input.rpe);
-  if(input.kg===""||input.kg==null||!Number.isFinite(kg)||kg<0||kg>2000||!Number.isInteger(reps)||reps<1||reps>500||!Number.isInteger(pain)||pain<0||pain>10||[rir,rpe].some(v=>v!==null&&(!Number.isFinite(v)||v<0||v>10)))throw Error("Verifică greutatea, repetările și valorile 0–10.");
+  const e=current(s), values=validateSetInput(input);
   if(count(s)>=e.sets)throw Error("Seriile sunt deja completate.");
-  s.logs.push({id,slot:e.key,exercise:e.id,name:e.name,number:count(s)+1,kg,reps,rir,rpe,pain,notes:String(input.notes||"").slice(0,1000),timestamp:now,restActual:null});
+  s.logs.push({id,slot:e.key,exercise:e.id,name:e.name,number:count(s)+1,...values,timestamp:now,restActual:null});
   if(count(s)<e.sets){s.restLog=id;setPhase(s,"rest",e.rest,now);if(e.rest===0)advance(s,now)}
   else {s.pending=nextIndex(s);if(s.pending===s.items.length){advance(s,now)}else{setPhase(s,"transition",e.transition,now);if(e.transition===0)advance(s,now)}}
 }
@@ -479,3 +476,13 @@ export function suggestion(history,e){
   const can=last.status!=="partial"&&rows.length>=e.sets&&rows.every(l=>l.reps>=e.max&&l.kg===maxKg&&l.pain===0&&!l.notes.trim()&&l.rir!==null&&l.rir>=2&&(l.rpe===null||l.rpe<=8));
   return {last:r,kg:can?maxKg+e.step:r.kg,reason:can?"Toate seriile la limita superioară, RIR ≥ 2 și fără durere.":"Menține orientativ; verifică tehnica, efortul și disconfortul."}
 }
+
+export function validateSetInput(input){
+ const kg=Number(input.kg),reps=Number(input.reps),pain=Number(input.pain||0),optional=v=>v===""||v==null?null:Number(v),rir=optional(input.rir),rpe=optional(input.rpe);
+ if(input.kg===""||input.kg==null||!Number.isFinite(kg)||kg<0||kg>2000||!Number.isInteger(reps)||reps<1||reps>500||!Number.isInteger(pain)||pain<0||pain>10||[rir,rpe].some(v=>v!==null&&(!Number.isFinite(v)||v<0||v>10)))throw Error("Verifică greutatea, repetările și valorile 0–10.");
+ return {kg,reps,rir,rpe,pain,notes:String(input.notes||"").slice(0,1000)};
+}
+
+export function updateLoggedSet(s,id,input){const row=s.logs.find(l=>l.id===id);if(!row)throw Error("Seria nu există.");const next=validateSetInput(input);Object.assign(row,next);return row}
+
+export function sessionMetrics(s){return s.logs.reduce((a,l)=>({sets:a.sets+1,reps:a.reps+l.reps,volume:a.volume+l.kg*l.reps}),{sets:0,reps:0,volume:0})}
