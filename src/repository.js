@@ -18,7 +18,7 @@ export async function writeState(pool,user,expected,state){return transaction(po
   await c.execute('DELETE FROM workout_sets WHERE user_id=? AND workout_id=?',[user,w.id]);
   if(w.logs.length){
    const values=w.logs.map(l=>[user,w.id,l.id,l.exercise,l.name,l.slot,l.number,l.kg,l.reps,l.rir??null,l.rpe??null,l.pain??null,l.notes??'',l.timestamp,l.confirmedAt??null,l.workStartedAt??null,l.workEndedAt??null,l.restActual??null]);
-   for(let i=0;i<values.length;i+=200)await c.query('INSERT INTO workout_sets (user_id,workout_id,set_id,exercise_id,exercise_name,slot_id,set_number,weight_kg,reps,rir,rpe,pain,notes,performed_at,confirmed_at,work_started_at,work_ended_at,rest_seconds) VALUES ?', [values.slice(i,i+200)]);
+   for(let i=0;i<values.length;i+=200){const chunk=values.slice(i,i+200);await c.execute('INSERT INTO workout_sets (user_id,workout_id,set_id,exercise_id,exercise_name,slot_id,set_number,weight_kg,reps,rir,rpe,pain,notes,performed_at,confirmed_at,work_started_at,work_ended_at,rest_seconds) VALUES '+chunk.map(()=>'(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(','),chunk.flat())}
   }
  }
  for(const id of oldMap.keys())await c.execute('DELETE FROM workouts WHERE user_id=? AND workout_id=?',[user,id]);

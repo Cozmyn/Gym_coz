@@ -9,7 +9,7 @@ const int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 const number=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
 const epoch=v=>int(v,0,4102444800000);
 const optional=(v,fn)=>v==null||fn(v);
-const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>='1970-01-01'&&v<='2100-12-31'&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>='1970-01-01'&&v<='2100-12-31'&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const library=new Map(E.library.map(e=>[e.id,e]));
 function timerFields(v){return object(v)&&int(v.work,0,3600)&&int(v.rest,0,1800)&&int(v.transition,0,1800)&&int(v.prepare,0,1800)&&number(v.step,.25,100)}
 function targets(v){return int(v.sets,1,30)&&int(v.min,1,500)&&int(v.max,v.min,500)}

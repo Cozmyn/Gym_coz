@@ -469,11 +469,11 @@ export function configure(s,values,now){
 }
 
 export function suggestion(history,e){
-  const last=[...history].reverse().find(s=>s.logs.some(l=>l.exercise===e.id));
+  const last=[...history].reverse().find(s=>!s.archived&&s.logs.some(l=>l.exercise===e.id));
   const rows=last?.logs.filter(l=>l.exercise===e.id)||[];
   if(!rows.length)return {last:null,kg:null,reason:"Prima sesiune — alege o greutate confortabilă."};
   const r=rows[rows.length-1],maxKg=Math.max(...rows.map(l=>l.kg));
-  const can=last.status!=="partial"&&rows.length>=e.sets&&rows.every(l=>l.reps>=e.max&&l.kg===maxKg&&l.pain===0&&!l.notes.trim()&&l.rir!==null&&l.rir>=2&&(l.rpe===null||l.rpe<=8));
+  const can=last.status!=="partial"&&rows.length>=e.sets&&rows.every(l=>l.reps>=e.max&&l.kg===maxKg&&l.pain===0&&!(l.notes??'').trim()&&l.rir!==null&&l.rir>=2&&(l.rpe===null||l.rpe<=8));
   return {last:r,kg:can?maxKg+e.step:r.kg,reason:can?"Toate seriile la limita superioară, RIR ≥ 2 și fără durere.":"Menține orientativ; verifică tehnica, efortul și disconfortul."}
 }
 

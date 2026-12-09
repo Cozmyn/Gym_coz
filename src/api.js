@@ -32,7 +32,7 @@ export function createApi(pool,{origin,signupToken='',secure=origin.startsWith('
   if(path==='/api/auth/logout'&&method==='POST'){const t=cookie(req);if(t)await pool.execute('DELETE FROM login_sessions WHERE token_hash=?',[digest(t)]);res.setHeader('Set-Cookie',cookieHeader('',secure,0));return json(res,200,{ok:true})}
   const user=await auth(req);if(!user)return json(res,401,{error:'Autentificare necesară.'});
   if(path==='/api/state'&&method==='GET')return json(res,200,{user,...await readState(pool,user.id)});
-  if(path==='/api/state'&&method==='PUT'){const b=await body(req);const state=validateState(b.state),expected=revision(b.revision);const result=await writeState(pool,user.id,expected,state);if(result.conflict)return json(res,409,{error:'Versiunea de pe server s-a schimbat.',revision:result.revision});return json(res,200,result)}
+  if(path==='/api/state'&&method==='PUT'){const b=await body(req);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});const state=validateState(b.state),expected=revision(b.revision);const result=await writeState(pool,user.id,expected,state);if(result.conflict)return json(res,409,{error:'Versiunea de pe server s-a schimbat.',revision:result.revision});return json(res,200,result)}
   return json(res,404,{error:'Rută necunoscută.'});
  }catch(e){if(e instanceof BadInput)return json(res,e.status,{error:e.message});console.error('API error:',e.code||e.name);return json(res,503,{error:'Serverul nu este disponibil momentan.'})}
  }
