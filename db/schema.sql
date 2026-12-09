@@ -79,3 +79,10 @@ CREATE TABLE IF NOT EXISTS body_measurements (
  UNIQUE KEY user_measurement_date (user_id,measurement_date),
  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS auth_limits (
+ key_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ attempts INT UNSIGNED NOT NULL,
+ expires_at BIGINT UNSIGNED NOT NULL,
+ INDEX auth_limit_expiry (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

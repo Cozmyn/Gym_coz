@@ -1,17 +1,19 @@
 {
   "name": "gym-command-center",
-  "version": "0.4.0",
+  "version": "1.0.0-rc.1",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env server.js",
-    "db:init": "node --env-file-if-exists=.env src/init.js",
-    "test": "node --test test/*.test.js"
+    "start": "node app.js",
+    "db:init": "node src/init.js",
+    "test": "node --test test/*.test.js",
+    "account:reset": "node src/reset-cli.js",
+    "check": "node --check server.js && node --check app.js && node --test test/*.test.js"
   },
   "dependencies": {
-    "mysql2": "^3.14.4"
+    "mysql2": "3.26.4"
   }
 }
