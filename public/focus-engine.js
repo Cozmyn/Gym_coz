@@ -1,0 +1,138 @@
+import * as E from './engine.js';
+export const defaults={work:40,rest:90,transition:30,prepare:0,step:2.5};
+export const labels={ready:'PREGĂTIT',prepare:'PREGĂTIRE',work:'EXECUȚIE',untimed:'EXECUȚIE LIBERĂ',rest:'PAUZĂ',transition:'TRANZIȚIE',wait:'CONFIRMĂ SERIA',complete:'FINALIZAT'};
+export function create(program,now,id,standard={},configs={}){
+ const s=E.fresh(program,now,id);s.items=s.items.map(e=>({...e,...defaults,...standard,...configs[program+':'+e.id]}));s.flowVersion=2;s.pendingSet=null;s.draft=null;s.workStartedAt=null;return s;
+}
+export function migrate(s,now){
+ if(!s||s.flowVersion===2)return s;
+ s.flowVersion=2;s.pendingSet=null;s.draft=null;s.workStartedAt=null;s.pending=null;s.restLog=null;
+ while(s.index<s.items.length&&(E.current(s).skipped||E.count(s)>=E.current(s).sets))s.index++;
+ if(s.index>=s.items.length){s.finished=now;s.status=s.items.some(e=>e.skipped)?'partial':'completed';E.setPhase(s,'complete',null,now)}
+ else E.setPhase(s,'ready',null,now);
+ return s;
+}
+export function previous(s,history=[]){
+ const e=E.current(s);if(!e)return null;
+ return s.logs.filter(l=>l.exercise===e.id).at(-1)??E.suggestion(history,e).last??null;
+}
+export function newDraft(s,history=[]){
+ const e=E.current(s),last=previous(s,history);
+ return {kg:last?.kg??'',reps:last?.reps??e.max,rir:'',rpe:'',pain:'',notes:''};
+}
+export function start(s,now,history=[]){
+ if(s.phase!=='ready')return false;
+ if(E.current(s).prepare>0){E.setPhase(s,'prepare',E.current(s).prepare,now);return true}
+ return startWork(s,now,history);
+}
+export function startWork(s,now,history=[]){
+ if(!['ready','prepare'].includes(s.phase)||s.pendingSet)return false;
+ const e=E.current(s);if(!e||E.count(s)>=e.sets)return false;
+ s.workStartedAt=now;s.draft=newDraft(s,history);
+ E.setPhase(s,e.work>0?'work':'untimed',e.work>0?e.work:null,now);
+ return true;
+}
+export function finishWork(s,now){
+ if(!['work','untimed'].includes(s.phase)||s.pendingSet)return false;
+ const e=E.current(s),number=E.count(s)+1,lastOfExercise=number>=e.sets;
+ const next=lastOfExercise?E.nextIndex(s):s.index;
+ s.pendingSet={slot:e.key,number,exercise:e.id,startedAt:s.workStartedAt??now,endedAt:now,restStartedAt:now,logId:null,lastOfExercise,next};
+ const duration=lastOfExercise?(next>=s.items.length?0:e.transition):e.rest;
+ E.setPhase(s,lastOfExercise?'transition':'rest',duration,now);
+ return true;
+}
+export function needsConfirmation(s){return !!s.pendingSet&&!s.pendingSet.logId;}
+export function patchDraft(s,patch){
+ if(!needsConfirmation(s))return false;
+ s.draft={...s.draft,...patch};return true;
+}
+export function validateActual(input){
+ const values=E.validateSetInput(input);
+ if(input.pain===''||input.pain==null)values.pain=null;
+ return values;
+}
+export function confirmSet(s,input,now,id,history=[]){
+ if(!needsConfirmation(s)||!['rest','transition','wait'].includes(s.phase))throw Error('Nu există o serie de confirmat.');
+ const p=s.pendingSet,e=E.current(s);if(p.slot!==e.key)throw Error('Seria nu corespunde exercițiului.');
+ const values=validateActual(input);
+ if(!id||s.logs.some(l=>l.id===id))throw Error('Identificator de serie duplicat.');
+ const row={id,slot:p.slot,exercise:e.id,name:e.name,number:p.number,...values,timestamp:p.endedAt,confirmedAt:now,workStartedAt:p.startedAt,workEndedAt:p.endedAt,restActual:null};
+ s.logs.push(row);p.logId=id;s.draft={...values};tick(s,now,history,true);return row;
+}
+export function finishPending(s,now,history=[]){
+ const p=s.pendingSet;if(!p?.logId)return false;
+ const l=s.logs.find(x=>x.id===p.logId);if(l)l.restActual=Math.max(0,Math.round((now-p.restStartedAt)/1000));
+ const next=p.lastOfExercise?E.nextIndex(s):s.index;
+ s.pendingSet=null;s.draft=null;s.workStartedAt=null;s.index=next;
+ if(next>=s.items.length){s.finished=now;s.status=s.items.some(e=>e.skipped)?'partial':'completed';E.setPhase(s,'complete',null,now);return true}
+ E.setPhase(s,'ready',null,now);
+ if(E.current(s).prepare>0&&p.lastOfExercise)E.setPhase(s,'prepare',E.current(s).prepare,now);
+ else startWork(s,now,history);
+ return true;
+}
+export function tick(s,now,history=[],visible=true){
+ let changed=false;
+ for(let i=0;i<4;i++){
+  if(s.phase==='wait'){if(!needsConfirmation(s)&&s.pendingSet&&visible){changed=finishPending(s,now,history)||changed;continue}return changed}
+  if(!s.clock||s.clock.end===null||E.remaining(s.clock,now)>0)return changed;
+  if(s.phase==='work'){const end=s.clock.end;finishWork(s,end);changed=true;continue}
+  if(s.phase==='prepare'){if(!visible)return changed;startWork(s,now,history);return true}
+  if(['rest','transition'].includes(s.phase)){
+   if(needsConfirmation(s)){E.setPhase(s,'wait',null,now);return true}
+   if(!visible)return changed;
+   return finishPending(s,now,history)||changed;
+  }
+  return changed;
+ }
+ return changed;
+}
+export function pause(s,now,history=[],visible=true){
+ if(!s.clock)return false;const phase=s.phase;
+ tick(s,now,history,visible);if(s.phase!==phase||!s.clock)return false;
+ const t=s.clock;if(t.end===null)t.end=now+t.left;else{t.left=E.remaining(t,now);t.end=null}return true;
+}
+export function adjust(s,seconds,now,history=[]){
+ if(!s.clock)return false;const t=s.clock,left=Math.max(0,E.remaining(t,now)+seconds*1000);t.total=Math.max(t.total,left);t.left=left;if(t.end!==null)t.end=now+left;tick(s,now,history,true);return true;
+}
+export function skipPhase(s,now,history=[]){
+ if(['work','untimed'].includes(s.phase)){finishWork(s,now);tick(s,now,history,true);return true}
+ if(s.phase==='prepare')return startWork(s,now,history);
+ if(['rest','transition','wait'].includes(s.phase)){
+  if(needsConfirmation(s)){E.setPhase(s,'wait',null,now);return true}
+  return finishPending(s,now,history);
+ }
+ return false;
+}
+export function configure(s,values){
+ const e=E.current(s);if(!e||s.phase==='complete')throw Error('Nu există exercițiu activ.');
+ const minSets=Math.max(1,E.count(s)+(needsConfirmation(s)?1:0)+(['work','untimed'].includes(s.phase)?1:0));
+ for(const [k,min,max] of [['sets',minSets,30],['min',1,500],['max',1,500],['work',0,3600],['rest',0,1800],['transition',0,1800],['prepare',0,1800]]){
+  const v=Number(values[k]);if(!Number.isInteger(v)||v<min||v>max)throw Error('Valoare invalidă: '+k);
+ }
+ if(Number(values.min)>Number(values.max))throw Error('Interval de repetări invalid.');
+ const step=Number(values.step);if(!Number.isFinite(step)||step<0.25||step>100)throw Error('Pas de greutate invalid.');
+ if(s.phase==='ready'&&E.count(s)>=Number(values.sets))throw Error('Păstrează cel puțin o serie rămasă.');
+ for(const k of ['sets','min','max','work','rest','transition','prepare','step'])e[k]=Number(values[k]);
+ if(s.pendingSet){s.pendingSet.lastOfExercise=s.pendingSet.number>=e.sets;s.pendingSet.next=s.pendingSet.lastOfExercise?E.nextIndex(s):s.index;}
+ return e;
+}
+export function abandonExercise(s,now,history=[]){
+ if(needsConfirmation(s))throw Error('Confirmă mai întâi seria efectuată.');
+ const e=E.current(s);if(!e||s.phase==='complete')return false;
+ if(s.pendingSet?.logId){const l=s.logs.find(x=>x.id===s.pendingSet.logId);if(l)l.restActual=Math.max(0,Math.round((now-s.pendingSet.restStartedAt)/1000))}
+ e.skipped=E.count(s)<e.sets;s.pendingSet=null;s.draft=null;s.workStartedAt=null;s.index=E.nextIndex(s);
+ if(s.index>=s.items.length){s.finished=now;s.status='partial';E.setPhase(s,'complete',null,now);return true}
+ E.setPhase(s,'ready',null,now);return true;
+}
+export function replace(s,replacement,now,standard={},history=[]){
+ if(s.phase!=='ready')throw Error('Înlocuirea este disponibilă înainte de pornirea seriei.');
+ if(!replacement)throw Error('Alege un exercițiu.');
+ const old=E.current(s),done=E.count(s),e={...replacement,...defaults,...standard,skipped:false};
+ if(done){old.skipped=true;s.items.splice(s.index+1,0,{...e,key:'swap'+now+'-'+s.items.length,sets:Math.max(1,old.sets-done)});s.index++}
+ else s.items[s.index]={...e,key:old.key};
+ s.draft=null;E.setPhase(s,'ready',null,now);return true;
+}
+export function editSet(s,id,input){
+ const l=s.logs.find(x=>x.id===id);if(!l)throw Error('Seria nu există.');
+ Object.assign(l,validateActual(input));return l;
+}
