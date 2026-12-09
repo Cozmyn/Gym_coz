@@ -1,36 +1,38 @@
+import {isRestorableEmpty,parseBackup,MAX_BACKUP_FILE} from './backup.js';
 const selectionKey='gym-selected-v2',guestKey='gym-command-v1',memberKey=id=>'gym-account-v2:'+id;
 function read(key){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
 function write(key,value){localStorage.setItem(key,JSON.stringify(value))}
 function selected(){const value=read(selectionKey);return value?.kind==='guest'||value?.kind==='account'&&typeof value.id==='string'&&typeof value.email==='string'?value:null}
 function sameSelection(a,b){return a?.kind===b?.kind&&(a?.kind!=='account'||a.id===b.id)}
 function hasLocal(s){return !!(s?.session||s?.history?.length||s?.programs?.length||s?.measurements?.length||Object.keys(s?.configs||{}).length)}
-function isEmpty(s){return !s?.session&&!s?.history?.length&&!s?.programs?.length&&!s?.measurements?.length}
+function isEmpty(s){return isRestorableEmpty(s)}
 function err(message,status=0){const e=new Error(message);e.status=status;return e}
-async function request(path,method='GET',body){let response;try{response=await fetch('./api/'+path,{method,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Gym-Request':'1'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(12000)})}catch{throw err('Conexiune indisponibilă. Datele locale rămân salvate.')}
- let payload;try{payload=await response.json()}catch{throw err('Server indisponibil.',response.status)}
- if(!response.ok)throw err(payload.error||'Cerere nereușită.',response.status);return payload}
+async function request(path,method='GET',body){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);try{const response=await fetch('./api/'+path,{method,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Gym-Request':'1'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:controller.signal});let payload;try{payload=await response.json()}catch{throw err('Server indisponibil.',response.status)}if(!response.ok)throw err(payload.error||'Cerere nereușită.',response.status);return payload}catch(e){if(e.status!==undefined)throw e;throw err('Conexiune indisponibilă. Datele locale rămân salvate.')}finally{clearTimeout(timer)}}
 function download(state,label='gym-backup'){const file=new Blob([JSON.stringify({schemaVersion:2,exportedAt:new Date().toISOString(),state},null,2)],{type:'application/json'}),url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=label+'-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 export function initialAccount(){
  let selection=selected();
  // Preserve stage-one data in its original local-only profile.
  if(!selection&&!read(selectionKey)&&hasLocal(read(guestKey))){selection={kind:'guest'};try{write(selectionKey,selection)}catch{}}
  const envelope=selection?.kind==='account'?read(memberKey(selection.id)):null;
+ if(selection?.kind==='account'&&(!envelope?.state||!Number.isSafeInteger(envelope.revision)))return {selection:null,envelope:null,state:null,handoff:false};
  return {selection,envelope,state:selection?.kind==='account'?envelope?.state:selection?.kind==='guest'?read(guestKey):null,handoff:!!envelope?.handoff};
 }
 export function createAccountClient({initial,getState,applyState,report,canAdopt}){
- const selection=initial.selection;let envelope=initial.envelope,serial=initial.state?JSON.stringify(initial.state):null,running=false,scheduled=null,status='',conflict=!!envelope?.conflict,remote=null,stopped=false,blocked=false,storageOK=true;
+ const selection=initial.selection;let envelope=initial.envelope,serial=initial.state?JSON.stringify(initial.state):null,running=false,scheduled=null,status='',conflict=!!envelope?.conflict,remote=null,stopped=false,blocked=false,storageOK=true,lastStored=initial.envelope?JSON.stringify(initial.envelope):null,retryAt=0,failures=0,suspended=0;
  const member=selection?.kind==='account';
  function publish(text){status=text;report(text)}
- function persistEnvelope(){try{if(member)write(memberKey(selection.id),envelope);storageOK=true;return true}catch{storageOK=false;publish('Stocare locală indisponibilă — nu închide aplicația.');return false}}
+ function persistEnvelope(){try{if(member){const next=JSON.stringify(envelope);if(next!==lastStored||!storageOK){localStorage.setItem(memberKey(selection.id),next);lastStored=next}}storageOK=true;return true}catch{storageOK=false;publish('Stocare locală indisponibilă — nu închide aplicația.');return false}}
  function save(state){
   const next=JSON.stringify(state);
-  if(blocked){try{write('gym-recovery-v2:'+selection.id,state)}catch{}publish('Altă filă activă · exportă copia locală și reîncarcă pagina.');return false}
-  if(!member){try{if(selection?.kind==='guest')write(guestKey,state);storageOK=true;publish(selection?'Doar local · fără cont':'');return true}catch{storageOK=false;publish('Stocare locală indisponibilă');return false}}
+  if(!selection)return true;
+  if(!sameSelection(selection,selected())){blocked=true;stopped=true}
+  if(blocked){try{if(next!==serial){localStorage.setItem('gym-recovery-v2:'+(selection.id||'guest'),next);serial=next}}catch{}publish('Altă filă activă · exportă copia locală și reîncarcă pagina.');return false}
+  if(!member){try{if(next!==serial||!storageOK)localStorage.setItem(guestKey,next);serial=next;storageOK=true;publish('Doar local · fără cont');return true}catch{storageOK=false;publish('Stocare locală indisponibilă');return false}}
   if(!envelope)envelope={state,revision:0,dirty:true,conflict:false,handoff:false};
-  if(next!==serial){envelope={...envelope,state:JSON.parse(next),dirty:true};serial=next;if(!conflict)publish('Salvat local · sincronizare în așteptare')}
+  if(next!==serial){envelope={...envelope,state:JSON.parse(next),dirty:true};serial=next;if(suspended===400||suspended===413){suspended=0;retryAt=0}if(!conflict&&!suspended)publish('Salvat local · sincronizare în așteptare')}
   const ok=persistEnvelope();if(ok&&envelope.dirty&&!conflict)schedule();return ok;
  }
- function schedule(delay=600){if(stopped||!member||conflict)return;clearTimeout(scheduled);scheduled=setTimeout(()=>{scheduled=null;flush()},delay)}
+ function schedule(delay=600){if(stopped||!member||conflict||suspended)return;clearTimeout(scheduled);scheduled=setTimeout(()=>{scheduled=null;flush()},Math.max(delay,retryAt-Date.now()))}
  function markHandoffDone(){if(member&&envelope){envelope.handoff=false;persistEnvelope()}}
  function adopt(payload){
   if(payload.user?.id!==selection.id)throw err('Contul de pe server diferă. Reconectează-te.',401);
@@ -38,8 +40,9 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
   if(!persistEnvelope())return false;
   applyState(payload.state,{handoff:envelope.handoff});publish('Sincronizat · '+new Date(payload.updatedAt||Date.now()).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'}));return true;
  }
- async function flush(){
-  if(!member||stopped||running||!envelope)return false;
+ async function flush(force=false){
+  if(!member||stopped||running||!envelope||(!force&&(suspended||Date.now()<retryAt)))return false;
+  if(force){suspended=0;retryAt=0}
   if(!sameSelection(selection,selected())){stopped=true;blocked=true;publish('Contul a fost schimbat în altă filă. Reîncarcă pagina.');return false}
   if(!navigator.onLine){publish('Offline · salvat local');return false}
   if(conflict){publish('Conflict de sincronizare · copia locală păstrată');return false}
@@ -58,14 +61,14 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
     if(!envelope.dirty&&envelope.revision===revision&&canAdopt()&&payload.revision!==revision)adopt(payload);
     else publish(envelope.dirty?'Salvat local · sincronizare în așteptare':'Sincronizat');
    }else publish('Salvat local · cont conectat');
-   return !envelope.dirty;
+   failures=0;retryAt=0;suspended=0;return !envelope.dirty;
   }catch(e){
    if(e.status===409){conflict=true;envelope.conflict=true;persistEnvelope();publish('Conflict de sincronizare · nicio dată nu a fost suprascrisă')}
-   else if(e.status===401)publish('Sesiune expirată · reconectează-te din Cont');
-   else if(e.status===400||e.status===413){publish('Datele locale sunt păstrate, dar serverul le-a respins: '+e.message)}
-   else publish('Server indisponibil · salvat local');
+   else if(e.status===401){suspended=401;publish('Sesiune expirată · reconectează-te din Cont')}
+   else if(e.status===400||e.status===413){suspended=e.status;publish('Datele locale sunt păstrate, dar serverul le-a respins: '+e.message)}
+   else{failures++;retryAt=Date.now()+Math.min(120000,5000*2**Math.min(5,failures-1));publish('Server indisponibil · salvat local')}
    return false;
-  }finally{running=false;if(envelope?.dirty&&!conflict&&navigator.onLine&&!stopped)schedule(5000)}
+  }finally{running=false;if(envelope?.dirty&&!conflict&&navigator.onLine&&!stopped&&!suspended)schedule(5000)}
  }
  async function login({email,password,invite,signup,importGuest}){
   const payload=await request('auth/'+(signup?'signup':'login'),'POST',{email,password,invite});
@@ -101,14 +104,28 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
   }
   throw err('Opțiune invalidă.')
  }
+ async function restore(file){
+  if(!selection||blocked||running||conflict||!isRestorableEmpty(getState()))throw err('Restaurarea este permisă doar într-un profil gol, fără sesiune activă sau conflict.');
+  if(!file||file.size>MAX_BACKUP_FILE)throw err('Fișier invalid sau prea mare.');
+  const state=parseBackup(await file.text());
+  if(member){
+   if(!navigator.onLine)throw err('Conectează-te la internet pentru a verifica dacă și contul de pe server este gol.');
+   const payload=await request('state');
+   if(payload.user?.id!==selection.id||!isRestorableEmpty(payload.state)||payload.revision!==envelope.revision||envelope.dirty)throw err('Contul serverului nu este gol sau sincronizat. Nu a fost înlocuită nicio dată.');
+  }
+  if(blocked||!sameSelection(selection,selected())||!isRestorableEmpty(getState()))throw err('Profilul s-a schimbat.');
+  if(!confirm('Restaurezi '+state.history.length+' sesiuni, '+state.programs.length+' programe și '+state.measurements.length+' măsurători în acest profil gol?'))return false;
+  if(!save(state))throw err('Nu s-a putut salva local backupul. Verifică spațiul disponibil.');
+  applyState(state,{handoff:false});return true;
+ }
  function start(){
   if(!selection){publish('');return}
+  window.addEventListener('storage',e=>{if(e.key===selectionKey&&!sameSelection(selection,selected())||e.key===(member?memberKey(selection.id):guestKey)){stopped=true;blocked=true;publish('Altă filă activă · exportă copia locală și reîncarcă pagina.')}});
   if(!member){publish('Doar local · fără cont');return}
   if(conflict)publish('Conflict de sincronizare · copia locală păstrată');else{publish(navigator.onLine?'Cont conectat · verificare sincronizare':'Offline · salvat local');schedule(50)}
-  window.addEventListener('online',()=>{publish('Reconectat · sincronizare');schedule(30)});
+  window.addEventListener('online',()=>{retryAt=0;if(!suspended){publish('Reconectat · sincronizare');schedule(30)}});
   window.addEventListener('offline',()=>publish('Offline · salvat local'));
-  window.addEventListener('storage',e=>{if(e.key===selectionKey&&!sameSelection(selection,selected())){stopped=true;publish('Contul a fost schimbat în altă filă. Reîncarcă pagina.')}else if(e.key===memberKey(selection.id)){stopped=true;blocked=true;publish('Cont deschis în altă filă. Reîncarcă pagina înainte de sincronizare.')}});
   setInterval(()=>{if(!running&&!conflict&&!stopped)flush()},30000);
  }
- return {selection,member,save,start,flush,login,guest,logout,inspectConflict,resolve,markHandoffDone,exportLocal:()=>download(getState()),exportGuest:()=>download(read(guestKey)||getState(),'gym-local'),get status(){return status},get dirty(){return !!envelope?.dirty},get conflict(){return conflict}};
+ return {selection,member,save,start,flush,login,guest,logout,inspectConflict,resolve,restore,markHandoffDone,exportLocal:()=>download(getState()),exportGuest:()=>download(read(guestKey)||getState(),'gym-local'),get status(){return status},get dirty(){return !!envelope?.dirty},get conflict(){return conflict}};
 }
