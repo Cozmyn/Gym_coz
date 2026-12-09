@@ -1,0 +1,18 @@
+{
+  "name": "GYM COMMAND CENTER",
+  "short_name": "GYM COMMAND",
+  "lang": "ro",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090e15",
+  "theme_color": "#090e15",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
