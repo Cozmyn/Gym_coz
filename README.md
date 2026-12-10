@@ -1,10 +1,10 @@
 # GYM COMMAND CENTER
 
-Aplicație personală de fitness în română: GYM FOCUS MODE, autentificare și sincronizare local-first, jurnal editabil, 50 exerciții/100 fotografii, programe personalizate, GYM ANALYTICS și exporturi. Versiunea 1.0.0-rc.1 este candidatul pentru lansare din etapa 5.
+Aplicație personală de fitness în română: GYM FOCUS MODE, autentificare și sincronizare local-first, jurnal editabil, 50 exerciții/100 fotografii, programe personalizate, GYM ANALYTICS și exporturi. Versiunea 1.0.0-rc.1 include toate cele cinci etape și optimizarea pentru ecrane pliabile.
 
 ## Instalare
 
-Node.js 22+, MySQL 8.4 sau MariaDB 10.11. Ghid complet [docs/STEP-5.md](docs/STEP-5.md). Configurează .env privat sau mediul hostingului, instalează dependențele, rulează npm run db:init și pornește npm start (local) ori app.js prin managerul cPanel. Nu folosi public_html ca rădăcină a proiectului.
+Node.js 22+, MySQL 8.4 sau MariaDB 10.11. Ghid complet [docs/STEP-5.md](docs/STEP-5.md). Configurează .env privat sau mediul hostingului, instalează dependențele cu npm ci --omit=dev, rulează npm run db:init și pornește npm start (local) ori app.js prin managerul cPanel. Nu folosi public_html ca rădăcină a proiectului.
 
 ## Documentație
 
@@ -16,3 +16,7 @@ Node.js 22+, MySQL 8.4 sau MariaDB 10.11. Ghid complet [docs/STEP-5.md](docs/STE
 - [Fotografii și atribuiri](docs/MEDIA.md)
 
 Teste: npm test; GitHub Actions verifică MySQL/MariaDB, browser și exporturile. Nu publica secrete, backupuri sau date personale. Instalarea pe hostingul real și dispozitivele fizice necesită verificare separată.
+
+## Actualizare direct din Git
+
+Clonează ramura main o singură dată. Activează mediul Node.js al hostingului, apoi rulează `bash scripts/update.sh` din directorul aplicației. Vezi [ghidul de actualizare cPanel](docs/DEPLOY-GIT.md). Pentru hosting fără Passenger, `--manual-restart` și Restart/Redeploy în panou. Backup SQL și JSON înaintea actualizărilor.

@@ -6,7 +6,7 @@ Acest ghid pregătește o instalare pe un subdomeniu dedicat, de exemplu gym.exe
 
 În cPanel, creează subdomeniul, activează certificatul TLS (AutoSSL dacă este disponibil) și redirecționarea HTTP spre HTTPS. Păstrează aplicația într-un director dedicat din home (de exemplu ~/gym-command-center), în afara public_html. Clonează repository-ul din Git Version Control sau în Terminal:
 ```bash
-git clone --branch step-5-release https://github.com/Cozmyn/Gym_coz.git ~/gym-command-center
+git clone --branch main https://github.com/Cozmyn/Gym_coz.git ~/gym-command-center
 cd ~/gym-command-center
 node --version
 npm --version
@@ -46,7 +46,7 @@ cd ~/gym-command-center
 npm install --omit=dev
 npm run db:init
 ```
-Dacă există package-lock.json verificat în release, preferă npm ci --omit=dev în loc de npm install. Nu folosi npm audit fix --force fără teste. Dacă nu ai Terminal, folosește Enable Dependencies/Run NPM Install și importă db/schema.sql în phpMyAdmin în baza dedicată. Pentru upgrade vechi de la etapa 2, verifică lungimea coloanei workouts.program și aplică migrarea documentată în STEP-3.md numai după backup. Fișierul schema.sql nu include CREATE DATABASE sau DROP TABLE.
+Repository-ul include package-lock.json generat de testarea CI; preferă npm ci --omit=dev în mediul standard sau npm install în mediul CloudLinux Selector dacă este necesar. Nu folosi npm audit fix --force fără teste. Dacă nu ai Terminal, folosește Enable Dependencies/Run NPM Install și importă db/schema.sql în phpMyAdmin în baza dedicată. Pentru upgrade vechi de la etapa 2, verifică lungimea coloanei workouts.program și aplică migrarea documentată în STEP-3.md numai după backup. Fișierul schema.sql nu include CREATE DATABASE sau DROP TABLE.
 
 Alege interfața disponibilă:
 - CloudLinux Setup Node.js App: Create Application, Node.js 22+, Production, Application root gym-command-center, Application URL subdomeniul dedicat la rădăcină /, Application startup file app.js; Run NPM Install, Restart.
@@ -101,3 +101,7 @@ Testarea automată folosește conturi și date sintetice. Un hosting real, Safar
 ## 9. Ecrane pliabile și redimensionare
 
 Galaxy Z Fold8 Ultra: Samsung declară 1080 × 2520 px (exterior, 6,5″) și 2256 × 2504 px (interior, 8″, în orientarea portret). Teste Playwright cu dimensiuni CSS estimate 411 × 960 și 859 × 954, DPR 2,625, plus dimensiuni reduse de barele browserului și rotații. CSS folosește dimensiunea disponibilă, nu user-agent-ul; sub 700 px rămâne layoutul vertical; la >=700 px și înălțime >=521 px, Focus devine două coloane (foto și informații / timer și confirmare), iar biblioteca și alte ecrane folosesc spațiul disponibil. La înălțimi foarte mici sau tastatură, scrollul este permis ca fallback pentru accesibilitate. Testele verifică butoanele critice, dimensiunile țintelor tactile, overflow, sesiunea și timerul neschimbate după resize, confirmarea și progresia automată. Cache PWA v9. Nu echivalează cu testarea hardware: continuitatea activității la pliere, tastatura Samsung, Samsung Internet, setările de zoom și suspendarea aplicației trebuie validate pe telefon. Specificații: https://news.samsung.com/global/samsung-galaxy-z-fold8-ultra-fold8-and-flip8foldables-perfected-for-every-way-of-living
+
+## 10. Actualizări directe din Git
+
+Clonează ramura main și urmează [DEPLOY-GIT.md](DEPLOY-GIT.md). Nu mai este necesară copierea arhivelor. Scriptul scripts/update.sh face fast-forward, instalarea dependențelor, inițializarea DB și solicită restart prin Passenger. Pentru alte platforme folosește --manual-restart și verifică din panou. Fă backup înainte de update.
