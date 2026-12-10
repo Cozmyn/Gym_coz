@@ -247,8 +247,8 @@ nav button{min-width:0}
 .focus .focus-message{line-height:1.15;min-height:12px}
 @media(max-width:699px) and (min-height:521px){
  .focus .exercise-row{flex-shrink:0;gap:3px}
- .focus .photo-button{width:100%;height:var(--fit-photo-height,clamp(44px,calc(23dvh - 80px),145px));min-height:44px;flex-shrink:0}
- .focus.entry .photo-button{height:var(--fit-photo-height,clamp(44px,calc(18dvh - 64px),108px))}
+ .focus .photo-button{width:100%;height:min(var(--fit-photo-height,1000px),clamp(44px,calc(23dvh - 80px),145px));min-height:44px;flex-shrink:0}
+ .focus.entry .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(18dvh - 64px),108px))}
  .focus .exercise-copy{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}
  .focus .exercise-copy .series{justify-self:end;text-align:right}
  .focus .timer-zone{flex:0 0 auto;min-height:0;justify-content:flex-start}

@@ -13,3 +13,12 @@ test('mocked Spotify consent, active device play/pause, denial and disconnect',a
  place.href=redirect+'?code=oauth-code&state=wrong';music=create();await music.handleCallback();assert.equal(music.connected,false);assert.equal(requests.length,0);
  place.href=redirect+'?code=oauth-code&state='+state;music=create();await music.handleCallback();assert.equal(music.connected,true);assert.equal(ui.playing,true);assert.equal(place.href,redirect);assert.ok(await music.toggle());assert.equal(playing,false);assert.ok(await music.toggle());assert.equal(playing,true);assert.ok(await music.next());assert.ok(requests.some(([url,method])=>url==='https://api.spotify.com/v1/me/player/next'&&method==='POST'));assert.equal(playing,true);assert.match(notice,/următoarea melodie/);available=false;assert.equal(await music.next(),false);assert.match(notice,/Deschide Spotify/);assert.equal(await music.toggle(),false);assert.match(notice,/Deschide Spotify/);online=false;const requestCount=requests.length;assert.equal(await music.next(),false);assert.equal(requests.length,requestCount);assert.equal(await music.toggle(),false);assert.match(notice,/internet/);music.disconnect();assert.equal(await music.next(),false);assert.equal(music.connected,false);assert.equal(ui.connected,false);assert.ok(!mem.get('gym-spotify-v1:user-one').includes('test-access'));active=false;await assert.rejects(music.connect(clientId),/înainte de antrenament/);
 });
+
+test('next is serialized and never automatically retried',async()=>{
+ const mem=new Map(),key='gym-spotify-v1:guest',clientId='0123456789abcdef0123456789abcdef';
+ mem.set(key,JSON.stringify({clientId,token:'token',expires:Date.now()+3600000}));
+ let release,count=0,notices=[],online=true,fail=false;
+ const request=async(url,opts)=>{if(url.endsWith('/next')){count++;assert.equal(opts.method,'POST');if(fail)return {ok:false,status:429};await new Promise(r=>release=r);return {ok:true,status:204}}return {ok:true,status:200,json:async()=>({is_playing:true})}};
+ const music=createSpotify({profile:{kind:'guest'},canConnect:()=>true,notify:x=>notices.push(x),update:()=>{},request,store:{getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v)},place:{origin,href:redirect},online:()=>online});
+ const first=music.next();assert.equal(await music.next(),false);assert.equal(await music.toggle(),false);assert.equal(count,1);release();assert.equal(await first,true);fail=true;assert.equal(await music.next(),false);assert.equal(count,2);assert.match(notices.at(-1),/limitează/);
+});
