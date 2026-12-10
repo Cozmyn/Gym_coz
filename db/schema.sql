@@ -135,3 +135,30 @@ CREATE TABLE IF NOT EXISTS admin_audit_log (
  INDEX admin_audit_created (created_at),
  FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- Competition step 2: independent activities, not fake gym sets.
+CREATE TABLE IF NOT EXISTS sport_activities (
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ activity_id VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ activity_date DATE NOT NULL,
+ payload LONGTEXT NOT NULL,
+ route_json LONGTEXT NOT NULL,
+ digest CHAR(64) CHARACTER SET ascii NOT NULL,
+ created_at BIGINT UNSIGNED NOT NULL,
+ deleted_at BIGINT UNSIGNED NULL,
+ PRIMARY KEY (user_id,activity_id),
+ INDEX sport_dates (user_id,activity_date,activity_id),
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS body_composition (
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ measurement_date DATE NOT NULL,
+ fat_percent DECIMAL(5,2) UNSIGNED NULL,
+ muscle_kg DECIMAL(7,2) UNSIGNED NULL,
+ method VARCHAR(16) CHARACTER SET ascii NOT NULL,
+ updated_at BIGINT UNSIGNED NOT NULL,
+ PRIMARY KEY (user_id,measurement_date),
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
