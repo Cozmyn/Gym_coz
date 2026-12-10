@@ -225,3 +225,44 @@ CREATE TABLE IF NOT EXISTS integrity_revisions (
  PRIMARY KEY (user_id,activity_kind,activity_id),
  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- Step 4. Private competitions, voluntary membership and frozen results.
+CREATE TABLE IF NOT EXISTS competitions (
+ id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ title VARCHAR(100) NOT NULL,
+ date_from DATE NOT NULL,
+ date_to DATE NOT NULL,
+ teams_json VARCHAR(2000) NOT NULL,
+ invite_hash CHAR(64) CHARACTER SET ascii NOT NULL UNIQUE,
+ rule_version VARCHAR(40) CHARACTER SET ascii NOT NULL,
+ met_version VARCHAR(40) CHARACTER SET ascii NOT NULL,
+ created_by CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ created_at BIGINT UNSIGNED NOT NULL,
+ finalized_at BIGINT UNSIGNED NULL,
+ INDEX competition_dates (date_from,date_to),
+ FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS competition_members (
+ competition_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ alias_name VARCHAR(80) NOT NULL,
+ team_name VARCHAR(60) NULL,
+ goal_minutes SMALLINT UNSIGNED NOT NULL,
+ share_body TINYINT(1) NOT NULL DEFAULT 0,
+ joined_at BIGINT UNSIGNED NOT NULL,
+ withdrawn_at BIGINT UNSIGNED NULL,
+ PRIMARY KEY (competition_id,user_id),
+ INDEX competition_user (user_id,competition_id),
+ FOREIGN KEY (competition_id) REFERENCES competitions(id) ON DELETE CASCADE,
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS competition_scores (
+ competition_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ score_json LONGTEXT NOT NULL,
+ PRIMARY KEY (competition_id,user_id),
+ FOREIGN KEY (competition_id,user_id) REFERENCES competition_members(competition_id,user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
