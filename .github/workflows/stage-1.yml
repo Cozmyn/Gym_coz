@@ -44,6 +44,8 @@ jobs:
       SPOTIFY_CLIENT_ID: '0123456789abcdef0123456789abcdef'
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -51,6 +53,7 @@ jobs:
       - name: Git deployment safety checks
         run: bash test/deploy.test.sh
       - run: npm audit --omit=dev --audit-level=high
+      - run: node test/migration-competition.mjs
       - run: npm run db:init
       - run: node test/migration-stage3.mjs
       - run: npm test
