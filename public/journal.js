@@ -15,11 +15,8 @@ export function updateWorkout(w,values){
  Object.assign(w,{title,notes,journalDate:date,durationSeconds:Math.round(mins*60)});return w;
 }
 export function editJournalSet(w,id,input){return F.editSet(w,id,input)}
-const fmt=n=>Number(n.toFixed(2)).toLocaleString('ro-RO');
 const minText=s=>Math.floor(s/60)+' min';
-const $=id=>document.getElementById(id);
-function el(tag,cls,text){const x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x}
-function btn(label,fn,cls='secondary'){const b=el('button',cls,label);b.type='button';b.onclick=fn;return b}
+import {$,fmt,classElement as el,button as btn} from './ui.js';
 function dateLabel(date){return new Date(date+'T12:00:00').toLocaleDateString('ro-RO',{weekday:'long',day:'numeric',month:'long'})}
 function groupSets(w){const m=new Map();for(const l of w.logs){if(!m.has(l.slot))m.set(l.slot,{name:l.name,logs:[]});m.get(l.slot).logs.push(l)}return [...m.values()]}
 export function createJournal({getHistory,getSports=()=>[],openSport=()=>{},openIntegrity=()=>{},onChange,openDialog,closeDialog,notify}){

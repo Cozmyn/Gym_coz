@@ -4,11 +4,8 @@ import {acceptPoint,positionPoint,routeMetrics,routePaths,MAX_GAP_MS} from './gp
 import {elapsedSeconds,pauseSession,resumeSession,MAX_SECONDS} from './sport-model.js';
 import {localDate} from './journal.js';
 import {csv,downloadFile} from './export.js';
-const $=id=>document.getElementById(id);
-const fmt=n=>n==null?'—':Number(n.toFixed(2)).toLocaleString('ro-RO');
+import {$,fmt,element as el,button as btn} from './ui.js';
 const clock=s=>[Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
-const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
-const btn=(text,action,cls='secondary')=>{const b=el('button',text,cls);b.type='button';b.onclick=action;return b};
 const num=id=>$(id).value.trim()===''?null:Number($(id).value);
 const gpsLabels={off:'GPS dezactivat',recorded:'Traseu înregistrat',partial:'Traseu parțial',unavailable:'GPS indisponibil'};
 function renderRoute(host,route){host.replaceChildren();if(!route?.length)return;const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 320 180');svg.setAttribute('width','100%');svg.setAttribute('role','img');svg.setAttribute('aria-label','Schiță a traseului GPS, fără hartă stradală');for(const line of routePaths(route)){const p=document.createElementNS(ns,'polyline');p.setAttribute('points',line);p.setAttribute('fill','none');p.setAttribute('stroke','#62e6a5');p.setAttribute('stroke-width','3');p.setAttribute('stroke-linecap','round');p.setAttribute('stroke-linejoin','round');svg.append(p)}host.append(svg,el('small','Schiță locală · segmentele întrerupte nu sunt unite.','muted'))}

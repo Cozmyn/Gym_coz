@@ -28,3 +28,8 @@ export function clockMs(ms) {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
 }
+
+// Adapter for the original journal/library/analytics call signature. New
+// modules use element(tag, text, className) directly.
+export const classElement = (tag, className, text) => element(tag, text, className);
+export const fullButton = (text, onClick, className = 'secondary full') => button(text, onClick, className);

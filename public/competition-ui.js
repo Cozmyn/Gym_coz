@@ -1,8 +1,6 @@
 import {ACTIVITIES,ACTIVITY_MAP} from './activity-met.js';
-const $=id=>document.getElementById(id);
-const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
-const btn=(txt,fn,cls='secondary full')=>{const b=el('button',txt,cls);b.type='button';b.onclick=fn;return b};
-const fmt=v=>v==null?'—':Number(v.toFixed(2)).toLocaleString('ro-RO');
+import {$,element as el,fullButton as btn,fmt} from './ui.js';
+import {createAccountRequest} from './account-request.js';
 const sign=v=>v==null?'—':(v>0?'+':'')+fmt(v);
 const today=()=>new Date().toISOString().slice(0,10);
 const addDays=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
@@ -11,9 +9,8 @@ const methodLabels={bia:'BIA / cântar (estimare)',dxa:'DXA',professional:'Evalu
 export function createCompetitionUI({account,show,isShown,home,openAccount,openDialog}){
  let admin=false,page=0,current=null,generation=0,working=false;
  const me=()=>account.selection?.id;
- const same=()=>{try{return account.member&&JSON.parse(localStorage.getItem('gym-selected-v2'))?.id===me()}catch{return false}};
  const feedback=s=>$('competitionFeedback').textContent=s||'';
- async function request(path,method='GET',body){if(!same())throw Error('Conectează-te pentru a folosi competițiile.');const response=await fetch('./api/'+path,{method,credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(60000),headers:{'Content-Type':'application/json','X-Gym-Request':'1'},...(body===undefined?{}:{body:JSON.stringify({...body,userId:me()})})});let p;try{p=await response.json()}catch{throw Error('Server indisponibil.')}if(!response.ok)throw Error(p.error||'Cererea nu a reușit.');if(!same()||p.userId!==me())throw Error('Identitatea contului diferă.');return p}
+ const request=createAccountRequest(account,{timeout:60000});
  async function action(fn){if(working)return;working=true;feedback('');try{await fn()}catch(e){if(isShown())feedback(e.message);if($('dialog').open)$('dialogError').textContent=e.message}finally{working=false}}
  function setList(){current=null;$('competitionListView').hidden=false;$('competitionBoardView').hidden=true;$('competitionAdminCreate').hidden=!admin;$('competitionJoin').hidden=admin||!account.member;$('competitionTitle').textContent=admin?'Administrare competiții':'Competițiile mele';$('competitionMode').textContent=admin?'Administrator · rezultate și înscrieri':'Participare voluntară · clasamente private';$('competitionGuest').hidden=!!account.member}
  function codeDialog(code,title){openDialog(title,'<p class="menu-caption">Trimite codul privat participanților. Codul este disponibil doar acum; poți genera altul din administrare.</p><label>Cod concurs<input id="competitionInviteCode" readonly autocomplete="off"></label><button id="competitionCopyCode" type="button" class="secondary full">Copiază codul</button>');$('competitionInviteCode').value=code;$('competitionCopyCode').onclick=async()=>{try{await navigator.clipboard.writeText(code);$('dialogError').textContent='Cod copiat.'}catch{$('competitionInviteCode').select();$('dialogError').textContent='Selectează și copiază codul manual.'}}}
