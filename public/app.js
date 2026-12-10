@@ -4,6 +4,7 @@ import {initialAccount,createAccountClient} from './account.js';
 import {createProfileUI} from './profile-ui.js';
 import {createTelemetry} from './telemetry.js';
 import {createIntegrityUI} from './integrity-ui.js';
+import {createCompetitionUI} from './competition-ui.js';
 import {createSportStore} from './sport-store.js';
 import {createSportUI} from './sport-ui.js';
 import {createBodyUI} from './body-ui.js';
@@ -27,7 +28,7 @@ const visible=()=>screen==='live'&&document.visibilityState==='visible'&&!docume
 function persist(){if(s&&!handoff)telemetry?.observeGym(s);data.session=s;storageOk=account.save(data);showMessage()}
 function showMessage(){txt('focusMessage',!storageOk?'⚠ Salvare locală indisponibilă. Nu închide aplicația.':message||syncStatus||(!navigator.onLine?'● Offline · Salvat local':'● Salvat local'));$('focusMessage').classList.toggle('error',messageError||!storageOk);if(screen==='live')fitFocusPhoto()}
 function notify(msg,error=false){message=msg;messageError=error;showMessage()}
-function shown(name){screen=name;document.body.classList.toggle('focus-live',name==='live');for(const id of ['home','live','done','later','account','journal','library','programs','programEditor','analytics','sports'])$(id).hidden=id!==name;document.body.classList.toggle('account-only',name==='account'&&!initial.selection);document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===(name==='analytics'?'Progres':name==='library'?'Exerciții':name==='journal'?'Jurnal':name==='programs'||name==='programEditor'?'home':name)));if(name!=='live'){releaseWake();if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{})}else requestWake();sportsUI?.navigate(name==='sports');if((name==='analytics'||name==='journal')&&sportStore?.member&&!sportStore.active)void sportStore.refresh()}
+function shown(name){screen=name;document.body.classList.toggle('focus-live',name==='live');for(const id of ['home','live','done','later','account','journal','library','programs','programEditor','analytics','sports','competitions'])$(id).hidden=id!==name;document.body.classList.toggle('account-only',name==='account'&&!initial.selection);document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===(name==='analytics'?'Progres':name==='library'?'Exerciții':name==='journal'?'Jurnal':name==='programs'||name==='programEditor'?'home':name)));if(name!=='live'){releaseWake();if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{})}else requestWake();sportsUI?.navigate(name==='sports');if((name==='analytics'||name==='journal')&&sportStore?.member&&!sportStore.active)void sportStore.refresh()}
 function speak(msg){if(data.prefs.voice&&'speechSynthesis' in window){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(msg);u.lang='ro-RO';speechSynthesis.speak(u)}catch{}}}
 function beep(){if(!data.prefs.sound||!audio||audio.state!=='running')return;try{const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=740;g.gain.value=.075;o.connect(g).connect(audio.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.18);o.stop(audio.currentTime+.19)}catch{}}
 function unlock(){try{if(!audio){const C=window.AudioContext||window.webkitAudioContext;if(C)audio=new C()}audio?.resume().catch(()=>{})}catch{}}
@@ -207,6 +208,8 @@ sportStore=createSportStore({account,getMeasurements:()=>data.measurements||[],o
 sportsUI=createSportUI({store:sportStore,account,telemetry,openIntegrity:id=>integrityUI.showOwn('sport',id),getMeasurements:()=>data.measurements||[],hasGym:()=>!!s,show:shown,isShown:()=>screen==='sports',home:returnHome,openDialog,uid,wakeEnabled:()=>data.prefs.wake,onChange:()=>{if(screen==='home')renderHome()}});
 bodyUI=createBodyUI({store:sportStore,account,getMeasurements:()=>data.measurements||[],openDialog,range:()=>rangeFor($('analyticsRange').value)});
 for(const id of ['openSports','journalOpenSports','analyticsOpenSports'])$(id).onclick=()=>sportsUI.open();
+const competitionUI=createCompetitionUI({account,show:shown,isShown:()=>screen==='competitions',home:returnHome,openAccount,openDialog});
+$('openCompetitions').onclick=()=>competitionUI.open();$('accountCompetitionsAdmin').onclick=()=>competitionUI.open(true);
 const profileUI=createProfileUI({account,openDialog,weight:()=>data.measurements||[],openMeasurements:()=>{shown('analytics');analyticsUI.open();document.querySelector('[data-analytics-tab="body"]')?.click()}});
 function openAccount(){signup=false;txt('accountError','');renderAccount();shown('account');profileUI.refresh()}
 $('homeAccount').onclick=openAccount;$('accountBack').onclick=returnHome;$('accountGuest').onclick=()=>{try{account.guest()}catch(e){txt('accountError',e.message)}};

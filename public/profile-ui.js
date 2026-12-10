@@ -14,8 +14,8 @@ export function createProfileUI({account,openDialog,weight,openMeasurements}){
   const p=await r.json();if(!r.ok)throw Error(p.error||'Date indisponibile.');if(p.userId!==userId||id()!==userId)throw Error('Identitatea contului diferă. Reconectează-te.');return p;
  }
  async function refresh(){
-  const g=++generation;role='user';$('accountProfile').hidden=!account.member;$('accountAdmin').hidden=true;$('accountIntegrity').hidden=true;if(!account.member)return;
-  try{const p=await request('profile');if(g!==generation)return;role=p.role;$('accountAdmin').hidden=role!=='admin';$('accountIntegrity').hidden=role!=='admin'}catch{/* personal training remains available offline */}
+  const g=++generation;role='user';$('accountProfile').hidden=!account.member;$('accountAdmin').hidden=true;$('accountIntegrity').hidden=true;$('accountCompetitionsAdmin').hidden=true;if(!account.member)return;
+  try{const p=await request('profile');if(g!==generation)return;role=p.role;$('accountAdmin').hidden=role!=='admin';$('accountIntegrity').hidden=role!=='admin';$('accountCompetitionsAdmin').hidden=role!=='admin'}catch{/* personal training remains available offline */}
  }
  function error(e){$('dialogError').textContent=e.message}
  async function showProfile(){
