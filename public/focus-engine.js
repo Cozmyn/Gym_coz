@@ -2,7 +2,7 @@ import * as E from './engine.js';
 import {programId,materialize} from './programs.js';
 import {bodyweightIds} from './catalog.js';
 export const defaults={work:40,rest:90,transition:30,prepare:0,step:2.5};
-export const labels={ready:'PREGĂTIT','warmup-ready':'PREGĂTIT',warmup:'ÎNCĂLZIRE', 'warmup-log':'FINAL ÎNCĂLZIRE',prepare:'PREGĂTIRE',work:'EXECUȚIE',untimed:'EXECUȚIE LIBERĂ',rest:'PAUZĂ',transition:'TRANZIȚIE',wait:'CONFIRMĂ SERIA',complete:'FINALIZAT'};
+export const labels={ready:'PREGĂTIT','warmup-ready':'PREGĂTIT',warmup:'ÎNCĂLZIRE', 'warmup-log':'FINAL ÎNCĂLZIRE','warmup-transition':'TRANZIȚIE',prepare:'PREGĂTIRE',work:'EXECUȚIE',untimed:'EXECUȚIE LIBERĂ',rest:'PAUZĂ',transition:'TRANZIȚIE',wait:'CONFIRMĂ SERIA',complete:'FINALIZAT'};
 export function create(program,now,id,standard={},configs={},template=null){
  const custom=programId(program);if(custom&&(!template||template.id!==program))throw Error('Program personalizat indisponibil.');
  const s=E.fresh(custom?'A':program,now,id);if(custom){s.program=program;s.programName=template.name;s.title=template.name;s.items=materialize(template,standard)}else s.items=s.items.map(e=>({...e,...defaults,...standard,...configs[program+':'+e.id]}));s.flowVersion=2;s.pendingSet=null;s.draft=null;s.workStartedAt=null;return s;
@@ -70,16 +70,23 @@ export function warmupDistance(value){
 export function confirmWarmup(s,distance,now,history=[]){
  if(s.phase!=='warmup-log'||!s.warmup||s.warmup.confirmedAt!=null)throw Error('Nu există încălzire de confirmat.');
  s.warmup.distanceKm=warmupDistance(distance);s.warmup.confirmedAt=now;
+ const duration=E.current(s).transition;
+ if(duration>0){E.setPhase(s,'warmup-transition',duration,now);return true}
+ E.setPhase(s,'ready',null,now);return start(s,now,history);
+}
+export function finishWarmupTransition(s,now,history=[]){
+ if(s.phase!=='warmup-transition'||s.warmup?.confirmedAt==null||s.pendingSet||s.index!==0||s.logs.length)return false;
  E.setPhase(s,'ready',null,now);return start(s,now,history);
 }
 export function startNextNow(s,now,history=[]){
+ if(s.phase==='warmup-transition')return finishWarmupTransition(s,now,history);
  if(!['rest','transition','wait'].includes(s.phase)||!s.pendingSet?.logId)throw Error('Confirmă mai întâi greutatea și repetările.');
  return finishPending(s,now,history);
 }
 export function applyTransition(s,seconds,now){
  if(!Number.isInteger(seconds)||seconds<0||seconds>1800)throw Error('Tranziție invalidă (0–1800 secunde).');
  for(let i=s.index;i<s.items.length;i++)s.items[i].transition=seconds;
- if(s.phase==='transition'&&s.clock){const remaining=s.pendingSet?.next>=s.items.length?0:seconds;E.setPhase(s,'transition',remaining,now,s.clock.end!==null)}
+ if(['transition','warmup-transition'].includes(s.phase)&&s.clock){const remaining=s.pendingSet?.next>=s.items.length?0:seconds;E.setPhase(s,s.phase,remaining,now,s.clock.end!==null)}
  return true;
 }
 export function start(s,now,history=[]){
@@ -139,6 +146,7 @@ export function tick(s,now,history=[],visible=true){
   if(s.phase==='wait'){if(!needsConfirmation(s)&&s.pendingSet&&visible){changed=finishPending(s,now,history)||changed;continue}return changed}
   if(!s.clock||s.clock.end===null||E.remaining(s.clock,now)>0)return changed;
   if(s.phase==='warmup'){finishWarmup(s,now);return true}
+  if(s.phase==='warmup-transition'){if(!visible)return changed;return finishWarmupTransition(s,now,history)||changed}
   if(s.phase==='work'){const end=s.clock.end;finishWork(s,end);changed=true;continue}
   if(s.phase==='prepare'){if(!visible)return changed;startWork(s,now,history);return true}
   if(['rest','transition'].includes(s.phase)){
@@ -163,6 +171,7 @@ export function skipPhase(s,now,history=[]){
  if(s.phase==='warmup')return finishWarmup(s,now);
  if(['work','untimed'].includes(s.phase)){finishWork(s,now);tick(s,now,history,true);return true}
  if(s.phase==='prepare')return startWork(s,now,history);
+ if(s.phase==='warmup-transition')return finishWarmupTransition(s,now,history);
  if(['rest','transition','wait'].includes(s.phase)){
   if(needsConfirmation(s)){E.setPhase(s,'wait',null,now);return true}
   return finishPending(s,now,history);
@@ -183,7 +192,7 @@ export function configure(s,values){
  return e;
 }
 export function abandonExercise(s,now,history=[]){
- if(['warmup-ready','warmup','warmup-log'].includes(s.phase))throw Error('Finalizează încălzirea înainte de a trece la exerciții.');
+ if(['warmup-ready','warmup','warmup-log','warmup-transition'].includes(s.phase))throw Error('Finalizează încălzirea înainte de a trece la exerciții.');
  if(needsConfirmation(s))throw Error('Confirmă mai întâi seria efectuată.');
  const e=E.current(s);if(!e||s.phase==='complete')return false;
  if(s.pendingSet?.logId){const l=s.logs.find(x=>x.id===s.pendingSet.logId);if(l)l.restActual=Math.max(0,Math.round((now-s.pendingSet.restStartedAt)/1000))}
