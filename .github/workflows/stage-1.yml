@@ -1,7 +1,7 @@
 name: Stage 5 release validation
 on:
   push:
-    branches: [step-5-release, main]
+    branches: [step-5-release, update-warmup-focus, main]
   pull_request:
     branches: [main]
 permissions:
