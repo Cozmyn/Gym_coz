@@ -70,6 +70,7 @@ jobs:
           node test/browser-stage4.mjs
           python3 test/verify-export.py
           node test/browser-stage5.mjs
+          node test/browser-sports.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -96,4 +97,5 @@ jobs:
             fold-layout-results.json
             warmup-*.png
             spotify-*.png
+            sports-*.png
           if-no-files-found: ignore
