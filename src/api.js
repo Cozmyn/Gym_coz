@@ -6,7 +6,7 @@ import {transaction} from './database.js';
 import {consumeLimit,pruneLimits} from './rate-limit.js';
 import {accessFor,getProfile,saveProfile,listUsers,setSuspended,createInvitation,listInvitations,revokeInvitation,parsePage} from './profiles.js';
 import {insertSport,listSports,readSport,deleteSport,listComposition,saveComposition,deleteComposition} from './sport-repository.js';
-import {recordEvents,saveLocation,clearLocations,ownReport,adminReport,listForAdmin,reviewActivity} from './integrity-repository.js';
+import {recordEvents,saveLocation,clearLocations,ownReport,adminReport,listForAdmin,reviewActivity,bodyReport} from './integrity-repository.js';
 const SESSION_SECONDS=30*24*60*60,MAX_BODY=4*1024*1024,AUTH_BODY=16*1024;
 function json(res,status,body){if(res.destroyed||res.headersSent)return;res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Pragma':'no-cache'});res.end(JSON.stringify(body))}
 async function body(req,max=MAX_BODY){const chunks=[];let total=0;const declared=Number(req.headers['content-length']||0);if(declared>max){req.resume();throw new BadInput('Date prea mari.',413)}for await(const chunk of req.iterator({destroyOnReturn:false})){total+=chunk.length;if(total>max){req.resume();throw new BadInput('Date prea mari.',413)}chunks.push(chunk)}try{const value=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!value||typeof value!=='object'||Array.isArray(value))throw Error();return value}catch{throw new BadInput('JSON invalid.')}}
@@ -51,6 +51,7 @@ export function createApi(pool,{origin,signupToken='',secure=origin.startsWith('
   const user=await auth(req);if(!user)return json(res,401,{error:'Autentificare necesară.'});
   if(path==='/api/state'&&method==='GET')return json(res,200,{user:{id:user.id,email:user.email},...await readState(pool,user.id)});
   if(path==='/api/state'&&method==='PUT'){const b=await body(req);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});const state=validateState(b.state),expected=revision(b.revision);const result=await writeState(pool,user.id,expected,state);if(result.conflict)return json(res,409,{error:'Versiunea de pe server s-a schimbat.',revision:result.revision});return json(res,200,result)}
+  if(path==='/api/integrity/body'&&method==='GET')return json(res,200,await bodyReport(pool,user.id));
   if(path==='/api/integrity'&&method==='GET')return json(res,200,await ownReport(pool,user.id,url.searchParams.get('kind'),url.searchParams.get('id')));
   if(path==='/api/integrity/events'&&method==='POST'){if(await limited(res,'integrity:'+user.id,600,3600000))return;const b=await body(req,32*1024);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});return json(res,200,{userId:user.id,...await recordEvents(pool,user.id,digest('integrity:'+cookie(req)),b.events)})}
   if(path==='/api/integrity/location'&&(method==='POST'||method==='DELETE')){const b=await body(req,AUTH_BODY);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});if(method==='DELETE')return json(res,200,{userId:user.id,...await clearLocations(pool,user.id)});if(await limited(res,'integrity-location:'+user.id,120,3600000))return;return json(res,200,{userId:user.id,...await saveLocation(pool,user.id,b.location)})}

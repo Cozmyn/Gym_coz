@@ -3,16 +3,17 @@ import {transaction} from './database.js';
 import {BadInput} from './validate.js';
 import {accessFor} from './profiles.js';
 import {digest} from './security.js';
-import {assess,fingerprint,interval,normalizeEvent,normalizeLocation,validId,uuid,KINDS,LOCATION_TTL,EVENT_TTL,RULE_VERSION} from './integrity.js';
+import {assess,fingerprint,interval,normalizeEvent,normalizeLocation,validId,uuid,KINDS,LOCATION_TTL,EVENT_TTL,RULE_VERSION,measurementSignals} from './integrity.js';
 const fail=(s,status=400)=>{throw new BadInput(s,status)};
 const validTarget=(kind,id)=>{if(!KINDS.has(kind)||!validId(id))fail('Activitate invalidă.')};
 async function lock(c,user,admin=false){const [rows]=await c.execute('SELECT id FROM users WHERE id=? FOR UPDATE',[user]);if(!rows.length)fail('Cont indisponibil.',404);const a=await accessFor(c,user);if(a.suspended||admin&&a.role!=='admin')fail('Acces nepermis.',403)}
 const checked=(fn,v)=>{try{return fn(v)}catch(e){fail(e.message)}};
 export async function recordEvents(pool,user,sessionTag,raw,now=Date.now()){
  if(!Array.isArray(raw)||!raw.length||raw.length>40)fail('Trimite între 1 și 40 de evenimente.');
- const events=raw.map(e=>checked(normalizeEvent,e));
+ const events=raw.map(e=>checked(normalizeEvent,e));if(new Set(events.map(e=>e.eventId)).size!==events.length)fail('Evenimente duplicate în lot.');
  return transaction(pool,async c=>{await lock(c,user);const [count]=await c.execute('SELECT COUNT(*) AS n FROM integrity_events WHERE user_id=? AND received_at>?',[user,now-86400000]);if(Number(count[0].n)>5000)fail('Limita de evenimente a fost atinsă.',429);
- const groups=new Map();for(const e of events){const key=e.kind+':'+e.activityId;const list=groups.get(key)||[];list.push(e);groups.set(key,list)}
+ const [known]=await c.execute('SELECT event_id,activity_kind,activity_id,event_type,client_at,event_data FROM integrity_events WHERE user_id=? AND event_id IN ('+events.map(()=>'?').join(',')+')',[user,...events.map(e=>e.eventId)]);const knownMap=new Map(known.map(e=>[e.event_id,e]));for(const e of events){const k=knownMap.get(e.eventId);if(k&&(k.activity_kind!==e.kind||k.activity_id!==e.activityId||k.event_type!==e.type||Number(k.client_at)!==e.at||k.event_data!==JSON.stringify(e.data)))fail('Identificator de eveniment reutilizat cu date diferite.',409)}
+ const groups=new Map();for(const e of events.filter(e=>!knownMap.has(e.eventId))){const key=e.kind+':'+e.activityId;const list=groups.get(key)||[];list.push(e);groups.set(key,list)}
  for(const list of groups.values()){const e=list[0];const [rows]=await c.execute('SELECT COUNT(*) AS n FROM integrity_events WHERE user_id=? AND activity_kind=? AND activity_id=?',[user,e.kind,e.activityId]);if(Number(rows[0].n)+list.length>2000)fail('Limita de evenimente pentru activitate a fost atinsă.',429)}
  await c.execute('INSERT INTO integrity_events (user_id,activity_kind,activity_id,event_id,event_type,client_at,received_at,session_tag,event_data) VALUES '+events.map(()=>'(?,?,?,?,?,?,?,?,?)').join(',')+' ON DUPLICATE KEY UPDATE event_id=VALUES(event_id)',events.flatMap(e=>[user,e.kind,e.activityId,e.eventId,e.type,e.at,now,sessionTag,JSON.stringify(e.data)]));
  return {accepted:events.map(e=>e.eventId),receivedAt:now};
@@ -95,4 +96,10 @@ export async function reviewActivity(pool,actor,input){
  await c.execute('INSERT INTO admin_audit_log (actor_id,action,subject_id,created_at) VALUES (?,?,?,?)',[actor,'integrity.'+decision,reviewId,now]);
  return {reviewId,...await report(c,user,kind,id,now)};
  });
+}
+
+export async function bodyReport(pool,user){
+ const [weights]=await pool.execute('SELECT measurement_date AS date,weight_kg FROM body_measurements WHERE user_id=? AND weight_kg IS NOT NULL ORDER BY measurement_date DESC LIMIT 1000',[user]);
+ const [comp]=await pool.execute('SELECT measurement_date AS date,fat_percent,muscle_kg,method FROM body_composition WHERE user_id=? ORDER BY measurement_date DESC LIMIT 1000',[user]);
+ return {userId:user,flags:measurementSignals(weights.map(x=>({date:x.date,weight:Number(x.weight_kg)})),comp.map(x=>({date:x.date,method:x.method,fatPercent:x.fat_percent==null?null:Number(x.fat_percent),muscleKg:x.muscle_kg==null?null:Number(x.muscle_kg)})))};
 }
