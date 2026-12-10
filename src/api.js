@@ -7,6 +7,7 @@ import {consumeLimit,pruneLimits} from './rate-limit.js';
 import {accessFor,getProfile,saveProfile,listUsers,setSuspended,createInvitation,listInvitations,revokeInvitation,parsePage} from './profiles.js';
 import {insertSport,listSports,readSport,deleteSport,listComposition,saveComposition,deleteComposition} from './sport-repository.js';
 import {recordEvents,saveLocation,clearLocations,ownReport,adminReport,listForAdmin,reviewActivity,bodyReport} from './integrity-repository.js';
+import {createCompetition,rotateCompetitionCode,previewCompetition,joinCompetition,leaveCompetition,bodySharing,listCompetitions,finalizeCompetition,competitionBoard} from './competition-repository.js';
 const SESSION_SECONDS=30*24*60*60,MAX_BODY=4*1024*1024,AUTH_BODY=16*1024;
 function json(res,status,body){if(res.destroyed||res.headersSent)return;res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Pragma':'no-cache'});res.end(JSON.stringify(body))}
 async function body(req,max=MAX_BODY){const chunks=[];let total=0;const declared=Number(req.headers['content-length']||0);if(declared>max){req.resume();throw new BadInput('Date prea mari.',413)}for await(const chunk of req.iterator({destroyOnReturn:false})){total+=chunk.length;if(total>max){req.resume();throw new BadInput('Date prea mari.',413)}chunks.push(chunk)}try{const value=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!value||typeof value!=='object'||Array.isArray(value))throw Error();return value}catch{throw new BadInput('JSON invalid.')}}
@@ -51,6 +52,11 @@ export function createApi(pool,{origin,signupToken='',secure=origin.startsWith('
   const user=await auth(req);if(!user)return json(res,401,{error:'Autentificare necesară.'});
   if(path==='/api/state'&&method==='GET')return json(res,200,{user:{id:user.id,email:user.email},...await readState(pool,user.id)});
   if(path==='/api/state'&&method==='PUT'){const b=await body(req);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});const state=validateState(b.state),expected=revision(b.revision);const result=await writeState(pool,user.id,expected,state);if(result.conflict)return json(res,409,{error:'Versiunea de pe server s-a schimbat.',revision:result.revision});return json(res,200,result)}
+  if(path==='/api/competitions'&&method==='GET')return json(res,200,{userId:user.id,...await listCompetitions(pool,user.id,false,parsePage(url.searchParams.get('page')))});
+  if(path==='/api/competitions/preview'&&method==='POST'||path==='/api/competitions/join'&&method==='POST'){if(await limited(res,'competition-join:'+user.id,30,3600000))return;const b=await body(req,AUTH_BODY);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});return json(res,200,{userId:user.id,...await (path.endsWith('/preview')?previewCompetition(pool,user.id,b.code):joinCompetition(pool,user.id,b.membership))})}
+  const compPath=path.match(/^\/api\/competitions\/([^/]+)\/(board|leave|body)$/);
+  if(compPath&&compPath[2]==='board'&&method==='GET'){if(await limited(res,'competition-board:'+user.id,30,60000))return;return json(res,200,{userId:user.id,...await competitionBoard(pool,user.id,compPath[1],{window:url.searchParams.get('window')||'all',metric:url.searchParams.get('metric')||'points',discipline:url.searchParams.get('discipline'),includeBody:url.searchParams.get('body')==='1'})})}
+  if(compPath&&method==='POST'&&['leave','body'].includes(compPath[2])){const b=await body(req,AUTH_BODY);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});return json(res,200,{userId:user.id,...await (compPath[2]==='leave'?leaveCompetition(pool,user.id,compPath[1]):bodySharing(pool,user.id,compPath[1],b.shareBody))})}
   if(path==='/api/integrity/body'&&method==='GET')return json(res,200,await bodyReport(pool,user.id));
   if(path==='/api/integrity'&&method==='GET')return json(res,200,await ownReport(pool,user.id,url.searchParams.get('kind'),url.searchParams.get('id')));
   if(path==='/api/integrity/events'&&method==='POST'){if(await limited(res,'integrity:'+user.id,600,3600000))return;const b=await body(req,32*1024);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});return json(res,200,{userId:user.id,...await recordEvents(pool,user.id,digest('integrity:'+cookie(req)),b.events)})}
@@ -67,12 +73,17 @@ export function createApi(pool,{origin,signupToken='',secure=origin.startsWith('
   if(path==='/api/profile'&&method==='PUT'){const b=await body(req,AUTH_BODY);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});if(!b.profile||typeof b.profile!=='object'||Array.isArray(b.profile))throw new BadInput('Profil invalid.');return json(res,200,await saveProfile(pool,user.id,b.profile))}
   if(path.startsWith('/api/admin/')){
    if(user.role!=='admin')return json(res,403,{error:'Acces administrativ necesar.'});
+   if(method==='GET'&&path==='/api/admin/competitions')return json(res,200,{userId:user.id,...await listCompetitions(pool,user.id,true,parsePage(url.searchParams.get('page')))});
+   const adminComp=path.match(/^\/api\/admin\/competitions\/([^/]+)\/(board|rotate|finalize)$/);
+   if(adminComp&&adminComp[2]==='board'&&method==='GET'){if(await limited(res,'competition-board:'+user.id,30,60000))return;return json(res,200,{userId:user.id,...await competitionBoard(pool,user.id,adminComp[1],{admin:true,window:url.searchParams.get('window')||'all',metric:url.searchParams.get('metric')||'points',discipline:url.searchParams.get('discipline')})})}
    if(method==='GET'&&path==='/api/admin/integrity')return json(res,200,{userId:user.id,...await listForAdmin(pool,user.id,parsePage(url.searchParams.get('page')),url.searchParams.get('participant'))});
    if(method==='GET'&&path==='/api/admin/integrity/report')return json(res,200,{actorId:user.id,...await adminReport(pool,user.id,url.searchParams.get('participant'),url.searchParams.get('kind'),url.searchParams.get('id'))});
    if(method==='GET'&&path==='/api/admin/users')return json(res,200,{userId:user.id,...await listUsers(pool,parsePage(url.searchParams.get('page')))});
    if(method==='GET'&&path==='/api/admin/invitations')return json(res,200,{userId:user.id,...await listInvitations(pool,parsePage(url.searchParams.get('page')))});
    if(method==='POST'||method==='PUT'){
     const b=await body(req,AUTH_BODY);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});
+    if(path==='/api/admin/competitions'&&method==='POST')return json(res,201,{userId:user.id,...await createCompetition(pool,user.id,b.competition)});
+    if(adminComp&&method==='POST'&&['rotate','finalize'].includes(adminComp[2]))return json(res,200,{userId:user.id,...await (adminComp[2]==='rotate'?rotateCompetitionCode(pool,user.id,adminComp[1]):finalizeCompetition(pool,user.id,adminComp[1]))});
     if(path==='/api/admin/integrity/review'&&method==='POST')return json(res,200,{actorId:user.id,...await reviewActivity(pool,user.id,b.review)});
     if(path==='/api/admin/invitations'&&method==='POST')return json(res,201,{userId:user.id,...await createInvitation(pool,user.id,b)});
     const status=path.match(/^\/api\/admin\/users\/([^/]+)\/status$/);

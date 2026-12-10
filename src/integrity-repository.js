@@ -74,7 +74,7 @@ async function report(c,user,kind,id,now=Date.now()){
  const title=kind==='gym'?record.title||'Workout '+record.program:record.activity==='other'?record.customName:record.activity;
  return {userId:user,kind,id,title,date:kind==='gym'?(record.journalDate||new Date(record.start).toISOString().slice(0,10)):record.date,...result,status,automaticStatus:result.status,evidenceHash,review,locations,eligibleForCompetition:status==='approved'};
 }
-export async function ownReport(pool,user,kind,id){const r=await report(pool,user,kind,id);return r}
+export async function ownReport(pool,user,kind,id,now=Date.now()){const r=await report(pool,user,kind,id,now);return r}
 export async function adminReport(pool,actor,user,kind,id){if(!uuid(user))fail('Cont invalid.');return transaction(pool,async c=>{await lock(c,actor,true);const r=await report(c,user,kind,id);if(r.locations.length)await c.execute('INSERT INTO admin_audit_log (actor_id,action,subject_id,created_at) VALUES (?,?,?,?)',[actor,'integrity.location.read',user,Date.now()]);return r})}
 export async function listForAdmin(pool,actor,page=0,target=null){
  if(!Number.isInteger(page)||page<0||page>10000||target!==null&&!uuid(target))fail('Filtru invalid.');

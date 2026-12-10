@@ -67,7 +67,7 @@ export function scoreMember(activities,member,range){
  let progress=0,progressAvailable=false;
  if(days>0){progress=10;if(days>=14){const firstEnd=addDays(range.from,6),lastStart=addDays(range.to,-6),count=(from,to)=>[...daily.entries()].filter(([d,s])=>d>=from&&d<=to&&s>=MIN_DAY_SECONDS).length;const a=count(range.from,firstEnd),b=count(lastStart,range.to);progressAvailable=true;progress=b>=4?20:cap(10+(b-a)*2.5,0,20)}}
  // Empty participation must not earn the neutral progress component.
- if(!sessions)progress=0;
+ if(!activeDays)progress=0;
  const parts={consistency:round(consistency),activity:round(activity),progress:round(progress),goal:round(goal)};
  return {points:round(Object.values(parts).reduce((a,b)=>a+b,0)),parts,progressAvailable,sessions,activeDays,minutes:round(seconds/60),estimatedActiveKcal:kcalCount?Math.round(kcal):null,kcalCount,duplicates,disciplines:Object.fromEntries([...disciplines].map(([key,d])=>[key,{sessions:d.sessions,minutes:round(d.seconds/60),distanceKm:d.distanceCount?round(d.distanceKm):null}]))}
 }
