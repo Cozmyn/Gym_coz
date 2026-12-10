@@ -16,8 +16,9 @@ test('discipline speed, overlap, manual duplicates and pause inconsistency',()=>
  const manual={...record,source:'manual',startedAt:null,finishedAt:null};assert.ok(assess({kind:'sport',record:manual,others:[{kind:'sport',record:{...manual,id:'another'}}],now}).flags.some(x=>x.code==='similar_manual'));
 });
 test('sets, rests, editing and opt-in rounded location',()=>{
- const gym={id:'g',start,finished:now,status:'completed',logs:[{id:'a',exercise:'ex0',kg:40,reps:20,workStartedAt:start,workEndedAt:start+1000,confirmedAt:start+1000,restActual:1},{id:'b',exercise:'ex0',kg:40,reps:10,workStartedAt:start+500,workEndedAt:start+2000,confirmedAt:start+1100,restActual:1}]};
+ const gym={id:'g',start,finished:now,status:'completed',logs:[{id:'a',exercise:'ex0',kg:40,reps:20,workStartedAt:start,workEndedAt:start+2000,confirmedAt:start+2000,restActual:1},{id:'b',exercise:'ex0',kg:40,reps:10,workStartedAt:start+500,workEndedAt:start+3000,confirmedAt:start+2100,restActual:1}]};
  const r=assess({kind:'gym',record:gym,revision:{changes_count:1},now});for(const code of ['fast_reps','set_overlap','short_rest','rapid_confirm','confirm_before_end','edited'])assert.ok(r.flags.some(x=>x.code===code),code);
+ const smallOverlap={...gym,logs:[gym.logs[0],{...gym.logs[1],workStartedAt:start+1500}]};assert.ok(!assess({kind:'gym',record:smallOverlap,now}).flags.some(x=>x.code==='set_overlap'));
  assert.equal(fingerprint('gym',gym),fingerprint('gym',{...gym,notes:'updated notes'}));assert.notEqual(fingerprint('gym',gym),fingerprint('gym',{...gym,logs:gym.logs.map(l=>({...l,kg:45}))}));
  const loc={kind:'gym',activityId:'g',endpoint:'start',lat:50.123456,lon:8.123456,accuracy:5,at:now,consent:true};
  assert.equal(normalizeLocation(loc,now).lat,50.123);assert.equal(normalizeLocation(loc,now).accuracy,100);assert.throws(()=>normalizeLocation({...loc,consent:false},now));
