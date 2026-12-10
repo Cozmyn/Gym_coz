@@ -23,7 +23,7 @@ try{
  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
  await page.reload();await page.locator('#home').waitFor({state:'visible'});
  await context.setOffline(true);
- await page.locator('[data-program=A]').click();
+ await page.locator('[data-program=A]').click();await page.locator('#skipWarmup').click();
  await page.locator('#mainAction').click();
  await page.waitForFunction(()=>document.querySelector('#phase').textContent==='PAUZĂ');
  await page.waitForFunction(()=>document.querySelector('#phase').textContent==='CONFIRMĂ SERIA');

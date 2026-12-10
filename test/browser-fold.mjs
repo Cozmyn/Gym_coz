@@ -40,8 +40,8 @@ try{
   await page.locator('[data-nav=home]').click();await page.locator('#openAnalytics').click();await noHorizontal(label+' analytics');if(label==='inner')await page.screenshot({path:'fold-inner-analytics.png',scale:'css',fullPage:true});
   await page.locator('[data-nav=home]').click();await page.locator('#openJournal').click();await noHorizontal(label+' journal');await page.locator('[data-nav=home]').click();
  }
- await page.setViewportSize({width:411,height:960});await page.locator('[data-custom-program="p-fold"]').click();
- const basics=['#fullscreen','#menu','#showPhoto','#time','#exercise','#setsButton'];
+ await page.setViewportSize({width:411,height:960});await page.locator('[data-custom-program="p-fold"]').click();await page.locator('#skipWarmup').click();
+ const basics=['#fullscreen','#menu','#spotifyControl','#showPhoto','#time','#exercise','#setsButton'];
  await resizeAll('ready',[...basics,'#mainAction'],true);
  await page.setViewportSize({width:411,height:960});await page.locator('#mainAction').click();await resizeAll('work',[...basics,'#pauseWork','#endWork'],true);
  await page.clock.fastForward(41000);await page.locator('#quickLog').waitFor({state:'visible'});
@@ -49,7 +49,7 @@ try{
  const logControls=[...basics,'#kg','#reps','[data-step="kg:-1"]','[data-step="kg:1"]','[data-step="reps:-1"]','[data-step="reps:1"]','#save','#details','#pauseRest'];
  await resizeAll('rest',logControls,true);
  await page.setViewportSize({width:859,height:954});await page.locator('[data-step="kg:1"]').click();await page.locator('[data-step="reps:1"]').click();assert.equal(await page.locator('#kg').inputValue(),'40');assert.equal(await page.locator('#reps').inputValue(),'12');
- await page.locator('#save').click();assert.equal((await session()).logs.length,1);await resizeAll('confirmed',[...basics,'#pauseConfirmed']);
+ await page.locator('#save').click();assert.equal((await session()).logs.length,1);await resizeAll('confirmed',[...basics,'#pauseConfirmed','#nextSeries']);
  await page.clock.fastForward(91000);assert.equal((await session()).phase,'work');assert.equal((await session()).logs.length,1);
  await page.clock.fastForward(41000);assert.equal((await session()).phase,'transition');await resizeAll('transition',[...logControls,'#same'],true);
  await page.clock.fastForward(31000);assert.equal((await session()).phase,'wait');await resizeAll('wait',logControls.filter(s=>s!=='#pauseRest').concat('#same'));
