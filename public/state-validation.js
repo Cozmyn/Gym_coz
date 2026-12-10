@@ -1,6 +1,6 @@
 import * as E from './engine.js';
 import * as F from './focus-engine.js';
-import {validProgramId,normalizeProgram} from './programs.js';
+import {validProgramId,normalizeProgram,validSetKey,validSetCount} from './programs.js';
 import {normalizeMeasurement,measurementFields} from './analytics.js';
 export class BadInput extends Error{constructor(message,status=400){super(message);this.status=status}}
 const fail=m=>{throw new BadInput(m)};
@@ -47,10 +47,11 @@ function validateWorkout(w,active){
   if(w.draft!=null){const d=w.draft;if(!object(d)||!['kg','reps','rir','rpe','pain','notes'].every(k=>d[k]==null||typeof d[k]==='number'&&Number.isFinite(d[k])||string(d[k],1000)))fail('Valori provizorii invalide.')}
  }
 }
-export function emptyState(){return {session:null,history:[],prefs:{sound:true,voice:false,vibrate:true,wake:true},standard:{...F.defaults},configs:{},programs:[],measurements:[]}}
+export function emptyState(){return {session:null,history:[],prefs:{sound:true,voice:false,vibrate:true,wake:true},standard:{...F.defaults},configs:{},exerciseSets:{},programs:[],measurements:[]}}
 export function validateState(s){
  if(!object(s)||!Array.isArray(s.history)||s.history.length>10000||!timerFields(s.standard)||!object(s.prefs)||!['sound','voice','vibrate','wake'].every(k=>typeof s.prefs[k]==='boolean')||!object(s.configs)||Object.keys(s.configs).length>100)fail('Date de sincronizare invalide.');
  for(const [k,v] of Object.entries(s.configs))if(!/^[AB]:ex(?:[0-9]|[1-4][0-9])$/.test(k)||!timerFields(v)||!targets(v))fail('Setări exercițiu invalide.');
+ if(s.exerciseSets!==undefined){if(!object(s.exerciseSets)||Object.keys(s.exerciseSets).length>100||Object.entries(s.exerciseSets).some(([k,n])=>!validSetKey(k)||!validSetCount(n)))fail('Număr de serii invalid.');}
  if(s.programs!==undefined){if(!Array.isArray(s.programs)||s.programs.length>100)fail('Programe invalide.');const programIds=new Set();for(const p of s.programs){let clean;try{clean=normalizeProgram(p)}catch(e){fail(e.message)}if(programIds.has(clean.id))fail('Program duplicat.');programIds.add(clean.id)}}
  if(s.measurements!==undefined){if(!Array.isArray(s.measurements)||s.measurements.length>5000)fail('Măsurători invalide.');const ids=new Set(),dates=new Set();for(const m of s.measurements){let clean;try{clean=normalizeMeasurement(m)}catch(e){fail(e.message)}if(ids.has(clean.id)||dates.has(clean.date)||measurementFields.some(([k])=>m[k]!==clean[k]))fail('Măsurătoare duplicată sau invalidă.');ids.add(clean.id);dates.add(clean.date)}}
  const ids=new Set();

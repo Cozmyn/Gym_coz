@@ -1,11 +1,11 @@
 import * as E from './engine.js';
-import {programId,materialize} from './programs.js';
+import {programId,materialize,builtinExercise} from './programs.js';
 import {bodyweightIds} from './catalog.js';
 export const defaults={work:40,rest:90,transition:30,prepare:0,step:2.5};
 export const labels={ready:'PREGĂTIT','warmup-ready':'PREGĂTIT',warmup:'ÎNCĂLZIRE', 'warmup-log':'FINAL ÎNCĂLZIRE','warmup-transition':'TRANZIȚIE',prepare:'PREGĂTIRE',work:'EXECUȚIE',untimed:'EXECUȚIE LIBERĂ',rest:'PAUZĂ',transition:'TRANZIȚIE',wait:'CONFIRMĂ SERIA',complete:'FINALIZAT'};
-export function create(program,now,id,standard={},configs={},template=null){
+export function create(program,now,id,standard={},configs={},template=null,exerciseSets={}){
  const custom=programId(program);if(custom&&(!template||template.id!==program))throw Error('Program personalizat indisponibil.');
- const s=E.fresh(custom?'A':program,now,id);if(custom){s.program=program;s.programName=template.name;s.title=template.name;s.items=materialize(template,standard)}else s.items=s.items.map(e=>({...e,...defaults,...standard,...configs[program+':'+e.id]}));s.flowVersion=2;s.pendingSet=null;s.draft=null;s.workStartedAt=null;return s;
+ const s=E.fresh(custom?'A':program,now,id);if(custom){s.program=program;s.programName=template.name;s.title=template.name;s.items=materialize(template,standard)}else s.items=s.items.map(e=>builtinExercise(e,program,standard,configs,exerciseSets));s.flowVersion=2;s.pendingSet=null;s.draft=null;s.workStartedAt=null;return s;
 }
 export function migrate(s,now){
  if(!s||s.flowVersion===2)return s;

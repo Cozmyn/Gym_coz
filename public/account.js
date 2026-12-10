@@ -4,7 +4,7 @@ function read(key){try{return JSON.parse(localStorage.getItem(key))}catch{return
 function write(key,value){localStorage.setItem(key,JSON.stringify(value))}
 function selected(){const value=read(selectionKey);return value?.kind==='guest'||value?.kind==='account'&&typeof value.id==='string'&&typeof value.email==='string'?value:null}
 function sameSelection(a,b){return a?.kind===b?.kind&&(a?.kind!=='account'||a.id===b.id)}
-function hasLocal(s){return !!(s?.session||s?.history?.length||s?.programs?.length||s?.measurements?.length||Object.keys(s?.configs||{}).length)}
+function hasLocal(s){return !!(s?.session||s?.history?.length||s?.programs?.length||s?.measurements?.length||Object.keys(s?.configs||{}).length||Object.keys(s?.exerciseSets||{}).length)}
 function isEmpty(s){return isRestorableEmpty(s)}
 function err(message,status=0){const e=new Error(message);e.status=status;return e}
 async function request(path,method='GET',body){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);try{const response=await fetch('./api/'+path,{method,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Gym-Request':'1'},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:controller.signal});let payload;try{payload=await response.json()}catch{throw err('Server indisponibil.',response.status)}if(!response.ok)throw err(payload.error||'Cerere nereușită.',response.status);return payload}catch(e){if(e.status!==undefined)throw e;throw err('Conexiune indisponibilă. Datele locale rămân salvate.')}finally{clearTimeout(timer)}}
