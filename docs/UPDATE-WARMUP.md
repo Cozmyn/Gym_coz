@@ -1,0 +1,9 @@
+# Actualizare GYM FOCUS — încălzire și tranziții
+
+- Acasă > Tranziție: setează 0–1800 secunde pentru sesiunile viitoare; valorile individuale ale exercițiilor rămân valabile. În meniul Focus > Durată tranziție poți aplica explicit timpul și tuturor exercițiilor rămase, inclusiv repornirea unei tranziții active de la noua valoare.
+- La începutul programului, alege Încălzire sau Start fără încălzire. Bicicletă, bandă de alergare, eliptică; 1–60 minute, timer cu pauză și terminare anticipată. La final introdu distanța reală (km, opțională dacă aparatul nu o indică), confirmă și începe exercițiile. Timpul efectiv exclude pauzele timerului, nu reprezintă o măsurătoare fiziologică.
+- După confirmarea greutății/repetărilor, butonul Seria următoare / Următorul exercițiu încheie pauza și salvează durata efectivă. Pregătirea configurată pentru exercițiul următor rămâne activă. Fără confirmare nu poate avansa.
+- Foto mai mare pe ecranul exterior înalt al Fold; pe ecrane scurte se reduce timerul pentru acces la controale. Ecranul interior păstrează cele două coloane.
+- Cardio este salvat în câmpul opțional workout.warmup din snapshotul JSON existent în account_state; nu schimbă schema SQL, utilizatorii sau seriile istorice. Jurnalul afișează aparatul, timpul și distanța; exportul Excel/CSV Antrenamente include coloanele cardio, backup JSON include toate datele. Cardio nu intră în volum/serii de forță. Antrenamentele vechi fără câmpul warmup rămân valide.
+- Upgrade: termină și sincronizează sesiunile de pe toate dispozitivele, exportă JSON + backup SQL. Din mediul Node.js cPanel: cd ~/gym-command-center && bash scripts/update.sh. Scriptul poate executa inițializarea idempotentă a schemei; nu sunt necesare ALTER/DROP sau import SQL manual. Închide toate filele/PWA și redeschide online după update (cache v10). Nu șterge datele browserului.
+- Nu este testat pe telefon fizic sau pe hostingul real. Distanța nu se citește automat de la aparat.

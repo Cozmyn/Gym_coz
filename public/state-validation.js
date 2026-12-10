@@ -29,8 +29,8 @@ function validateWorkout(w,active){
  }
  const warm=w.warmup;
  if(warm!=null){
-  if(!object(warm)||!Object.hasOwn(F.warmupMachines,warm.machine)||!int(warm.plannedSeconds,60,3600)||warm.plannedSeconds%60!==0||!epoch(warm.startedAt)||warm.startedAt<w.start||!optional(warm.endedAt,v=>epoch(v)&&v>=warm.startedAt)||!optional(warm.elapsedSeconds,v=>int(v,0,warm.plannedSeconds))||!optional(warm.distanceKm,v=>number(v,0,200))||!optional(warm.confirmedAt,v=>epoch(v)&&warm.endedAt!=null&&v>=warm.endedAt)||(warm.endedAt==null)!==(warm.elapsedSeconds==null)||(!active&&warm.endedAt==null))fail('Încălzire invalidă.');
-  if(active&&w.phase==='warmup'&&(warm.endedAt!=null||!w.clock)||active&&w.phase==='warmup-log'&&(warm.endedAt==null||warm.confirmedAt!=null||w.clock!=null)||active&&!['warmup','warmup-log'].includes(w.phase)&&warm.confirmedAt==null)fail('Starea încălzirii este invalidă.');
+  if(!object(warm)||!Object.hasOwn(F.warmupMachines,warm.machine)||!int(warm.plannedSeconds,60,3600)||warm.plannedSeconds%60!==0||!epoch(warm.startedAt)||warm.startedAt<w.start||!optional(warm.endedAt,v=>epoch(v)&&v>=warm.startedAt)||!optional(warm.elapsedSeconds,v=>int(v,0,warm.plannedSeconds))||!optional(warm.distanceKm,v=>number(v,0,200))||!optional(warm.confirmedAt,v=>epoch(v)&&warm.endedAt!=null&&v>=warm.endedAt)||(warm.endedAt==null)!==(warm.elapsedSeconds==null)||(!active&&(warm.endedAt==null||w.status==='completed'&&warm.confirmedAt==null)))fail('Încălzire invalidă.');
+  if(active&&w.phase==='warmup'&&(warm.endedAt!=null||warm.confirmedAt!=null||warm.distanceKm!=null||!w.clock||w.clock.total!==warm.plannedSeconds*1000||w.clock.left>w.clock.total)||active&&w.phase==='warmup-log'&&(warm.endedAt==null||warm.confirmedAt!=null||w.clock!=null)||active&&!['warmup','warmup-log'].includes(w.phase)&&warm.confirmedAt==null)fail('Starea încălzirii este invalidă.');
  }
  if(active&&['warmup','warmup-log'].includes(w.phase)&&(!warm||w.index!==0||w.logs.length||w.pendingSet||w.draft))fail('Încălzire activă invalidă.');
  if(active){

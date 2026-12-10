@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as F from '../public/focus-engine.js';
+import * as E from '../public/engine.js';
+import * as A from '../public/analytics.js';
+import {emptyState,validateState} from '../src/validate.js';
+import {parseBackup} from '../public/backup.js';
+const input={kg:40,reps:12,pain:0,rir:2,rpe:8,notes:''};
+function create(id='warm'){const s=F.create('A',1000,id,{work:10,rest:90,transition:30,prepare:0});s.items=s.items.slice(0,2);s.items[0].sets=2;s.items[1].sets=1;return s}
+function active(s){const state=emptyState();state.session=s;assert.equal(validateState(state),state)}
+test('warmup pauses, survives serialization, expires to distance entry, and starts first exercise only on confirmation',()=>{
+ let s=create();assert.ok(F.canWarmup(s));assert.throws(()=>F.startWarmup(s,'invalid',5,1000));assert.throws(()=>F.startWarmup(s,'bike',0,1000));
+ F.startWarmup(s,'bike',5,1000);assert.equal(s.phase,'warmup');assert.equal(E.remaining(s.clock,1000),300000);active(s);assert.equal(F.start(s,1000),false);
+ F.pause(s,61000);assert.equal(E.remaining(s.clock,100000),240000);s=JSON.parse(JSON.stringify(s));active(s);F.pause(s,121000);assert.equal(E.remaining(s.clock,121000),240000);
+ assert.ok(F.tick(s,361000,[],false));assert.equal(s.phase,'warmup-log');assert.equal(s.warmup.elapsedSeconds,300);assert.equal(s.logs.length,0);active(s);F.tick(s,400000,[],true);assert.equal(s.phase,'warmup-log');
+ assert.throws(()=>F.confirmWarmup(s,-1,400000));assert.equal(s.phase,'warmup-log');F.confirmWarmup(s,'2.125',400000);assert.equal(s.phase,'work');assert.equal(s.warmup.distanceKm,2.125);assert.equal(s.workStartedAt,400000);assert.equal(s.logs.length,0);active(s);assert.ok(!F.canWarmup(s));assert.throws(()=>F.confirmWarmup(s,5,401000));
+});
+test('early end records elapsed excluding pauses; unknown distance stays null',()=>{const s=create();F.startWarmup(s,'elliptical',10,1000);F.pause(s,31000);F.finishWarmup(s,91000);assert.equal(s.warmup.elapsedSeconds,30);F.confirmWarmup(s,'',92000);assert.equal(s.warmup.distanceKm,null);assert.equal(s.phase,'work');active(s)});
+test('immediate next-set/next-exercise requires confirmation and saves actual rest, respects prepare and transition overrides',()=>{
+ const s=create();F.start(s,1000);F.tick(s,11000);assert.equal(s.phase,'rest');assert.throws(()=>F.startNextNow(s,12000));assert.equal(s.logs.length,0);F.confirmSet(s,input,13000,'a');F.pause(s,14000);F.startNextNow(s,15000);assert.equal(s.phase,'work');assert.equal(s.logs[0].restActual,4);assert.equal(s.logs.length,1);assert.throws(()=>F.startNextNow(s,16000));
+ F.tick(s,25000);assert.equal(s.phase,'transition');F.applyTransition(s,65,26000);assert.equal(s.items[1].transition,65);assert.equal(E.remaining(s.clock,26000),65000);assert.throws(()=>F.startNextNow(s,27000));F.confirmSet(s,input,28000,'b');s.items[1].prepare=5;F.startNextNow(s,29000);assert.equal(s.index,1);assert.equal(s.phase,'prepare');assert.equal(s.logs[1].restActual,4);F.tick(s,34000);F.tick(s,44000);F.confirmSet(s,{...input,kg:20,reps:10},45000,'c');assert.equal(s.status,'completed');assert.equal(E.sessionMetrics(s).volume,1160);
+});
+test('warmup survives history, JSON restore and XLSX table data without changing strength metrics or requiring fields on old workouts',()=>{
+ const old=create('old');F.start(old,1000);F.tick(old,11000);F.confirmSet(old,input,12000,'oldset');old.status='partial';old.finished=13000;old.phase='complete';old.clock=null;
+ const s=create();F.startWarmup(s,'treadmill',2,1000);F.finishWarmup(s,61000);F.confirmWarmup(s,1.234,62000);F.tick(s,72000);F.confirmSet(s,input,73000,'a');s.status='partial';s.finished=74000;s.phase='complete';s.clock=null;
+ const state=emptyState();state.history=[old,s];assert.equal(validateState(state),state);assert.deepEqual(parseBackup(JSON.stringify({schemaVersion:2,state})),state);const tables=A.exportTables(state);assert.equal(tables.length,3);assert.equal(tables[0].rows[1][9],null);assert.equal(tables[0].rows[2][9],'Bandă de alergare');assert.equal(tables[0].rows[2][11],60);assert.equal(tables[0].rows[2][12],1.234);assert.equal(A.summary(A.trainingRows(state.history)).volume,960);
+ const invalid=structuredClone(state);invalid.history[1].warmup.distanceKm=-5;assert.throws(()=>validateState(invalid));const unfinished=create('unfinished');F.startWarmup(unfinished,'bike',5,1000);F.finishWarmup(unfinished,61000);unfinished.status='partial';unfinished.finished=61000;unfinished.phase='complete';unfinished.clock=null;state.history.push(unfinished);assert.equal(validateState(state),state);assert.equal(A.exportTables(state)[0].rows.length,4);assert.equal(A.summary(A.trainingRows(state.history)).sets,2);
+});
