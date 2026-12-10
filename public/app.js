@@ -1,6 +1,7 @@
 import * as E from './engine.js';
 import * as F from './focus-engine.js';
 import {initialAccount,createAccountClient} from './account.js';
+import {createProfileUI} from './profile-ui.js';
 import {createJournal,localDate} from './journal.js';
 import * as P from './programs.js';
 import {details} from './catalog.js';
@@ -182,7 +183,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.addEventListener('online',()=>{if(spotify.status==='unavailable')loadSpotifyConfig()});
 let signup=false;
 function renderAccount(){const member=account.member;txt('accountTitle',member?'Contul tău':signup?'Creează cont':'Bine ai revenit');txt('accountEmailLabel',member?account.selection.email:'Datele tale, pe serverul tău.');$('memberActions').hidden=!member;$('accountGuest').hidden=!!initial.selection;$('accountBack').hidden=!initial.selection;$('signupMode').hidden=member;$('inviteWrap').hidden=!signup;$('accountInvite').required=signup;$('accountPassword').minLength=signup?12:1;$('accountSubmit').textContent=signup?'Creează cont':'Conectează-te';$('importWrap').hidden=member;$('accountExportGuest').hidden=member;$('restoreBackup').hidden=!initial.selection;txt('signupMode',signup?'Ai deja cont? Conectează-te':'Creează cont cu invitație');$('accountLogin').hidden=false;if(member){$('accountEmail').value=account.selection.email;$('accountEmail').readOnly=true}else $('accountEmail').readOnly=false}
-function openAccount(){signup=false;txt('accountError','');renderAccount();shown('account')}
+const profileUI=createProfileUI({account,openDialog,weight:()=>data.measurements||[],openMeasurements:()=>{shown('analytics');analyticsUI.open();document.querySelector('[data-analytics-tab="body"]')?.click()}});
+function openAccount(){signup=false;txt('accountError','');renderAccount();shown('account');profileUI.refresh()}
 $('homeAccount').onclick=openAccount;$('accountBack').onclick=returnHome;$('accountGuest').onclick=()=>{try{account.guest()}catch(e){txt('accountError',e.message)}};
 $('signupMode').onclick=()=>{signup=!signup;renderAccount();txt('accountError','')};
 $('accountLogin').onsubmit=async ev=>{ev.preventDefault();$('accountSubmit').disabled=true;txt('accountError','');try{await account.login({email:$('accountEmail').value,password:$('accountPassword').value,invite:$('accountInvite').value,signup,importGuest:$('importGuest').checked})}catch(e){txt('accountError',e.message);$('accountSubmit').disabled=false;$('accountPassword').value=''}};
