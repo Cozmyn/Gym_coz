@@ -12,6 +12,8 @@ Node.js 22+, MySQL 8.4 sau MariaDB 10.11. Ghid complet [docs/STEP-5.md](docs/STE
 - [Cont și jurnal](docs/STEP-2.md)
 - [Bibliotecă și programe](docs/STEP-3.md)
 - [Analytics](docs/STEP-4.md)
+- [Competition — conturi](docs/COMPETITION-STEP-1.md)
+- [Competition — sporturi, calorii și GPS web](docs/COMPETITION-STEP-2.md)
 - [Instalare, securitate și recuperare](docs/STEP-5.md)
 - [Fotografii și atribuiri](docs/MEDIA.md)
 

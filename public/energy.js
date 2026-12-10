@@ -9,7 +9,7 @@ export function estimateGym(w,weight){
  // Overlaps are removed, missing or implausibly long intervals are omitted, no timer defaults.
  const sets=[],intervals=[],sorted=[...(w.logs||[])].sort((a,b)=>(a.workStartedAt??0)-(b.workStartedAt??0));let until=w.start??0,active=0,gross=0,known=0;
  for(const l of sorted){const category=exerciseMet(l.exercise),start=l.workStartedAt,end=l.workEndedAt;let calc=null,seconds=null;if(category&&Number.isFinite(start)&&Number.isFinite(end)&&start>=(w.start??0)&&end<=(w.finished??Infinity)&&end>start&&end-start<=3600000){const from=Math.max(start,until);seconds=Math.max(0,(end-from)/1000);until=Math.max(until,end);if(seconds>0){calc=metCalories(category.met,weight?.kg,seconds);intervals.push([from,end]);if(calc){active+=calc.active;gross+=calc.gross;known++}}}
- sets.push({id:l.id,exercise:l.exercise,code:category?.code??null,seconds,active:calc?.active??null,gross:calc?.gross??null,perRep:calc&&l.reps>0&&!['ex35','ex36'].includes(l.exercise)?calc.active/l.reps:null})}
+ sets.push({id:l.id,exercise:l.exercise,reps:l.reps,code:category?.code??null,seconds,active:calc?.active??null,gross:calc?.gross??null,perRep:calc&&l.reps>0&&!['ex35','ex36'].includes(l.exercise)?calc.active/l.reps:null})}
  const warm=w.warmup;let cardio=null;const variant=warm?.machine==='bike'?'stationary':warm?.machine==='treadmill'?'treadmill':warm?.machine==='elliptical'?'elliptical':null;
  // Warm-up treadmill could be walking or running: do not infer its intensity.
  const v=variant==='stationary'?variantFor(variant,'general'):variant==='elliptical'?variantFor(variant,'moderate'):null;

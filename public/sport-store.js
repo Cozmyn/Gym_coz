@@ -46,8 +46,8 @@ export function createSportStore({account,getMeasurements,onChange=()=>{},onErro
  }
  async function refresh(){
   if(!member)return true;if(refreshing)return refreshing;
-  refreshing=(async()=>{if(!await initialize)return false;try{await flush();const rows=[];let more=false;for(let page=0;page<20;page++){const p=await request('sports?page='+page);rows.push(...p.rows);more=p.hasMore;if(!more)break}
-    await mutate(n=>{n.rows=mergeRows(rows,n.pending);n.truncated=more});return true
+  refreshing=(async()=>{if(!await initialize)return false;try{await flush();const baseline=state.revision,rows=[];let more=false;for(let page=0;page<20;page++){const p=await request('sports?page='+page);rows.push(...p.rows);more=p.hasMore;if(!more)break}
+    if(state.revision!==baseline)return true;await mutate(n=>{if(n.revision===baseline){n.rows=mergeRows(rows,n.pending);n.truncated=more}});return true
    }catch(e){error(e);return false}})().finally(()=>{refreshing=null;notify()});return refreshing;
  }
  async function detail(id){
