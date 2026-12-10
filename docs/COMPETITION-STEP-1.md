@@ -19,3 +19,6 @@ Backupul JSON existent conține în continuare snapshotul personal, nu noile tab
 
 ## Teste
 npm test include teste unitare și integrare reală MySQL/MariaDB când TEST_MYSQL=1. GitHub Actions verifică regresia existentă și testele noi. Date sintetice, nu date personale. Etapa 2 necesită aprobare separată.
+
+## Extindere cerută: activități sportive independente
+Vezi [COMPETITION-SPORTS.md](COMPETITION-SPORTS.md). Implementarea rămâne în etapele 2–4, cu aprobarea fiecărei etape.
