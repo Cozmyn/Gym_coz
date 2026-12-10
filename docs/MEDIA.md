@@ -62,3 +62,9 @@ Aceeași sursă și aceleași limite de drepturi ca în etapa 1. Instrucțiunile
 - ex47: Seated_Calf_Raise/0.jpg și /1.jpg
 - ex48: Hyperextensions_Back_Extensions/0.jpg și /1.jpg
 - ex49: Russian_Twist/0.jpg și /1.jpg
+
+## Încălzire cardio
+- cardio-bike.jpg: Bicycling_Stationary/0.jpg
+- cardio-treadmill.jpg: Running_Treadmill/0.jpg
+- cardio-elliptical.jpg: Elliptical_Trainer/0.jpg
+Sursa: https://github.com/yuhonas/free-exercise-db; aceleași condiții și limite de verificare a drepturilor ca mai sus.
