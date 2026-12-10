@@ -12,6 +12,13 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=(), usb=()');res.setHeader('Cross-Origin-Resource-Policy','same-origin');res.setHeader('Cache-Control','no-store');if(cfg.production)res.setHeader('Strict-Transport-Security','max-age=31536000');
  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self' https://accounts.spotify.com https://api.spotify.com; worker-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
  let url;try{if(!req.url?.startsWith('/')||req.url.startsWith('//'))throw Error();url=new URL(req.url,'http://localhost')}catch{res.writeHead(400);return res.end()}
+ // Public OAuth application identifier, never user tokens or environment secrets.
+ // No service-worker or HTTP caching: server configuration may change independently of Git.
+ if(url.pathname==='/api/spotify-config'){
+  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{'Allow':'GET, HEAD'});return res.end()}
+  res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+  return res.end(req.method==='HEAD'?undefined:JSON.stringify(cfg.spotify));
+ }
  if(url.pathname.startsWith('/api/'))return api(req,res,url);
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{'Allow':'GET, HEAD'});return res.end()}
  if(url.pathname==='/health'){try{await pool.query('SELECT 1 FROM account_state LIMIT 1');await pool.query('SELECT 1 FROM body_measurements LIMIT 1');await pool.query('SELECT 1 FROM auth_limits LIMIT 1');res.writeHead(200,{'Content-Type':'application/json'});return res.end(req.method==='HEAD'?undefined:'{"ok":true,"stage":5}')}catch{res.writeHead(503,{'Content-Type':'application/json'});return res.end(req.method==='HEAD'?undefined:'{"ok":false}')}

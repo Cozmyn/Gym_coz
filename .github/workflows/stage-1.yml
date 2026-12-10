@@ -1,7 +1,7 @@
 name: Stage 5 release validation
 on:
   push:
-    branches: [step-5-release, update-warmup-focus, update-focus-cardio-music, main]
+    branches: [step-5-release, update-warmup-focus, update-focus-cardio-music, fix-spotify-global, main]
   pull_request:
     branches: [main]
 permissions:
@@ -40,6 +40,8 @@ jobs:
       DB_ALLOW_LOCAL_KEY_RETRIEVAL: '1'
       APP_ORIGIN: http://localhost:3000
       SIGNUP_TOKEN: ci-invite-not-production-2026
+      # Public dummy ID used only with mocked Spotify authorization/API tests.
+      SPOTIFY_CLIENT_ID: '0123456789abcdef0123456789abcdef'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
