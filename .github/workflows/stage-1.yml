@@ -60,6 +60,7 @@ jobs:
       - name: Browser focus, offline sync, calendar, programs, analytics and recovery
         run: |
           npm start > /tmp/gym-server.log 2>&1 &
+          trap 'status=$?; if [ "$status" -ne 0 ]; then tail -n 100 /tmp/gym-server.log; fi; exit "$status"' EXIT
           for i in $(seq 1 30); do curl -fsS http://localhost:3000/health && break; sleep 1; done
           curl -fsS http://localhost:3000/health
           node test/browser-spotify.mjs

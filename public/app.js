@@ -165,12 +165,22 @@ const spotify=createSpotify({profile:initial.selection,canConnect:()=>{if(!initi
 let spotifyLoading=null;
 function loadSpotifyConfig(){
  if(spotifyLoading)return spotifyLoading;
- spotifyLoading=(async()=>{try{
-  const response=await fetch('./api/spotify-config',{cache:'no-store',signal:AbortSignal.timeout(8000)});
-  if(!response.ok)throw Error('Config indisponibilă');
-  const configuration=await response.json();spotify.configure(configuration);
-  if(spotify.status==='configured'){if(new URL(location.href).searchParams.has('code')||new URL(location.href).searchParams.has('error')){await spotify.handleCallback();if(initial.selection)spotifySettings(false)}else await spotify.refresh()}
- }catch{spotify.configure({status:'unavailable'})}finally{spotifyLoading=null}})();
+ spotifyLoading=(async()=>{
+  try{
+   // A transient failure at startup must not strand an open Spotify dialog.
+   // Retry only this read-only configuration GET, never OAuth or playback.
+   let configuration;
+   for(let attempt=0;attempt<2;attempt++){
+    try{
+     const response=await fetch('./api/spotify-config',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+     if(!response.ok)throw Error('Config indisponibilă');
+     configuration=await response.json();break;
+    }catch(e){if(attempt===1||!navigator.onLine)throw e;await new Promise(resolve=>setTimeout(resolve,300))}
+   }
+   spotify.configure(configuration);
+   if(spotify.status==='configured'){if(new URL(location.href).searchParams.has('code')||new URL(location.href).searchParams.has('error')){await spotify.handleCallback();if(initial.selection)spotifySettings(false)}else await spotify.refresh()}
+  }catch{spotify.configure({status:'unavailable'})}finally{spotifyLoading=null}
+ })();
  return spotifyLoading;
 }
 function spotifySettings(refresh=true){
@@ -184,7 +194,7 @@ function spotifySettings(refresh=true){
   try{await spotify.connect()}catch(e){txt('spotifyFeedback',e.message);$('spotifyFeedback').classList.add('danger')}
  };
  renderSpotifyDialog();
- if(refresh){if(spotify.status==='unavailable'||spotify.status==='missing'||spotify.status==='invalid')loadSpotifyConfig();else spotify.refresh()}
+ if(refresh){if(spotify.status!=='configured')void loadSpotifyConfig();else void spotify.refresh()}
 }
 $('homeSpotify').onclick=()=>spotifySettings();$('spotifyControl').onclick=()=>spotify.connected?spotify.toggle():spotifySettings();$('spotifyNext').onclick=()=>spotify.next();
 loadSpotifyConfig();

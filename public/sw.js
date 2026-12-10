@@ -1,4 +1,4 @@
-const CACHE='gym-command-v19';
+const CACHE='gym-command-v20';
 const ASSETS=['./','./index.html','./style.css','./app.js','./engine.js','./focus-engine.js','./account.js','./profile-ui.js','./telemetry.js','./integrity-ui.js','./activity-met.js','./energy.js','./gps.js','./sport-model.js','./sport-store.js','./sport-ui.js','./body-ui.js','./journal.js','./catalog.js','./programs.js','./library-ui.js','./analytics.js','./analytics-ui.js','./export.js','./backup.js','./spotify.js','./state-validation.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./media/cardio-bike.jpg','./media/cardio-treadmill.jpg','./media/cardio-elliptical.jpg',...Array.from({length:50},(_,i)=>['./media/ex'+i+'-0.jpg','./media/ex'+i+'-1.jpg']).flat()];
 const urls=new Map(ASSETS.map(a=>[new URL(a,self.registration.scope).pathname,new URL(a,self.registration.scope).href]));
 // No skipWaiting: an existing Focus session stays on the loaded application version.
