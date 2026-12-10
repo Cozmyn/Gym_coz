@@ -2,7 +2,7 @@ import * as E from './engine.js';
 import {programId,materialize} from './programs.js';
 import {bodyweightIds} from './catalog.js';
 export const defaults={work:40,rest:90,transition:30,prepare:0,step:2.5};
-export const labels={ready:'PREGĂTIT',warmup:'ÎNCĂLZIRE', 'warmup-log':'FINAL ÎNCĂLZIRE',prepare:'PREGĂTIRE',work:'EXECUȚIE',untimed:'EXECUȚIE LIBERĂ',rest:'PAUZĂ',transition:'TRANZIȚIE',wait:'CONFIRMĂ SERIA',complete:'FINALIZAT'};
+export const labels={ready:'PREGĂTIT','warmup-ready':'PREGĂTIT',warmup:'ÎNCĂLZIRE', 'warmup-log':'FINAL ÎNCĂLZIRE',prepare:'PREGĂTIRE',work:'EXECUȚIE',untimed:'EXECUȚIE LIBERĂ',rest:'PAUZĂ',transition:'TRANZIȚIE',wait:'CONFIRMĂ SERIA',complete:'FINALIZAT'};
 export function create(program,now,id,standard={},configs={},template=null){
  const custom=programId(program);if(custom&&(!template||template.id!==program))throw Error('Program personalizat indisponibil.');
  const s=E.fresh(custom?'A':program,now,id);if(custom){s.program=program;s.programName=template.name;s.title=template.name;s.items=materialize(template,standard)}else s.items=s.items.map(e=>({...e,...defaults,...standard,...configs[program+':'+e.id]}));s.flowVersion=2;s.pendingSet=null;s.draft=null;s.workStartedAt=null;return s;
@@ -25,6 +25,31 @@ export function newDraft(s,history=[]){
 }
 export const warmupMachines={bike:'Bicicletă',treadmill:'Bandă de alergare',elliptical:'Eliptică'};
 export function canWarmup(s){return !!s&&s.phase==='ready'&&s.index===0&&!s.logs.length&&!s.warmup&&!s.items.some(e=>e.skipped)}
+export function selectWarmup(s,machine,now){
+ if(!(canWarmup(s)||s.phase==='warmup-ready')||!Object.hasOwn(warmupMachines,machine))throw Error('Alege aparatul înainte de pornire.');
+ s.warmupMachine=machine;E.setPhase(s,'warmup-ready',null,now);return true;
+}
+export function skipWarmup(s,now){
+ if(s.phase!=='warmup-ready')return false;
+ delete s.warmupMachine;E.setPhase(s,'ready',null,now);return true;
+}
+export function startFreeWarmup(s,now){
+ if(s.phase!=='warmup-ready'||!Object.hasOwn(warmupMachines,s.warmupMachine))throw Error('Alege aparatul.');
+ s.warmup={machine:s.warmupMachine,plannedSeconds:null,startedAt:now,endedAt:null,elapsedSeconds:null,distanceKm:null,confirmedAt:null,pausedAt:null,pausedMillis:0};
+ delete s.warmupMachine;E.setPhase(s,'warmup',null,now);return true;
+}
+export function warmupElapsedMs(s,now){
+ const w=s.warmup;if(!w)return 0;
+ if(w.elapsedSeconds!=null)return w.elapsedSeconds*1000;
+ if(w.plannedSeconds!=null)return Math.max(0,Math.min(w.plannedSeconds*1000,w.plannedSeconds*1000-E.remaining(s.clock,now)));
+ return Math.max(0,(w.pausedAt??now)-w.startedAt-(w.pausedMillis||0));
+}
+export function pauseFreeWarmup(s,now,onlyPause=false){
+ if(s.phase!=='warmup'||s.warmup?.plannedSeconds!==null)return false;
+ const w=s.warmup;if(w.pausedAt==null)w.pausedAt=Math.max(w.startedAt,now);else if(!onlyPause){w.pausedMillis+=Math.max(0,now-w.pausedAt);w.pausedAt=null}
+ return true;
+}
+// Legacy timed sessions/backups from the previous release remain supported.
 export function startWarmup(s,machine,minutes,now){
  if(!canWarmup(s))throw Error('Încălzirea este disponibilă înainte de prima serie.');
  const n=Number(minutes);if(!Object.hasOwn(warmupMachines,machine)||!Number.isInteger(n)||n<1||n>60)throw Error('Alege aparatul și o durată între 1 și 60 minute.');
@@ -32,9 +57,9 @@ export function startWarmup(s,machine,minutes,now){
  E.setPhase(s,'warmup',n*60,now);return true;
 }
 export function finishWarmup(s,now){
- if(s.phase!=='warmup'||!s.warmup||!s.clock)return false;
- const w=s.warmup,elapsed=Math.max(0,Math.min(w.plannedSeconds,Math.round((w.plannedSeconds*1000-E.remaining(s.clock,now))/1000)));
- w.elapsedSeconds=elapsed;w.endedAt=Math.max(w.startedAt,Math.min(now,s.clock.end??now));
+ if(s.phase!=='warmup'||!s.warmup||s.warmup.plannedSeconds!=null&&!s.clock)return false;
+ const w=s.warmup,elapsed=Math.min(31536000,Math.round(warmupElapsedMs(s,now)/1000));
+ w.elapsedSeconds=elapsed;w.endedAt=Math.max(w.startedAt,w.plannedSeconds===null?now:Math.min(now,s.clock.end??now));if(w.plannedSeconds===null){delete w.pausedAt;delete w.pausedMillis}
  E.setPhase(s,'warmup-log',null,now);return true;
 }
 export function warmupDistance(value){
@@ -126,6 +151,7 @@ export function tick(s,now,history=[],visible=true){
  return changed;
 }
 export function pause(s,now,history=[],visible=true){
+ if(s.phase==='warmup'&&s.warmup?.plannedSeconds===null)return pauseFreeWarmup(s,now);
  if(!s.clock)return false;const phase=s.phase;
  tick(s,now,history,visible);if(s.phase!==phase||!s.clock)return false;
  const t=s.clock;if(t.end===null)t.end=now+t.left;else{t.left=E.remaining(t,now);t.end=null}return true;
@@ -157,7 +183,7 @@ export function configure(s,values){
  return e;
 }
 export function abandonExercise(s,now,history=[]){
- if(['warmup','warmup-log'].includes(s.phase))throw Error('Finalizează încălzirea înainte de a trece la exerciții.');
+ if(['warmup-ready','warmup','warmup-log'].includes(s.phase))throw Error('Finalizează încălzirea înainte de a trece la exerciții.');
  if(needsConfirmation(s))throw Error('Confirmă mai întâi seria efectuată.');
  const e=E.current(s);if(!e||s.phase==='complete')return false;
  if(s.pendingSet?.logId){const l=s.logs.find(x=>x.id===s.pendingSet.logId);if(l)l.restActual=Math.max(0,Math.round((now-s.pendingSet.restStartedAt)/1000))}

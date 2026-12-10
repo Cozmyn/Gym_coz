@@ -16,7 +16,7 @@ const server=http.createServer(async(req,res)=>{
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{'Allow':'GET, HEAD'});return res.end()}
  if(url.pathname==='/health'){try{await pool.query('SELECT 1 FROM account_state LIMIT 1');await pool.query('SELECT 1 FROM body_measurements LIMIT 1');await pool.query('SELECT 1 FROM auth_limits LIMIT 1');res.writeHead(200,{'Content-Type':'application/json'});return res.end(req.method==='HEAD'?undefined:'{"ok":true,"stage":5}')}catch{res.writeHead(503,{'Content-Type':'application/json'});return res.end(req.method==='HEAD'?undefined:'{"ok":false}')}
  }
- const name=Object.hasOwn(files,url.pathname)?files[url.pathname]:/^\/media\/ex(?:[0-9]|[1-4][0-9])-[01]\.jpg$/.test(url.pathname)?url.pathname.slice(1):null;
+ const name=Object.hasOwn(files,url.pathname)?files[url.pathname]:/^\/media\/(?:ex(?:[0-9]|[1-4][0-9])-[01]|cardio-(?:bike|treadmill|elliptical))\.jpg$/.test(url.pathname)?url.pathname.slice(1):null;
  if(!name){res.writeHead(404);return res.end('Not found')}
  try{const file=path.join(root,name),info=await stat(file),etag='W/"'+info.size.toString(16)+'-'+Math.trunc(info.mtimeMs).toString(16)+'"';res.setHeader('ETag',etag);res.setHeader('Cache-Control',/\.(jpg|png)$/.test(name)?'public, max-age=3600':'no-cache');res.setHeader('Content-Type',types[path.extname(name)]);if(req.headers['if-none-match']===etag){res.writeHead(304);return res.end()}res.setHeader('Content-Length',info.size);if(req.method==='HEAD'){res.writeHead(200);return res.end()}const content=await readFile(file);res.writeHead(200);res.end(content)}catch{res.removeHeader('Content-Length');res.setHeader('Cache-Control','no-store');res.writeHead(500);res.end('Server error')}
 });

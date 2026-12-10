@@ -27,14 +27,20 @@ function validateWorkout(w,active){
   if(!object(l)||!id(l.id)||setIds.has(l.id)||!e||l.exercise!==e.id||l.name!==e.name||!int(l.number,1,30)||numbers.has(l.slot+':'+l.number)||!validActual(l)||!epoch(l.timestamp)||!optional(l.confirmedAt,epoch)||!optional(l.workStartedAt,epoch)||!optional(l.workEndedAt,epoch)||!optional(l.restActual,v=>int(v,0,31536000)))fail('Serie invalidă.');
   setIds.add(l.id);numbers.add(l.slot+':'+l.number)
  }
- const warm=w.warmup;
+ const warm=w.warmup,free=warm?.plannedSeconds===null;
  if(warm!=null){
-  if(!object(warm)||!Object.hasOwn(F.warmupMachines,warm.machine)||!int(warm.plannedSeconds,60,3600)||warm.plannedSeconds%60!==0||!epoch(warm.startedAt)||warm.startedAt<w.start||!optional(warm.endedAt,v=>epoch(v)&&v>=warm.startedAt)||!optional(warm.elapsedSeconds,v=>int(v,0,warm.plannedSeconds))||!optional(warm.distanceKm,v=>number(v,0,200))||!optional(warm.confirmedAt,v=>epoch(v)&&warm.endedAt!=null&&v>=warm.endedAt)||(warm.endedAt==null)!==(warm.elapsedSeconds==null)||(!active&&(warm.endedAt==null||w.status==='completed'&&warm.confirmedAt==null)))fail('Încălzire invalidă.');
-  if(active&&w.phase==='warmup'&&(warm.endedAt!=null||warm.confirmedAt!=null||warm.distanceKm!=null||!w.clock||w.clock.total!==warm.plannedSeconds*1000||w.clock.left>w.clock.total)||active&&w.phase==='warmup-log'&&(warm.endedAt==null||warm.confirmedAt!=null||w.clock!=null)||active&&!['warmup','warmup-log'].includes(w.phase)&&warm.confirmedAt==null)fail('Starea încălzirii este invalidă.');
+  if(!object(warm)||!Object.hasOwn(F.warmupMachines,warm.machine)||(!free&&(!int(warm.plannedSeconds,60,3600)||warm.plannedSeconds%60!==0))||!epoch(warm.startedAt)||warm.startedAt<w.start||!optional(warm.endedAt,v=>epoch(v)&&v>=warm.startedAt)||!optional(warm.elapsedSeconds,v=>int(v,0,free?31536000:warm.plannedSeconds))||!optional(warm.distanceKm,v=>number(v,0,200))||!optional(warm.confirmedAt,v=>epoch(v)&&warm.endedAt!=null&&v>=warm.endedAt)||(warm.endedAt==null)!==(warm.elapsedSeconds==null)||(!active&&(warm.endedAt==null||w.status==='completed'&&warm.confirmedAt==null)))fail('Încălzire invalidă.');
+  if(active&&w.phase==='warmup'){
+   if(warm.endedAt!=null||warm.confirmedAt!=null||warm.distanceKm!=null)fail('Starea încălzirii este invalidă.');
+   if(free){if(w.clock!=null||!int(warm.pausedMillis,0,31536000000)||!optional(warm.pausedAt,v=>epoch(v)&&v>=warm.startedAt))fail('Cronometru cardio invalid.')}
+   else if(!w.clock||w.clock.total!==warm.plannedSeconds*1000||w.clock.left>w.clock.total)fail('Cronometru cardio invalid.');
+  }
+  if(active&&w.phase==='warmup-log'&&(warm.endedAt==null||warm.confirmedAt!=null||w.clock!=null)||active&&!['warmup','warmup-log'].includes(w.phase)&&warm.confirmedAt==null)fail('Starea încălzirii este invalidă.');
  }
+ if(active&&w.phase==='warmup-ready'&&(warm!=null||!Object.hasOwn(F.warmupMachines,w.warmupMachine)||w.index!==0||w.logs.length||w.pendingSet||w.draft||w.clock!=null))fail('Selecție cardio invalidă.');
  if(active&&['warmup','warmup-log'].includes(w.phase)&&(!warm||w.index!==0||w.logs.length||w.pendingSet||w.draft))fail('Încălzire activă invalidă.');
  if(active){
-  if(!int(w.index,0,w.items.length-1)||!['ready','warmup','warmup-log','prepare','work','untimed','rest','transition','wait','log'].includes(w.phase)||!epoch(w.phaseAt)||!optional(w.workStartedAt,epoch))fail('Cronometru invalid.');
+  if(!int(w.index,0,w.items.length-1)||!['ready','warmup-ready','warmup','warmup-log','prepare','work','untimed','rest','transition','wait','log'].includes(w.phase)||!epoch(w.phaseAt)||!optional(w.workStartedAt,epoch))fail('Cronometru invalid.');
   if(w.clock!=null&&(!object(w.clock)||!number(w.clock.total,0,86400000)||!number(w.clock.left,0,86400000)||!optional(w.clock.end,epoch)))fail('Cronometru invalid.');
   if(w.pendingSet!=null){const p=w.pendingSet;if(!object(p)||p.slot!==w.items[w.index].key||p.exercise!==w.items[w.index].id||!int(p.number,1,30)||!epoch(p.startedAt)||!epoch(p.endedAt)||!epoch(p.restStartedAt)||!optional(p.logId,v=>id(v)&&setIds.has(v))||typeof p.lastOfExercise!=='boolean'||!int(p.next,0,w.items.length))fail('Confirmare invalidă.')}
   if(w.draft!=null){const d=w.draft;if(!object(d)||!['kg','reps','rir','rpe','pain','notes'].every(k=>d[k]==null||typeof d[k]==='number'&&Number.isFinite(d[k])||string(d[k],1000)))fail('Valori provizorii invalide.')}
