@@ -21,7 +21,7 @@ const server=http.createServer(async(req,res)=>{
  }
  if(url.pathname.startsWith('/api/'))return api(req,res,url);
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{'Allow':'GET, HEAD'});return res.end()}
- if(url.pathname==='/health'){try{await pool.query('SELECT 1 FROM account_state LIMIT 1');await pool.query('SELECT 1 FROM body_measurements LIMIT 1');await pool.query('SELECT 1 FROM auth_limits LIMIT 1');res.writeHead(200,{'Content-Type':'application/json'});return res.end(req.method==='HEAD'?undefined:'{"ok":true,"stage":5}')}catch{res.writeHead(503,{'Content-Type':'application/json'});return res.end(req.method==='HEAD'?undefined:'{"ok":false}')}
+ if(url.pathname==='/health'){try{await pool.query('SELECT 1 FROM account_state LIMIT 1');await pool.query('SELECT 1 FROM body_measurements LIMIT 1');await pool.query('SELECT 1 FROM auth_limits LIMIT 1');await pool.query('SELECT 1 FROM user_profiles LIMIT 1');await pool.query('SELECT 1 FROM user_access LIMIT 1');await pool.query('SELECT 1 FROM account_invitations LIMIT 1');await pool.query('SELECT 1 FROM admin_audit_log LIMIT 1');res.writeHead(200,{'Content-Type':'application/json'});return res.end(req.method==='HEAD'?undefined:'{"ok":true,"stage":5}')}catch{res.writeHead(503,{'Content-Type':'application/json'});return res.end(req.method==='HEAD'?undefined:'{"ok":false}')}
  }
  const name=Object.hasOwn(files,url.pathname)?files[url.pathname]:/^\/media\/(?:ex(?:[0-9]|[1-4][0-9])-[01]|cardio-(?:bike|treadmill|elliptical))\.jpg$/.test(url.pathname)?url.pathname.slice(1):null;
  if(!name){res.writeHead(404);return res.end('Not found')}

@@ -1,9 +1,11 @@
 import {digest} from './security.js';
 import {transaction} from './database.js';
-import {emptyState} from './validate.js';
-export async function register(pool,user){await transaction(pool,async c=>{await c.execute('INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)',[user.id,user.email,user.hash,Date.now()]);await c.execute('INSERT INTO account_state (user_id,revision,snapshot,updated_at) VALUES (?,0,?,?)',[user.id,JSON.stringify(emptyState()),Date.now()])})}
+import {emptyState,BadInput} from './validate.js';
+import {assertInvitation,consumeInvitation,accessFor} from './profiles.js';
+export async function register(pool,user,{inviteHash=null}={}){await transaction(pool,async c=>{const invitationId=inviteHash?await assertInvitation(c,inviteHash,user.email):null;await c.execute('INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)',[user.id,user.email,user.hash,Date.now()]);await c.execute('INSERT INTO account_state (user_id,revision,snapshot,updated_at) VALUES (?,0,?,?)',[user.id,JSON.stringify(emptyState()),Date.now()]);if(invitationId)await consumeInvitation(c,invitationId,user.id)})}
 export async function readState(pool,user){const [rows]=await pool.execute('SELECT revision,snapshot,updated_at FROM account_state WHERE user_id=?',[user]);if(!rows.length)throw Error('Missing account state');return {revision:Number(rows[0].revision),state:JSON.parse(rows[0].snapshot),updatedAt:Number(rows[0].updated_at)}}
 export async function writeState(pool,user,expected,state){return transaction(pool,async c=>{
+ const [locked]=await c.execute('SELECT id FROM users WHERE id=? FOR UPDATE',[user]);if(!locked.length||(await accessFor(c,user)).suspended)throw new BadInput('Cont indisponibil.',403);
  const [rows]=await c.execute('SELECT revision,snapshot,updated_at FROM account_state WHERE user_id=? FOR UPDATE',[user]);
  if(!rows.length)throw Error('Missing account state');
  const row=rows[0],current=Number(row.revision),encoded=JSON.stringify(state);

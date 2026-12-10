@@ -11,6 +11,7 @@
     "db:init": "node src/init.js",
     "test": "node --test test/*.test.js",
     "account:reset": "node src/reset-cli.js",
+    "account:admin": "node src/admin-cli.js",
     "check": "node --check server.js && node --check app.js && node --test test/*.test.js"
   },
   "dependencies": {
