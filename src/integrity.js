@@ -21,7 +21,7 @@ export function normalizeLocation(v,now=Date.now()){
  return {kind:v.kind,activityId:v.activityId,endpoint:v.endpoint,lat:Math.round(v.lat*1000)/1000,lon:Math.round(v.lon*1000)/1000,accuracy:Math.max(100,Math.ceil(v.accuracy/50)*50),at:v.at};
 }
 export function fingerprint(kind,r){
- const v=kind==='gym'?{start:r.start,end:r.finished??null,status:r.status,date:r.journalDate??null,sets:(r.logs||[]).map(l=>[l.id,l.exercise,l.kg,l.reps,l.workStartedAt??null,l.workEndedAt??null,l.confirmedAt??null,l.restActual??null]),warmup:r.warmup?[r.warmup.machine,r.warmup.startedAt,r.warmup.endedAt,r.warmup.elapsedSeconds,r.warmup.distanceKm??null]:null}: {activity:r.activity,variant:r.variant,date:r.date,source:r.source,start:r.startedAt,end:r.finishedAt,active:r.activeSeconds,total:r.totalSeconds,distance:r.distanceKm,distanceSource:r.distanceSource,external:r.externalKcal,externalKind:r.externalKind,externalSource:r.externalSource,gps:r.gpsStatus,gpsMetrics:r.gpsMetrics};
+ const v=kind==='gym'?{start:r.start,end:r.finished??null,status:r.status,date:r.journalDate??null,program:r.program,durationSeconds:r.durationSeconds??null,sets:(r.logs||[]).map(l=>[l.id,l.exercise,l.slot,l.number,l.kg,l.reps,l.workStartedAt??null,l.workEndedAt??null,l.confirmedAt??null,l.restActual??null]),warmup:r.warmup?[r.warmup.machine,r.warmup.startedAt,r.warmup.endedAt,r.warmup.elapsedSeconds,r.warmup.distanceKm??null,r.warmup.confirmedAt??null]:null}: {activity:r.activity,variant:r.variant,date:r.date,source:r.source,start:r.startedAt,end:r.finishedAt,active:r.activeSeconds,total:r.totalSeconds,distance:r.distanceKm,distanceSource:r.distanceSource,external:r.externalKcal,externalKind:r.externalKind,externalSource:r.externalSource,gps:r.gpsStatus,gpsMetrics:r.gpsMetrics,power:r.powerW,elevation:r.elevationM,pool:r.poolLengthM,laps:r.laps,score:r.score,rpe:r.rpe};
  return digest(JSON.stringify(v));
 }
 export function interval(kind,r){const start=kind==='gym'?r.start:r.startedAt,end=kind==='gym'?r.finished:r.finishedAt;return finite(start)&&finite(end)&&end>start?{start,end}:null}
@@ -29,6 +29,7 @@ const overlapSeconds=(a,b)=>a&&b?Math.max(0,Math.min(a.end,b.end)-Math.max(a.sta
 export function assess({kind,record:r,events=[],locations=[],others=[],revision=null,now=Date.now()}){
  const flags=new Map(),add=(code,severity,message,count=1)=>{const prev=flags.get(code);flags.set(code,{code,severity,message,count:count+(prev?.count||0)})};
  const span=interval(kind,r),elapsed=span?(span.end-span.start)/1000:null,active=kind==='sport'?r.activeSeconds:null;
+ if(kind==='gym'&&elapsed!=null&&finite(r.durationSeconds)&&Math.abs(r.durationSeconds-elapsed)>Math.max(60,elapsed*.2))add('journal_duration','review','Durata editată în jurnal diferă de intervalul cronologic.');
  if(!span&&!(kind==='sport'&&r.source==='manual'))add('missing_interval','info','Intervalul real de timp lipsește.');
  if(span&&span.end>now+5*60000)add('future_time','review','Activitatea se termină în viitor.');
  if(elapsed!=null&&elapsed>6*3600)add('long_duration','review','Sesiune mai lungă de 6 ore; poate fi validă, necesită context.');

@@ -71,6 +71,7 @@ jobs:
           python3 test/verify-export.py
           node test/browser-stage5.mjs
           node test/browser-sports.mjs
+          node test/browser-integrity.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -98,4 +99,5 @@ jobs:
             warmup-*.png
             spotify-*.png
             sports-*.png
+            integrity-*.png
           if-no-files-found: ignore

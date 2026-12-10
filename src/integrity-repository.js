@@ -11,9 +11,10 @@ const checked=(fn,v)=>{try{return fn(v)}catch(e){fail(e.message)}};
 export async function recordEvents(pool,user,sessionTag,raw,now=Date.now()){
  if(!Array.isArray(raw)||!raw.length||raw.length>40)fail('Trimite între 1 și 40 de evenimente.');
  const events=raw.map(e=>checked(normalizeEvent,e));if(new Set(events.map(e=>e.eventId)).size!==events.length)fail('Evenimente duplicate în lot.');
- return transaction(pool,async c=>{await lock(c,user);const [count]=await c.execute('SELECT COUNT(*) AS n FROM integrity_events WHERE user_id=? AND received_at>?',[user,now-86400000]);if(Number(count[0].n)>5000)fail('Limita de evenimente a fost atinsă.',429);
+ return transaction(pool,async c=>{await lock(c,user);const [count]=await c.execute('SELECT COUNT(*) AS n FROM integrity_events WHERE user_id=? AND received_at>?',[user,now-86400000]);
  const [known]=await c.execute('SELECT event_id,activity_kind,activity_id,event_type,client_at,event_data FROM integrity_events WHERE user_id=? AND event_id IN ('+events.map(()=>'?').join(',')+')',[user,...events.map(e=>e.eventId)]);const knownMap=new Map(known.map(e=>[e.event_id,e]));for(const e of events){const k=knownMap.get(e.eventId);if(k&&(k.activity_kind!==e.kind||k.activity_id!==e.activityId||k.event_type!==e.type||Number(k.client_at)!==e.at||k.event_data!==JSON.stringify(e.data)))fail('Identificator de eveniment reutilizat cu date diferite.',409)}
- const groups=new Map();for(const e of events.filter(e=>!knownMap.has(e.eventId))){const key=e.kind+':'+e.activityId;const list=groups.get(key)||[];list.push(e);groups.set(key,list)}
+ const fresh=events.filter(e=>!knownMap.has(e.eventId));if(Number(count[0].n)+fresh.length>5000)fail('Limita de evenimente a fost atinsă.',429);
+ const groups=new Map();for(const e of fresh){const key=e.kind+':'+e.activityId;const list=groups.get(key)||[];list.push(e);groups.set(key,list)}
  for(const list of groups.values()){const e=list[0];const [rows]=await c.execute('SELECT COUNT(*) AS n FROM integrity_events WHERE user_id=? AND activity_kind=? AND activity_id=?',[user,e.kind,e.activityId]);if(Number(rows[0].n)+list.length>2000)fail('Limita de evenimente pentru activitate a fost atinsă.',429)}
  await c.execute('INSERT INTO integrity_events (user_id,activity_kind,activity_id,event_id,event_type,client_at,received_at,session_tag,event_data) VALUES '+events.map(()=>'(?,?,?,?,?,?,?,?,?)').join(',')+' ON DUPLICATE KEY UPDATE event_id=VALUES(event_id)',events.flatMap(e=>[user,e.kind,e.activityId,e.eventId,e.type,e.at,now,sessionTag,JSON.stringify(e.data)]));
  return {accepted:events.map(e=>e.eventId),receivedAt:now};
@@ -74,7 +75,7 @@ async function report(c,user,kind,id,now=Date.now()){
  return {userId:user,kind,id,title,date:kind==='gym'?(record.journalDate||new Date(record.start).toISOString().slice(0,10)):record.date,...result,status,automaticStatus:result.status,evidenceHash,review,locations,eligibleForCompetition:status==='approved'};
 }
 export async function ownReport(pool,user,kind,id){const r=await report(pool,user,kind,id);return r}
-export async function adminReport(pool,actor,user,kind,id){if(!uuid(user))fail('Cont invalid.');return transaction(pool,async c=>{await lock(c,actor,true);return report(c,user,kind,id)})}
+export async function adminReport(pool,actor,user,kind,id){if(!uuid(user))fail('Cont invalid.');return transaction(pool,async c=>{await lock(c,actor,true);const r=await report(c,user,kind,id);if(r.locations.length)await c.execute('INSERT INTO admin_audit_log (actor_id,action,subject_id,created_at) VALUES (?,?,?,?)',[actor,'integrity.location.read',user,Date.now()]);return r})}
 export async function listForAdmin(pool,actor,page=0,target=null){
  if(!Number.isInteger(page)||page<0||page>10000||target!==null&&!uuid(target))fail('Filtru invalid.');
  const a=await accessFor(pool,actor);if(a.suspended||a.role!=='admin')fail('Acces administrativ necesar.',403);

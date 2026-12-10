@@ -179,6 +179,7 @@ CREATE TABLE IF NOT EXISTS integrity_events (
  UNIQUE KEY unique_integrity_event (user_id,event_id),
  INDEX integrity_activity (user_id,activity_kind,activity_id,seq),
  INDEX integrity_expiry (received_at),
+ INDEX integrity_user_received (user_id,received_at),
  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

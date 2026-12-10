@@ -6,6 +6,7 @@ import {createPool,initialize} from '../src/database.js';
 import {createApi} from '../src/api.js';
 import {grantAdmin} from '../src/profiles.js';
 import {pruneEvidence} from '../src/integrity-repository.js';
+import * as F from '../public/focus-engine.js';
 test('integrity: evidence replay, location consent, report authorization, audited review and overlap',{skip:process.env.TEST_MYSQL!=='1',timeout:120000},async t=>{
  const pool=createPool();await initialize(pool);let api;const server=http.createServer((req,res)=>api(req,res,new URL(req.url,'http://localhost')));await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const origin='http://127.0.0.1:'+server.address().port,invite='integrity-'+randomUUID(),password='integrity-test-password-2026',ids=[];api=createApi(pool,{origin,signupToken:invite,secure:false});
@@ -41,6 +42,11 @@ test('integrity: evidence replay, location consent, report authorization, audite
  assert.equal((await call(path,'GET',undefined,a.cookie)).p.locations.length,0);
  assert.equal((await call('integrity/location','DELETE',{userId:aid},a.cookie)).status,200);
  assert.equal((await call('integrity/body','GET',undefined,a.cookie)).status,200);
+ const gym=F.create('A',start,'gym-test',{work:1,rest:0,transition:0,prepare:0});gym.items=gym.items.slice(0,1);gym.items[0].sets=1;F.start(gym,start);F.tick(gym,start+1000);F.confirmSet(gym,{kg:40,reps:12},start+1000,'gym-set');gym.journalDate=date;a.p.state.history=[gym];
+ let synced=await call('state','PUT',{userId:aid,revision:0,state:a.p.state},a.cookie);assert.equal(synced.status,200);
+ const gymPath='integrity?kind=gym&id=gym-test';const before=await call(gymPath,'GET',undefined,a.cookie);assert.equal(before.status,200);
+ gym.logs[0].kg=45;synced=await call('state','PUT',{userId:aid,revision:synced.p.revision,state:a.p.state},a.cookie);assert.equal(synced.status,200);
+ const after=await call(gymPath,'GET',undefined,a.cookie);assert.equal(after.status,200);assert.ok(after.p.flags.some(f=>f.code==='edited'));assert.notEqual(before.p.evidenceHash,after.p.evidenceHash);
  assert.equal((await call('sports/'+r.id,'DELETE',{userId:aid},a.cookie)).status,200);
  assert.equal((await call(path,'GET',undefined,a.cookie)).status,404);
 });
