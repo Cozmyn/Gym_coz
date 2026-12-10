@@ -132,23 +132,63 @@ const libraryUI=createLibraryUI({getData:()=>data,hasSession:()=>!!s,onChange:()
 $('openPrograms').onclick=()=>libraryUI.openPrograms();$('openLibrary').onclick=()=>libraryUI.showLibrary();
 const analyticsUI=createAnalyticsUI({getData:()=>data,onChange:()=>persist(),openDialog,uid,exportBackup:()=>account.exportLocal(),notify:value=>{txt('analyticsFeedback',value);notify(value)}});
 $('openAnalytics').onclick=()=>{shown('analytics');analyticsUI.open()};
-const spotify=createSpotify({profile:initial.selection,canConnect:()=>!s,notify:value=>{txt('status',value);notify(value);if($('spotifyFeedback'))txt('spotifyFeedback',value)},update:state=>{const b=$('spotifyControl');b.textContent=state.connected?(state.busy?'…':state.playing===true?'Ⅱ':'▶'):'♫';b.classList.toggle('connected',state.connected);b.disabled=state.busy;b.setAttribute('aria-label',state.connected?'Spotify Play/Pauză':'Conectare Spotify');b.title=state.connected?'Spotify Play/Pauză':'Spotify';const n=$('spotifyNext');n.disabled=!state.connected||state.busy;n.classList.toggle('connected',state.connected);for(const id of ['spotifyToggle','spotifyNextDialog'])if($(id))$(id).disabled=state.busy||!state.connected;$('homeSpotify').textContent=state.connected?'♫ Spotify conectat':'♫ Spotify'}});
-function spotifySettings(){
- openDialog('Spotify','<p class="menu-caption">Control opțional al redării în aplicația Spotify de pe telefon. Necesită Spotify Premium, internet și un dispozitiv cu redare activă.</p><div class="menu-list"><button id="spotifyOpen" type="button">Deschide Spotify</button><button id="spotifyToggle" type="button" class="secondary">▶ / Ⅱ Play / Pauză</button><button id="spotifyNextDialog" type="button" class="secondary">⏭ Următoarea melodie</button><button id="spotifyDisconnect" type="button">Deconectează Spotify</button></div><label>Client ID Spotify<input id="spotifyClientId" maxlength="32" autocomplete="off" spellcheck="false"></label><p class="menu-caption">Configurează o aplicație personală în Spotify Developer Dashboard, cu Redirect URI '+location.origin+'/. Nu introduce Client Secret. Conectarea se face înainte de antrenament.</p><button id="spotifyConnect" type="button" class="primary full">Conectează Spotify</button><p id="spotifyFeedback" class="menu-caption" role="status"></p>');
- $('spotifyClientId').value=spotify.clientId;$('spotifyToggle').hidden=!spotify.connected;$('spotifyNextDialog').hidden=!spotify.connected;$('spotifyDisconnect').hidden=!spotify.connected;$('spotifyConnect').hidden=!!s;
- $('spotifyOpen').onclick=()=>window.open('https://open.spotify.com/','_blank','noopener,noreferrer');
- $('spotifyToggle').onclick=()=>spotify.toggle();$('spotifyNextDialog').onclick=()=>spotify.next();$('spotifyDisconnect').onclick=()=>{spotify.disconnect();spotifySettings()};$('spotifyConnect').onclick=async()=>{try{await spotify.connect($('spotifyClientId').value.trim())}catch(e){txt('spotifyFeedback',e.message)}};
+let spotifyView={status:'loading',connected:false,busy:false,playing:null,feedback:'',error:false};
+function updateSpotifyUI(state){
+ spotifyView=state;const b=$('spotifyControl'),n=$('spotifyNext');
+ b.textContent=state.connected?(state.busy?'…':state.playing===true?'Ⅱ':'▶'):'♫';b.classList.toggle('connected',state.connected);b.disabled=state.busy;b.setAttribute('aria-label',state.connected?'Spotify Play/Pauză':'Conectare Spotify');b.title=state.connected?'Spotify Play/Pauză':'Spotify';
+ n.disabled=!state.connected||state.busy;n.classList.toggle('connected',state.connected);
+ $('homeSpotify').textContent=state.connected?'♫ Spotify conectat':'♫ Conectează Spotify';
+ if($('homeSpotifyStatus'))txt('homeSpotifyStatus',state.feedback||(state.connected?'Cont Spotify autorizat':state.status==='configured'?'Cont Spotify neconectat':state.status==='loading'?'Se verifică integrarea Spotify…':state.status==='unavailable'?'Spotify: configurație indisponibilă offline':state.status==='invalid'?'Spotify: Client ID invalid pe server':'Spotify: neconfigurat pe server'));
+ renderSpotifyDialog();
 }
-$('homeSpotify').onclick=spotifySettings;$('spotifyControl').onclick=()=>spotify.connected?spotify.toggle():spotifySettings();$('spotifyNext').onclick=()=>spotify.next();
-spotify.handleCallback().then(()=>spotify.refresh()).catch(()=>notify('Spotify indisponibil.'));
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')spotify.refresh()});
+function renderSpotifyDialog(){
+ if(!$('spotifyConnect'))return;
+ const v=spotifyView,ready=v.status==='configured',connected=v.connected;
+ $('spotifyConnect').hidden=connected;$('spotifyConnect').disabled=!ready||v.busy;
+ $('spotifyConnect').textContent=v.busy?'Se conectează…':'Conectează contul Spotify';
+ $('spotifyToggle').hidden=!connected;$('spotifyNextDialog').hidden=!connected;$('spotifyDisconnect').hidden=!connected;
+ for(const id of ['spotifyToggle','spotifyNextDialog','spotifyDisconnect'])$(id).disabled=v.busy||!connected;
+ $('spotifyRetry').hidden=ready||v.status==='loading';$('spotifyRetry').disabled=v.busy;
+ $('spotifySetup').hidden=ready||v.status==='loading';
+ txt('spotifyState',connected?(v.playing===true?'Conectat · Redare':v.playing===false?'Conectat · Pauză':'Conectat') : ready?'Pregătit pentru autorizare':v.status==='loading'?'Se verifică integrarea…':v.status==='unavailable'?'Configurația nu poate fi citită. Verifică internetul.':v.status==='invalid'?'Client ID invalid pe server.':'Spotify nu este configurat pe server.');
+ txt('spotifyFeedback',v.feedback||'');$('spotifyFeedback').classList.toggle('danger',v.error);
+}
+const spotify=createSpotify({profile:initial.selection,canConnect:()=>{if(!initial.selection)return false;if(s){persist();return storageOk}return true},notify:(value,isError)=>{if(screen==='live')notify(value,isError)},update:updateSpotifyUI});
+let spotifyLoading=null;
+function loadSpotifyConfig(){
+ if(spotifyLoading)return spotifyLoading;
+ spotifyLoading=(async()=>{try{
+  const response=await fetch('./api/spotify-config',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!response.ok)throw Error('Config indisponibilă');
+  const configuration=await response.json();spotify.configure(configuration);
+  if(spotify.status==='configured'){if(new URL(location.href).searchParams.has('code')||new URL(location.href).searchParams.has('error')){await spotify.handleCallback();if(initial.selection)spotifySettings(false)}else await spotify.refresh()}
+ }catch{spotify.configure({status:'unavailable'})}finally{spotifyLoading=null}})();
+ return spotifyLoading;
+}
+function spotifySettings(refresh=true){
+ openDialog('Spotify','<p id="spotifyState" class="accent" role="status"></p><p class="menu-caption">Conectează contul personal Spotify. Ai nevoie de Spotify Premium și de internet. GYM controlează doar redarea pe dispozitivul Spotify activ.</p><button id="spotifyConnect" type="button" class="primary full">Conectează contul Spotify</button><div id="spotifySetup" hidden><p class="menu-caption">Administrator: adaugă SPOTIFY_CLIENT_ID în fișierul .env al aplicației și repornește serverul. Redirect URI: <strong id="spotifyRedirect"></strong>. Nu introduce Client Secret aici.</p></div><div class="menu-list"><button id="spotifyRetry" type="button">Verifică din nou configurația</button><button id="spotifyOpen" type="button">Deschide Spotify</button><button id="spotifyToggle" type="button" class="secondary">▶ / Ⅱ Play / Pauză</button><button id="spotifyNextDialog" type="button" class="secondary">⏭ Următoarea melodie</button><button id="spotifyDisconnect" type="button">Deconectează Spotify</button></div><p id="spotifyFeedback" class="menu-caption" role="status"></p>');
+ txt('spotifyRedirect',location.origin+'/');
+ $('spotifyOpen').onclick=()=>window.open('https://open.spotify.com/','_blank','noopener,noreferrer');
+ $('spotifyRetry').onclick=()=>loadSpotifyConfig();
+ $('spotifyToggle').onclick=()=>spotify.toggle();$('spotifyNextDialog').onclick=()=>spotify.next();$('spotifyDisconnect').onclick=()=>spotify.disconnect();
+ $('spotifyConnect').onclick=async()=>{
+  if(s&&!confirm('Autorizarea deschide Spotify în această filă. Timerul activ poate continua. Recomand să conectezi Spotify înainte de antrenament. Continui?'))return;
+  try{await spotify.connect()}catch(e){txt('spotifyFeedback',e.message);$('spotifyFeedback').classList.add('danger')}
+ };
+ renderSpotifyDialog();
+ if(refresh){if(spotify.status==='unavailable'||spotify.status==='missing'||spotify.status==='invalid')loadSpotifyConfig();else spotify.refresh()}
+}
+$('homeSpotify').onclick=()=>spotifySettings();$('spotifyControl').onclick=()=>spotify.connected?spotify.toggle():spotifySettings();$('spotifyNext').onclick=()=>spotify.next();
+loadSpotifyConfig();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(spotify.status==='unavailable')loadSpotifyConfig();else spotify.refresh()}});
+window.addEventListener('online',()=>{if(spotify.status==='unavailable')loadSpotifyConfig()});
 let signup=false;
 function renderAccount(){const member=account.member;txt('accountTitle',member?'Contul tău':signup?'Creează cont':'Bine ai revenit');txt('accountEmailLabel',member?account.selection.email:'Datele tale, pe serverul tău.');$('memberActions').hidden=!member;$('accountGuest').hidden=!!initial.selection;$('accountBack').hidden=!initial.selection;$('signupMode').hidden=member;$('inviteWrap').hidden=!signup;$('accountInvite').required=signup;$('accountPassword').minLength=signup?12:1;$('accountSubmit').textContent=signup?'Creează cont':'Conectează-te';$('importWrap').hidden=member;$('accountExportGuest').hidden=member;$('restoreBackup').hidden=!initial.selection;txt('signupMode',signup?'Ai deja cont? Conectează-te':'Creează cont cu invitație');$('accountLogin').hidden=false;if(member){$('accountEmail').value=account.selection.email;$('accountEmail').readOnly=true}else $('accountEmail').readOnly=false}
 function openAccount(){signup=false;txt('accountError','');renderAccount();shown('account')}
 $('homeAccount').onclick=openAccount;$('accountBack').onclick=returnHome;$('accountGuest').onclick=()=>{try{account.guest()}catch(e){txt('accountError',e.message)}};
 $('signupMode').onclick=()=>{signup=!signup;renderAccount();txt('accountError','')};
 $('accountLogin').onsubmit=async ev=>{ev.preventDefault();$('accountSubmit').disabled=true;txt('accountError','');try{await account.login({email:$('accountEmail').value,password:$('accountPassword').value,invite:$('accountInvite').value,signup,importGuest:$('importGuest').checked})}catch(e){txt('accountError',e.message);$('accountSubmit').disabled=false;$('accountPassword').value=''}};
-$('accountLogout').onclick=async()=>{if(s){txt('accountError','Încheie sesiunea activă înainte de deconectare.');return}$('accountLogout').disabled=true;try{await account.logout()}catch(e){txt('accountError',e.message);$('accountLogout').disabled=false}};
+$('accountLogout').onclick=async()=>{if(s){txt('accountError','Încheie sesiunea activă înainte de deconectare.');return}$('accountLogout').disabled=true;try{spotify.disconnect();await account.logout()}catch(e){txt('accountError',e.message);$('accountLogout').disabled=false}};
 $('syncNow').onclick=async()=>{ $('syncNow').disabled=true;try{await account.flush(true)}finally{$('syncNow').disabled=false}};
 $('exportLocal').onclick=()=>account.exportLocal();$('accountExportGuest').onclick=()=>account.member?account.exportLocal():account.exportGuest();
 $('restoreBackup').onclick=()=>{$('restoreFile').value='';$('restoreFile').click()};$('restoreFile').onchange=async()=>{const file=$('restoreFile').files?.[0];if(!file)return;$('restoreBackup').disabled=true;txt('accountError','');try{if(await account.restore(file))txt('accountError','Backup restaurat local. Dacă ai cont, sincronizarea continuă automat.')}catch(e){txt('accountError',e.message)}finally{$('restoreBackup').disabled=false;$('restoreFile').value=''}};
