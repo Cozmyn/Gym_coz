@@ -1,0 +1,85 @@
+/* Dual exercise frames and compact cardio layout. */
+/* Two original exercise frames side by side; inline cardio selection. Keep the timer dominant. */
+.focus .focus-photos,.focus .warmup-inline{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;min-width:0;gap:6px;flex-shrink:0}
+.focus .focus-photos.single-photo{grid-template-columns:minmax(0,1fr)}
+.focus .warmup-inline{grid-template-columns:repeat(3,minmax(0,1fr))}
+.focus .focus-photos .photo-button{width:100%;min-width:0;min-height:44px;flex-shrink:0}
+.focus .warmup-inline button{min-width:0;padding:3px;display:grid;gap:3px;align-content:start;text-align:center;border-radius:10px;background:var(--card);border:1px solid var(--border)}
+.focus .warmup-inline button[aria-pressed=true]{border:2px solid var(--accent);padding:2px;background:#18392c;color:var(--accent)}
+.focus .warmup-inline img{display:block;width:100%;height:var(--cardio-height,100px);object-fit:contain;background:#f4f4f4;border-radius:6px}
+.focus .warmup-inline strong{font-size:clamp(11px,3vw,15px);line-height:1.15;white-space:nowrap;padding-block:4px}
+.focus[data-phase=warmup-transition]{--phase:var(--blue)}
+.focus .work-secondary #startAfterWarmup{flex:1;min-width:0;white-space:nowrap}
+.focus[data-phase=warmup-transition] #pauseWork{flex:0 0 34%}
+.focus .exercise-copy #position{color:var(--muted)}
+.focus .exercise-copy #target,.focus .exercise-copy #last{line-height:1.2}
+@media(max-width:699px) and (min-height:521px){
+ .focus .exercise-row{gap:4px}
+ .focus .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(52px,calc(26dvh - 76px),182px))}
+ .focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(22dvh - 65px),146px))}
+ .focus .warmup-inline img{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(22dvh - 55px),142px))}
+ .focus .exercise-copy #position{font-size:11px;letter-spacing:.07em}
+ .focus .exercise-copy h1{font-size:clamp(20px,5.6vw,27px);line-height:1.08}
+ .focus .exercise-copy .series{font-size:15px}
+ .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:13px}
+ .focus .phase{font-size:15px;letter-spacing:.12em}
+ .focus .digits small{font-size:11px;margin-top:5px}
+ .focus .timer-zone{margin-top:auto}
+ .focus .focus-actions{margin-top:0}
+}
+@media(max-width:699px) and (min-height:850px){
+ .focus .timer-face{width:min(300px,69vw,39dvh)}
+ .focus.entry .timer-face{width:min(207px,50vw,25dvh)}
+ .focus .digits strong{font-size:clamp(42px,13vw,68px)}
+ .focus.entry .digits strong{font-size:clamp(36px,10.5vw,55px)}
+ .focus .phase{font-size:18px}
+ .focus .phase-hint{font-size:12px}
+ .focus .exercise-copy #position{font-size:12px}
+ .focus .exercise-copy .series{font-size:17px}
+ .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:14px}
+}
+@media(max-width:699px) and (min-height:521px) and (max-height:700px){
+ .focus .focus-photos .photo-button,.focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(17dvh - 45px),72px))}
+ .focus .warmup-inline img{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(16dvh - 37px),76px))}
+ .focus .exercise-copy h1{font-size:clamp(18px,5.3vw,22px)}
+ .focus .exercise-copy #position{font-size:10px}
+ .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:11px}
+ .focus .exercise-copy .series{font-size:13px}
+ .focus .phase{font-size:13px}
+ .focus .digits small{font-size:10px}
+}
+@media(min-width:700px) and (min-height:521px){
+ .focus .focus-photos .photo-button{height:clamp(110px,29dvh,245px);min-height:90px}
+ .focus.entry .focus-photos .photo-button{height:clamp(100px,24dvh,205px)}
+ .focus .warmup-inline img{height:clamp(100px,24dvh,200px)}
+ .focus .exercise-copy #position{font-size:13px}
+ .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:15px}
+ .focus .phase{font-size:19px}
+ .focus .digits small{font-size:12px}
+ .focus .phase-hint{font-size:13px}
+}
+@media(min-width:600px) and (max-height:520px){
+ .focus .focus-photos .photo-button{height:clamp(44px,17dvh,76px)}
+ .focus .warmup-inline img{height:clamp(44px,16dvh,70px)}
+ .focus .warmup-inline strong{font-size:11px}
+}
+@media(max-width:599px) and (max-height:520px){.focus .focus-photos .photo-button{height:80px}
+}
+
+/* Browser chrome reduces the usable height on the folded display. Reserve room for
+   the larger timer, longer exercise labels, set-confirmation controls and music. */
+@media(max-width:699px) and (min-height:701px) and (max-height:849px){
+ .focus:has(#confirmed:not([hidden])) .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(100dvh - 715px),90px))}
+ .focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(100dvh - 725px),84px))}
+}
+@media(max-width:350px) and (min-height:521px) and (max-height:700px){
+ .focus .focus-photos .photo-button,.focus.entry .focus-photos .photo-button{height:44px}
+ .focus .exercise-copy #position{font-size:9px}
+ .focus .exercise-copy h1{font-size:18px}
+ .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:10px}
+ .focus .exercise-copy #target,.focus .exercise-copy #last{line-height:1.15}
+}
+
+@media(max-width:699px) and (min-height:701px) and (max-height:849px){
+ .focus .warmup-inline img{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(22dvh - 76px),121px))}
+}

@@ -1,5 +1,6 @@
 import {isRestorableEmpty,parseBackup,MAX_BACKUP_FILE} from './backup.js';
-const selectionKey='gym-selected-v2',guestKey='gym-command-v1',memberKey=id=>'gym-account-v2:'+id;
+import {SELECTION_KEY as selectionKey} from './account-request.js';
+const guestKey='gym-command-v1',memberKey=id=>'gym-account-v2:'+id;
 function read(key){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
 function write(key,value){localStorage.setItem(key,JSON.stringify(value))}
 function selected(){const value=read(selectionKey);return value?.kind==='guest'||value?.kind==='account'&&typeof value.id==='string'&&typeof value.email==='string'?value:null}

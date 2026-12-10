@@ -1,3 +1,4 @@
+import {createAccountRequest,isSelectedAccount,SELECTION_KEY} from './account-request.js';
 import {normalizeSport} from './sport-model.js';
 import {estimateSport,weightAt} from './energy.js';
 const DB='gym-sports-v1',TABLE='scopes',MAX_HISTORY=2000,MAX_PENDING=300;
@@ -13,17 +14,15 @@ export function createSportStore({account,getMeasurements,onChange=()=>{},onErro
  const userId=member?account.selection.id:null;let db=null,state=fresh(),ready=false,blocked=false,chain=Promise.resolve(),syncing=null,refreshing=null,lastError='';
  const notify=()=>onChange();
  const error=e=>{lastError=e?.message||String(e);onError(lastError);return e};
- const selectionMatches=()=>{try{const s=JSON.parse(localStorage.getItem('gym-selected-v2'));return member?s?.kind==='account'&&s.id===userId:scope==='guest'&&s?.kind==='guest'}catch{return false}};
+ const selectionMatches=()=>{if(member)return isSelectedAccount(userId);try{return scope==='guest'&&JSON.parse(localStorage.getItem(SELECTION_KEY))?.kind==='guest'}catch{return false}};
  const assertScope=()=>{if(!scope||!selectionMatches()||blocked)throw Error('Contul sau fila activă s-a schimbat. Reîncarcă pagina.')};
  const initialize=(async()=>{if(!scope)return false;try{db=await openDb();state=await read(db,scope);ready=true;notify();return true}catch(e){error(e);return false}})();
  async function mutate(fn){
   const task=chain.then(async()=>{if(!await initialize||!db)throw Error('Stocarea locală a activităților nu este disponibilă.');assertScope();const next=clone(state);fn(next);next.revision=state.revision+1;try{await write(db,scope,state.revision,next)}catch(e){if(String(e.message).includes('altă filă'))blocked=true;throw e}state=next;lastError='';notify();return next});
   chain=task.catch(()=>{});return task.catch(e=>{throw error(e)});
  }
- async function request(path,method='GET',body){
-  assertScope();const r=await fetch('./api/'+path,{method,credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json','X-Gym-Request':'1'},...(body===undefined?{}:{body:JSON.stringify({...body,userId})})});
-  let p;try{p=await r.json()}catch{throw Error('Server indisponibil.')}if(!r.ok){const e=Error(p.error||'Sincronizare nereușită.');e.status=r.status;throw e}if(p.userId!==userId||!selectionMatches())throw Error('Identitatea contului diferă.');return p;
- }
+ const transport=createAccountRequest(account,{timeout:15000});
+ async function request(path,method='GET',body){assertScope();return transport(path,method,body)}
  function summary(record){const {route,...rest}=record;return {...rest,energy:estimateSport(record,weightAt(getMeasurements(),record.date)),verification:'unverified'}}
  async function setActive(value){await mutate(n=>{n.active=clone(value)})}
  async function patchActive(id,fn){await mutate(n=>{if(n.active?.id===id)fn(n.active)})}

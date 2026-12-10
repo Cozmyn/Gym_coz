@@ -35,9 +35,9 @@ try{
   if(selected&&configFailures===0){configFailures++;return route.fulfill({status:503,headers:{'Cache-Control':'no-store'},json:{error:'Temporary test outage'}})}
   await route.continue()
  });
- await page.goto(origin);await page.locator('#accountGuest').click();await page.locator('#home').waitFor({state:'visible'});
+ await page.goto(origin);await page.locator('#accountGuest').click();await page.locator('#home').waitFor({state:'visible'});await page.locator('html[data-gym-ready=true]').waitFor({state:'attached'});
  await page.locator('#homeSpotify').click();
- try{await page.waitForFunction(()=>document.querySelector('#spotifyConnect')&&!document.querySelector('#spotifyConnect').disabled)}catch(e){console.error('Spotify startup:',await page.locator('#spotifyState').innerText(),await page.locator('#spotifyFeedback').innerText(),errors);throw e}
+ try{await page.waitForFunction(()=>document.querySelector('#spotifyConnect')&&!document.querySelector('#spotifyConnect').disabled)}catch(e){console.error('Spotify startup:',await page.evaluate(()=>({state:document.querySelector('#spotifyState')?.textContent,feedback:document.querySelector('#spotifyFeedback')?.textContent,ready:document.documentElement.dataset.gymReady,homeVisible:!document.querySelector('#home').hidden})),errors);throw e}
  assert.equal(configFailures,1);assert.equal(await page.locator('#spotifyClientId').count(),0);
  await page.screenshot({path:'spotify-setup.png',scale:'css'});
  await page.locator('#spotifyConnect').click();await page.waitForFunction(()=>document.querySelector('#spotifyFeedback')?.textContent.includes('anulată'));assert.equal(tokenCount,0);assert.equal(await page.locator('#spotifyConnect').isVisible(),true);assert.equal(page.url(),redirect);

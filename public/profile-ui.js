@@ -1,18 +1,14 @@
 // Loaded with the existing account screen; no workout engine or styles are changed.
-const $=id=>document.getElementById(id);
+import {$,element,button as makeButton} from './ui.js';
+import {createAccountRequest} from './account-request.js';
 const goals=[['none','Fără obiectiv'],['consistency','Consecvență'],['weight_loss','Scădere în greutate'],['muscle_gain','Dezvoltare musculară'],['strength','Forță'],['maintenance','Menținere']];
 const statusLabels={active:'Activă',used:'Utilizată',expired:'Expirată',revoked:'Revocată'};
 const fmtDate=n=>new Date(n).toLocaleString('ro-RO');
-function element(tag,text){const e=document.createElement(tag);if(text!=null)e.textContent=text;return e}
-function button(text,fn){const b=element('button',text);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){if($('dialogError'))$('dialogError').textContent=e.message}finally{b.disabled=false}};return b}
+function button(text,fn){const b=makeButton(text,null,'');b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){if($('dialogError'))$('dialogError').textContent=e.message}finally{b.disabled=false}};return b}
 export function createProfileUI({account,openDialog,weight,openMeasurements}){
  let role='user',generation=0;
  const id=()=>account.selection?.id;
- async function request(path,method='GET',body){
-  const userId=id();if(!account.member||!userId)throw Error('Conectează-te mai întâi.');
-  const r=await fetch('./api/'+path,{method,credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(12000),headers:{'Content-Type':'application/json','X-Gym-Request':'1'},...(body===undefined?{}:{body:JSON.stringify({...body,userId})})});
-  const p=await r.json();if(!r.ok)throw Error(p.error||'Date indisponibile.');if(p.userId!==userId||id()!==userId)throw Error('Identitatea contului diferă. Reconectează-te.');return p;
- }
+ const request=createAccountRequest(account,{timeout:12000});
  async function refresh(){
   const g=++generation;role='user';$('accountProfile').hidden=!account.member;$('accountAdmin').hidden=true;$('accountIntegrity').hidden=true;$('accountCompetitionsAdmin').hidden=true;if(!account.member)return;
   try{const p=await request('profile');if(g!==generation)return;role=p.role;$('accountAdmin').hidden=role!=='admin';$('accountIntegrity').hidden=role!=='admin';$('accountCompetitionsAdmin').hidden=role!=='admin'}catch{/* personal training remains available offline */}

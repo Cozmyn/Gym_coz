@@ -1,10 +1,8 @@
 import {bodyTrend,bmi,weightAt} from './energy.js';
 import {localDate} from './journal.js';
 import {csv,downloadFile} from './export.js';
-const $=id=>document.getElementById(id),fmt=n=>n==null?'—':Number(n.toFixed(2)).toLocaleString('ro-RO');
+import {$,fmt,element as el,button} from './ui.js';
 const methods={bia:'BIA / cântar inteligent (estimare)',dxa:'DXA',professional:'Evaluare profesională',other:'Altă metodă declarată'};
-const el=(tag,text,cls)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;if(cls)x.className=cls;return x};
-const button=(text,fn)=>{const b=el('button',text,'secondary');b.type='button';b.onclick=fn;return b};
 export function createBodyUI({store,account,getMeasurements,openDialog,range}){
  let height=null,loaded=false,loading=null;
  async function profile(){if(!account.member)return;try{const r=await fetch('./api/profile',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(10000)});if(r.ok){const p=await r.json();if(p.userId===account.selection.id)height=p.profile.heightCm}}catch{}}

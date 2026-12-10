@@ -1,9 +1,7 @@
 import * as E from './engine.js';
 import * as P from './programs.js';
 import {details,groups,photoPath} from './catalog.js';
-const $=id=>document.getElementById(id);
-const el=(tag,cls,value)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(value!==undefined)a.textContent=value;return a};
-const button=(label,fn,cls='secondary')=>{const b=el('button',cls,label);b.type='button';b.onclick=fn;return b};
+import {$,fmt,classElement as el,button} from './ui.js';
 const photo=(id,frame=0,cls='library-thumb')=>{const img=el('img',cls);img.src=photoPath(id,frame);img.alt=P.exerciseById(id)?.name||'Exercițiu';img.loading='lazy';return img};
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const target=e=>e.min===e.max?String(e.min):e.min+'–'+e.max;

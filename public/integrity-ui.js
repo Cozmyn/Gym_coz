@@ -1,13 +1,11 @@
 import {ACTIVITY_MAP} from './activity-met.js';
-const $=id=>document.getElementById(id);
+import {$,element as el,fullButton as btn,fmt} from './ui.js';
+import {createAccountRequest} from './account-request.js';
 const labels={recorded:'Marcaje online disponibile',unverified:'Neverificată',needs_review:'Necesită analiză',approved:'Acceptată pentru concurs',excluded:'Exclusă din concurs',reset:'Decizie retrasă'};
-const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
-const btn=(txt,fn,cls='secondary full')=>{const b=el('button',txt,cls);b.type='button';b.onclick=fn;return b};
 const title=r=>r.kind==='sport'?(ACTIVITY_MAP[r.title]?.label||r.title):r.title;
 export function createIntegrityUI({account,openDialog,telemetry}){
  const me=()=>account.selection?.id;let generation=0;
- const same=()=>{try{return account.member&&JSON.parse(localStorage.getItem('gym-selected-v2'))?.id===me()}catch{return false}};
- async function request(path,method='GET',body){if(!same())throw Error('Cont online necesar.');const r=await fetch('./api/'+path,{method,credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json','X-Gym-Request':'1'},...(body===undefined?{}:{body:JSON.stringify({...body,userId:me()})})});const p=await r.json();if(!r.ok)throw Error(p.error||'Raport indisponibil.');if(!same()||(p.actorId??p.userId)!==me())throw Error('Identitatea contului diferă.');return p}
+ const request=createAccountRequest(account,{timeout:20000,identity:p=>p.actorId??p.userId});
  function loading(name){openDialog(name,'<p id="integrityLoading" role="status">Se încarcă…</p>');return $('integrityLoading')}
  function render(r,admin=false){
   openDialog('Verificarea activității','<div id="integrityReport"></div><p id="integrityFeedback" role="status" class="menu-caption"></p>');

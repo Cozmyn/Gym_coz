@@ -1,7 +1,7 @@
 name: Stage 5 release validation
 on:
   push:
-    branches: [step-5-release, update-warmup-focus, update-focus-cardio-music, fix-spotify-global, focus-dual-photos, edit-exercise-sets, competition-step-1-accounts, competition-step-2-science, competition-step-3-integrity, competition-step-4-leaderboard, main]
+    branches: [step-5-release, update-warmup-focus, update-focus-cardio-music, fix-spotify-global, focus-dual-photos, edit-exercise-sets, competition-step-1-accounts, competition-step-2-science, competition-step-3-integrity, competition-step-4-leaderboard, competition-step-5-release, main]
   pull_request:
     branches: [main]
 permissions:
@@ -44,6 +44,8 @@ jobs:
       SPOTIFY_CLIENT_ID: '0123456789abcdef0123456789abcdef'
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -51,9 +53,11 @@ jobs:
       - name: Git deployment safety checks
         run: bash test/deploy.test.sh
       - run: npm audit --omit=dev --audit-level=high
+      - run: node test/migration-competition.mjs
       - run: npm run db:init
       - run: node test/migration-stage3.mjs
       - run: npm test
+      - run: node test/benchmark-competition.mjs
       - run: node --check public/app.js && node --check public/account.js && node --check public/journal.js && node --check public/telemetry.js && node --check public/integrity-ui.js && node --check public/competition-ui.js && node --check src/competition-score.js && node --check src/competition-repository.js && node --check src/integrity.js && node --check src/integrity-repository.js && node --check public/sw.js && node --check public/library-ui.js && node --check public/programs.js && node --check public/analytics.js && node --check public/analytics-ui.js && node --check public/export.js && node --check public/backup.js && node --check public/spotify.js && node --check server.js && node --check app.js
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
@@ -103,4 +107,5 @@ jobs:
             sports-*.png
             integrity-*.png
             competition-*.png
+            competition-benchmark.json
           if-no-files-found: ignore

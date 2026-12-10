@@ -7,13 +7,8 @@ import {estimateGym,weightAt} from './energy.js';
 import {activityName} from './activity-met.js';
 import {sportSummary} from './sport-model.js';
 import {sportCsv} from './sport-ui.js';
-const $=id=>document.getElementById(id);
-const el=(tag,cls,value)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(value!==undefined)a.textContent=value;return a};
-const button=(label,fn,cls='secondary')=>{const b=el('button',cls,label);b.type='button';b.onclick=fn;return b};
-const fmt=n=>n==null?'—':Number(n.toFixed(2)).toLocaleString('ro-RO');
+import {$,fmt,classElement as el,button,svgElement as svg} from './ui.js';
 const shortDate=s=>s.length===7?s.slice(5)+'/'+s.slice(0,4):s.slice(8,10)+'.'+s.slice(5,7);
-const svgNS='http://www.w3.org/2000/svg';
-function svg(tag,attrs={},text){const n=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;return n}
 function chart(node,points,key,unit,{bars=false,zero=false}={}){
  node.replaceChildren();const data=points.filter(p=>p[key]!=null&&Number.isFinite(p[key]));
  if(!data.length){node.append(el('div','analytics-empty','Nu există date pentru această selecție.'));return}

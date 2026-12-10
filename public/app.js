@@ -1,223 +1,773 @@
 import * as E from './engine.js';
 import * as F from './focus-engine.js';
-import {initialAccount,createAccountClient} from './account.js';
-import {createProfileUI} from './profile-ui.js';
-import {createTelemetry} from './telemetry.js';
-import {createIntegrityUI} from './integrity-ui.js';
-import {createCompetitionUI} from './competition-ui.js';
-import {createSportStore} from './sport-store.js';
-import {createSportUI} from './sport-ui.js';
-import {createBodyUI} from './body-ui.js';
-import {rangeFor} from './analytics.js';
-import {estimateGym,weightAt} from './energy.js';
-import {createJournal,localDate} from './journal.js';
-import * as P from './programs.js';
-import {details} from './catalog.js';
-import {createLibraryUI} from './library-ui.js';
-import {createAnalyticsUI} from './analytics-ui.js';
-import {createSpotify} from './spotify.js';
-const $=id=>document.getElementById(id),initial=initialAccount();
-let storageOk=true,sportStore=null,sportsUI=null,bodyUI=null,telemetry=null,integrityUI=null;
-let data={session:null,history:[],prefs:{sound:true,voice:false,vibrate:true,wake:true},standard:{...F.defaults},configs:{},exerciseSets:{},programs:[],measurements:[]};
-function loadState(old){const fresh={session:null,history:[],prefs:{sound:true,voice:false,vibrate:true,wake:true},standard:{...F.defaults},configs:{},exerciseSets:{},programs:[],measurements:[]};if(!old)return fresh;return {...fresh,...old,prefs:{...fresh.prefs,...old.prefs},standard:{...F.defaults,...old.standard},configs:Object.fromEntries(Object.entries(old.configs||{}).map(([k,v])=>[k,{...F.defaults,...v}]))}}
-data=loadState(initial.state);let handoff=initial.handoff,syncStatus='';
-let s=F.migrate(data.session,Date.now()),screen=initial.selection?(s&&!handoff?'live':'home'):'account',wake=null,audio=null,lastSecond=-1,dialogHandler=null,mediaId=null,photoFrame=0,message='',messageError=false;
-const uid=()=>crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
-const txt=(id,v)=>$(id).textContent=v,fmt=x=>Number(x.toFixed(2)).toLocaleString('ro-RO'),time=ms=>{const sec=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')};
-const visible=()=>screen==='live'&&document.visibilityState==='visible'&&!document.querySelector('dialog[open]');
-function persist(){if(s&&!handoff)telemetry?.observeGym(s);data.session=s;storageOk=account.save(data);showMessage()}
-function showMessage(){txt('focusMessage',!storageOk?'⚠ Salvare locală indisponibilă. Nu închide aplicația.':message||syncStatus||(!navigator.onLine?'● Offline · Salvat local':'● Salvat local'));$('focusMessage').classList.toggle('error',messageError||!storageOk);if(screen==='live')fitFocusPhoto()}
-function notify(msg,error=false){message=msg;messageError=error;showMessage()}
-function shown(name){screen=name;document.body.classList.toggle('focus-live',name==='live');for(const id of ['home','live','done','later','account','journal','library','programs','programEditor','analytics','sports','competitions'])$(id).hidden=id!==name;document.body.classList.toggle('account-only',name==='account'&&!initial.selection);document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===(name==='analytics'?'Progres':name==='library'?'Exerciții':name==='journal'?'Jurnal':name==='programs'||name==='programEditor'?'home':name)));if(name!=='live'){releaseWake();if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{})}else requestWake();sportsUI?.navigate(name==='sports');if((name==='analytics'||name==='journal')&&sportStore?.member&&!sportStore.active)void sportStore.refresh()}
-function speak(msg){if(data.prefs.voice&&'speechSynthesis' in window){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(msg);u.lang='ro-RO';speechSynthesis.speak(u)}catch{}}}
-function beep(){if(!data.prefs.sound||!audio||audio.state!=='running')return;try{const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=740;g.gain.value=.075;o.connect(g).connect(audio.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.18);o.stop(audio.currentTime+.19)}catch{}}
-function unlock(){try{if(!audio){const C=window.AudioContext||window.webkitAudioContext;if(C)audio=new C()}audio?.resume().catch(()=>{})}catch{}}
-async function requestWake(){try{if(data.prefs.wake&&s&&screen==='live'&&document.visibilityState==='visible'&&!wake&&navigator.wakeLock){const lock=await navigator.wakeLock.request('screen');wake=lock;lock.addEventListener('release',()=>{if(wake===lock)wake=null})}}catch{}}
-function releaseWake(){wake?.release().catch(()=>{});wake=null}
-function signal(oldPhase,oldIndex){if(!s||oldPhase===s.phase&&oldIndex===s.index||screen!=='live'||document.visibilityState!=='visible')return;lastSecond=-1;beep();if(data.prefs.vibrate)navigator.vibrate?.([100,70,100]);if(s.phase==='work'||s.phase==='untimed')speak('Începe seria. '+E.current(s).name);else if(s.phase==='rest'||s.phase==='transition')speak('Pauză. Confirmă greutatea și repetările.');else if(s.phase==='wait')speak('Confirmă seria pentru a continua.');else if(s.phase==='warmup')speak('Începe încălzirea. '+F.warmupMachines[s.warmup.machine]);else if(s.phase==='warmup-log')speak('Încălzire terminată. Introdu distanța.');else if(s.phase==='warmup-transition')speak('Încălzirea este salvată. Pregătește primul exercițiu.');else if(s.phase==='prepare')speak('Pregătește următorul exercițiu.');else if(s.phase==='complete')speak('Antrenament terminat.')}
-function finish(partial=false){if(!s)return;if(partial){if(s.phase==='warmup-ready')F.skipWarmup(s,Date.now());if(s.phase==='warmup')F.finishWarmup(s,Date.now());if(s.pendingSet?.logId){const row=s.logs.find(l=>l.id===s.pendingSet.logId);if(row)row.restActual=Math.max(0,Math.round((Date.now()-s.pendingSet.restStartedAt)/1000))}s.finished=Date.now();s.status='partial';s.phase='complete';s.clock=null}const saved=s;telemetry?.observeGym(saved);telemetry?.endpoint('gym',saved.id,'finish',saved.finished??Date.now());saved.journalDate=saved.journalDate||localDate(saved.start);saved.title=saved.title||'Workout '+saved.program;saved.notes=saved.notes||'';saved.archived=!!saved.archived;if(!data.history.some(x=>x.id===s.id))data.history.push(s);s=null;handoff=false;account.markHandoffDone();persist();releaseWake();for(const d of document.querySelectorAll('dialog[open]'))d.close();shown('done');const m=E.sessionMetrics(saved);txt('summary',m.sets+' serii · '+m.reps+' repetări · '+fmt(m.volume)+' kg volum · '+Math.round((saved.finished-saved.start)/60000)+' min · '+(saved.status==='partial'?'Parțial':'Completat')+(saved.warmup?' · Încălzire: '+F.warmupMachines[saved.warmup.machine]+' '+time((saved.warmup.elapsedSeconds??0)*1000)+(saved.warmup.distanceKm!=null?' · '+Number(saved.warmup.distanceKm.toFixed(3)).toLocaleString('ro-RO')+' km':''):''))}
-const photoNames={ex0:'Leg Press',ex1:'Ramat cu gantere, piept sprijinit',ex2:'Romanian Deadlift',ex3:'Chest Press la aparat cu pârghii',ex4:'Seated Leg Curl',ex5:'Pallof Press',ex6:'Goblet Squat fără bancă — variantă ilustrativă',ex7:'Lat Pulldown cu priză largă',ex8:'Glute Bridge',ex9:'Calf Raises din picioare',ex10:'Dead Bug'};
-function photoImage(id,src,alt){const el=$(id);if(el.getAttribute('src')!==src)el.src=src;el.alt=alt}
-function warmupPhoto(machine){
- const src='./media/cardio-'+machine+'.jpg',name=F.warmupMachines[machine];mediaId=null;photoFrame=0;
- photoImage('exercisePhoto',src,name);photoImage('largePhoto',src,name);
- txt('photoTitle',name);txt('photoCaption','Încălzire cardio');$('prevPhoto').disabled=true;$('nextPhoto').disabled=true;
+import { initialAccount, createAccountClient } from './account.js';
+import { createProfileUI } from './profile-ui.js';
+import { createTelemetry } from './telemetry.js';
+import { createIntegrityUI } from './integrity-ui.js';
+import { createCompetitionUI } from './competition-ui.js';
+import { createSportStore } from './sport-store.js';
+import { createSportUI } from './sport-ui.js';
+import { createBodyUI } from './body-ui.js';
+import { rangeFor } from './analytics.js';
+import { createJournal, localDate } from './journal.js';
+import { createLibraryUI } from './library-ui.js';
+import { createAnalyticsUI } from './analytics-ui.js';
+import { createSpotifyUI } from './spotify-ui.js';
+import { createAccountUI } from './account-ui.js';
+import { createFocusView } from './focus-view.js';
+import { bindFocusDialogs } from './focus-dialogs.js';
+import { createWorkoutDevice } from './workout-device.js';
+import { $, txt, fmt, clockMs as time } from './ui.js';
+const initial = initialAccount();
+let storageOk = true,
+  sportStore = null,
+  sportsUI = null,
+  bodyUI = null,
+  telemetry = null,
+  integrityUI = null;
+let data = {
+  session: null,
+  history: [],
+  prefs: { sound: true, voice: false, vibrate: true, wake: true },
+  standard: { ...F.defaults },
+  configs: {},
+  exerciseSets: {},
+  programs: [],
+  measurements: [],
+};
+function loadState(old) {
+  const fresh = {
+    session: null,
+    history: [],
+    prefs: { sound: true, voice: false, vibrate: true, wake: true },
+    standard: { ...F.defaults },
+    configs: {},
+    exerciseSets: {},
+    programs: [],
+    measurements: [],
+  };
+  if (!old) return fresh;
+  return {
+    ...fresh,
+    ...old,
+    prefs: { ...fresh.prefs, ...old.prefs },
+    standard: { ...F.defaults, ...old.standard },
+    configs: Object.fromEntries(
+      Object.entries(old.configs || {}).map(([k, v]) => [k, { ...F.defaults, ...v }]),
+    ),
+  };
 }
-function drawPhoto(e){
- if(mediaId!==e.id){mediaId=e.id;photoFrame=0}
- const src=frame=>'./media/'+e.id+'-'+frame+'.jpg',alt=frame=>(photoNames[e.id]||e.name)+' — poziția '+(frame+1);
- photoImage('exercisePhoto',src(0),alt(0));photoImage('exercisePhotoEnd',src(1),alt(1));photoImage('largePhoto',src(photoFrame),alt(photoFrame));
- txt('photoTitle',e.name);txt('photoCaption',details[e.id]?.note||photoNames[e.id]||e.name);$('prevPhoto').disabled=photoFrame===0;$('nextPhoto').disabled=photoFrame===1;
+data = loadState(initial.state);
+let handoff = initial.handoff,
+  syncStatus = '';
+let s = F.migrate(data.session, Date.now()),
+  screen = initial.selection ? (s && !handoff ? 'live' : 'home') : 'account',
+  lastSecond = -1,
+  dialogHandler = null,
+  message = '',
+  messageError = false;
+const uid = () => crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+
+const visible = () =>
+  screen === 'live' && document.visibilityState === 'visible' && !document.querySelector('dialog[open]');
+function persist() {
+  if (s && !handoff) telemetry?.observeGym(s);
+  data.session = s;
+  storageOk = account.save(data);
+  showMessage();
 }
-function switchPhoto(frame){if(!s||['warmup-ready','warmup','warmup-log'].includes(s.phase))return;const e=E.current(s);if(mediaId!==e.id)mediaId=e.id;photoFrame=frame;drawPhoto(e)}
-$('showPhoto').onclick=()=>{if(!s)return;if(['warmup','warmup-log'].includes(s.phase)){warmupPhoto(s.warmup.machine);$('photoDialog').showModal();return}if(s.phase==='warmup-ready')return;switchPhoto(0);$('photoDialog').showModal()};
-$('showPhotoEnd').onclick=()=>{if(!s||['warmup-ready','warmup','warmup-log'].includes(s.phase))return;switchPhoto(1);$('photoDialog').showModal()};
-$('closePhoto').onclick=()=>$('photoDialog').close();$('prevPhoto').onclick=()=>switchPhoto(0);$('nextPhoto').onclick=()=>switchPhoto(1);
-function renderHome(){txt('standardDescription',(data.standard.work?data.standard.work+' s execuție':'Execuție liberă')+' · '+data.standard.rest+' s pauză · '+data.standard.transition+' s tranziție');txt('homeTransitionValue',data.standard.transition+' s');$('resume').hidden=!s;document.querySelectorAll('[data-program]').forEach(b=>b.disabled=!!s||!!sportStore?.active);$('openSports').textContent=sportStore?.active?'◉ Reia activitatea sportivă':'◉ Activitate sportivă';const history=data.history.filter(w=>!w.archived).sort((a,b)=>b.start-a.start);txt('recent',history.length?history.length+' sesiuni în jurnal · ultima: '+new Date(history[0].start).toLocaleDateString('ro-RO'):'Niciun antrenament înregistrat încă.');txt('homeAccountLabel',account.member?account.selection.email:'Mod local · conectează un cont');txt('homeSync',syncStatus||'');$('resume').textContent=handoff?'Reia sesiunea de pe server aici':'Reia antrenamentul';libraryUI.renderHome()}
-function draftVolume(){const d=s?.draft;if(!d)return;const kg=Number(d.kg),r=Number(d.reps);txt('draftVolume',d.kg!==''&&d.reps!==''&&Number.isFinite(kg)&&Number.isFinite(r)&&kg>=0&&r>=1?fmt(kg*r)+' kg volum':'— kg volum')}
-function draftInputs(){if(!s?.draft)return;for(const id of ['kg','reps'])if($(id)!==document.activeElement&&String($(id).value)!==String(s.draft[id]))$(id).value=s.draft[id];draftVolume()}
-for(const b of $('warmupChoices').querySelectorAll('[data-machine]'))b.onclick=()=>{if(s?.phase==='warmup-ready')act(()=>F.selectWarmup(s,b.dataset.machine,Date.now()))};
-function fitFocusPhoto(){
- const live=$('live');live.style.removeProperty('--fit-photo-height');
- if(live.hidden||innerWidth>=700||innerHeight<521)return;
- const photo=$('warmupChoices').hidden?$('showPhoto'):$('warmupChoices').querySelector('img');
- const original=photo.getBoundingClientRect().height;if(!original)return;
- const overflow=Math.max(0,live.scrollHeight-live.clientHeight);
- if(overflow>0)live.style.setProperty('--fit-photo-height',Math.max(44,Math.floor(original-overflow-3))+'px');
+function showMessage() {
+  txt(
+    'focusMessage',
+    !storageOk
+      ? '⚠ Salvare locală indisponibilă. Nu închide aplicația.'
+      : message || syncStatus || (!navigator.onLine ? '● Offline · Salvat local' : '● Salvat local'),
+  );
+  $('focusMessage').classList.toggle('error', messageError || !storageOk);
+  if (screen === 'live') fitFocusPhoto();
 }
-// Refit on the final box size, without touching Focus styles or controls.
-window.addEventListener('resize',fitFocusPhoto);
-window.visualViewport?.addEventListener('resize',fitFocusPhoto);
-if(typeof ResizeObserver==='function'){const focusObserver=new ResizeObserver(()=>{if(screen==='live')fitFocusPhoto()});focusObserver.observe($('live'))}
-function renderWarmup(){
- const ready=s.phase==='warmup-ready',logging=s.phase==='warmup-log',w=s.warmup,machine=ready?s.warmupMachine:w.machine;
- txt('program',(P.programId(s.program)?s.programName||s.title:'WORKOUT '+s.program)+' · ÎNCĂLZIRE');txt('position','CARDIO ÎNAINTE DE FORȚĂ');txt('exercise',F.warmupMachines[machine]);txt('series','Încălzire');txt('target',ready?'Alege aparatul de mai sus.':'Distanță introdusă la final');txt('last','');$('progress').style.width='0%';
- $('warmupChoices').hidden=!ready;$('focusPhotos').hidden=ready;$('focusPhotos').classList.add('single-photo');$('showPhotoEnd').hidden=true;$('showPhoto').hidden=false;$('showPhoto').setAttribute('aria-label','Mărește fotografia aparatului');$('showPhoto').querySelector('span').textContent='⤢';for(const b of $('warmupChoices').querySelectorAll('[data-machine]'))b.setAttribute('aria-pressed',String(b.dataset.machine===machine));warmupPhoto(machine);$('live').dataset.phase=s.phase;$('live').classList.toggle('entry',logging);
- for(const id of ['workActions','quickLog','confirmed'])$(id).hidden=true;
- $('warmupActions').hidden=logging;$('warmupLog').hidden=!logging;$('warmupStart').hidden=!ready;$('skipWarmup').hidden=!ready;$('pauseWarmup').hidden=ready||logging;$('endWarmup').hidden=ready||logging;
- if(logging){txt('warmupElapsed',time(w.elapsedSeconds*1000));if($('warmupDistance')!==document.activeElement)$('warmupDistance').value=w.distanceKm??'';}
- txt('next','URMEAZĂ: '+E.current(s).name);$('next').title=$('next').textContent;persist();drawClock();fitFocusPhoto();requestWake();
+function notify(msg, error = false) {
+  message = msg;
+  messageError = error;
+  showMessage();
 }
-function render(){if(!s){persist();renderHome();return}if(handoff){persist();renderHome();return}if(s.phase==='complete'){finish();return}if(['warmup-ready','warmup','warmup-log'].includes(s.phase)){renderWarmup();return}$('warmupChoices').hidden=true;$('focusPhotos').hidden=false;$('focusPhotos').classList.remove('single-photo');$('showPhotoEnd').hidden=false;$('showPhoto').hidden=false;$('showPhoto').setAttribute('aria-label','Mărește poziția 1');$('showPhoto').querySelector('span').textContent='1 · ⤢';$('warmupActions').hidden=true;$('warmupLog').hidden=true;const e=E.current(s),n=E.count(s),p=s.pendingSet,need=F.needsConfirmation(s),previous=F.previous(s,data.history),saved=p?.logId?s.logs.find(l=>l.id===p.logId):null;
- txt('program',(P.programId(s.program)?s.programName||s.title||'PROGRAM PERSONALIZAT':'WORKOUT '+s.program)+' · '+s.logs.length+' / '+s.items.reduce((a,x)=>a+x.sets,0)+' SERII');txt('position','EXERCIȚIUL '+(s.index+1)+' / '+s.items.length);$('progress').style.width=Math.min(100,s.logs.length/s.items.reduce((a,x)=>a+x.sets,0)*100)+'%';txt('exercise',e.name);txt('series','Seria '+(p?.number??Math.min(n+1,e.sets))+' / '+e.sets);txt('target',(e.min===e.max?e.min:e.min+'–'+e.max)+' rep.'+(e.perSide?' / parte':'')+' · '+(e.work?e.work+' s exec.':'liber')+' · '+e.rest+' s pauză');txt('last',previous?'Ultima: '+fmt(previous.kg)+' kg × '+previous.reps:'Prima înregistrare');drawPhoto(e);
- $('live').dataset.phase=s.phase;$('live').classList.toggle('entry',need);$('quickLog').hidden=!need;$('workActions').hidden=need||!!saved;$('confirmed').hidden=!saved;
- if(need){txt('entryTitle','Confirmă seria '+p.number);draftInputs();$('same').hidden=!previous;txt('same',previous?'La fel: '+fmt(previous.kg)+' kg × '+previous.reps:'La fel');$('same').disabled=!previous}
- if(saved){txt('savedValues',fmt(saved.kg)+' kg × '+saved.reps+' rep.');txt('savedHint',p.lastOfExercise?'Următorul exercițiu pornește automat.':'Următoarea serie pornește automat.');txt('nextSeries',p.lastOfExercise?(p.next>=s.items.length?'✓ Finalizează':'▶ Următorul exercițiu'):'▶ Seria următoare')}
- const nextIndex=p?.lastOfExercise?p.next:s.index+1;txt('next',s.phase==='warmup-transition'?'URMEAZĂ: '+e.name:p&&!p.lastOfExercise?'URMEAZĂ: seria '+(p.number+1)+' / '+e.sets:s.items[nextIndex]?'URMEAZĂ: '+s.items[nextIndex].name:'ULTIMUL EXERCIȚIU');$('next').title=$('next').textContent;persist();drawClock();fitFocusPhoto();requestWake()}
-function drawClock(){if(!s||s.phase==='complete')return;if(['warmup-ready','warmup','warmup-log'].includes(s.phase)){
- const t=s.clock,w=s.warmup,ready=s.phase==='warmup-ready',logging=s.phase==='warmup-log',legacy=w?.plannedSeconds!=null,paused=legacy?t?.end===null:w?.pausedAt!=null,ms=ready?0:logging?w.elapsedSeconds*1000:legacy?E.remaining(t,Date.now()):Math.floor(F.warmupElapsedMs(s,Date.now())/1000)*1000;
- txt('phase',F.labels[s.phase]);txt('time',time(ms));txt('timerLabel',ready?'TIMP SCURS':logging?'TIMP EFECTIV':paused?'TIMER OPRIT':legacy?'TIMP RĂMAS':'TIMP SCURS');$('ring').setAttribute('stroke-dashoffset',String(legacy&&t?647.17*(1-Math.min(1,ms/Math.max(1,t.total))):0));txt('phaseHint',ready?'Apasă Start o singură dată.':logging?'Salvează distanța ca să continui.':'Execută în ritmul tău.');txt('pauseWarmup',paused?'Continuă':'Pauză');return
- }const e=E.current(s),t=s.clock,paused=t?.end===null,ms=t?E.remaining(t,Date.now()):s.phase==='ready'?e.work*1000:s.phase==='untimed'?Math.max(0,Date.now()-s.workStartedAt):0;
- txt('phase',F.labels[s.phase]||s.phase);txt('time',time(ms));txt('timerLabel',paused?'TIMER OPRIT':s.phase==='wait'?'DATE OBLIGATORII':s.phase==='untimed'?'TIMP SCURS':s.phase==='ready'?'TIMP CONFIGURAT':'TIMP RĂMAS');$('ring').setAttribute('stroke-dashoffset',String(t?647.17*(1-Math.min(1,ms/Math.max(1,t.total))):0));txt('phaseHint',s.phase==='wait'?'Pauza a expirat. Salvează seria ca să continui.':s.phase==='ready'?'Apasă Start o singură dată.':s.phase==='work'||s.phase==='untimed'?'Execută repetările în ritmul tău.':s.phase==='warmup-transition'?'Schimbă aparatul. Primul exercițiu pornește la zero.':s.phase==='rest'||s.phase==='transition'?F.needsConfirmation(s)?'Confirmă datele în timpul pauzei.':'Continuare automată la zero.':'Pregătește-te.');
- $('mainAction').hidden=s.phase!=='ready';$('pauseWork').hidden=!['work','prepare','warmup-transition'].includes(s.phase);$('startAfterWarmup').hidden=s.phase!=='warmup-transition';$('endWork').hidden=!['work','untimed'].includes(s.phase);txt('pauseWork',paused?'Continuă':'Pauză');txt('pauseRest',paused?'Continuă timer':'Pauză timer');txt('pauseConfirmed',paused?'Continuă timer':'Pauză timer');$('pauseRest').disabled=!t;$('pauseConfirmed').disabled=!t;}
-function loop(){if(!s||handoff)return;const before=s.phase,index=s.index;if(F.tick(s,Date.now(),data.history,visible())){signal(before,index);render();return}if(s.clock&&s.clock.end!==null&&visible()){const sec=Math.ceil(E.remaining(s.clock,Date.now())/1000);if(sec!==lastSecond){lastSecond=sec;if(sec===10&&['rest','transition','warmup-transition'].includes(s.phase))speak('Mai ai zece secunde.');if(sec>0&&sec<=5)beep()}}drawClock()}
-function act(fn){if(!s||handoff)return;unlock();try{const old=s.phase,index=s.index;fn();signal(old,index);render()}catch(e){notify(e.message,true);persist()}}
-async function begin(p){if(!initial.selection){shown('account');return}if(sportStore?.scope&&!sportStore.ready)await sportStore.initialize;if(sportStore?.active){sportsUI?.open();return}if(!s){try{const template=data.programs.find(x=>x.id===p);s=F.create(p,Date.now(),uid(),data.standard,data.configs,template,data.exerciseSets);F.selectWarmup(s,'bike',Date.now());telemetry?.endpoint('gym',s.id,'start',s.start);notify('')}catch(e){txt('status',e.message);return}}shown('live');render()}
-function returnHome(){shown(initial.selection?'home':'account');renderHome();persist()}
-function resumeLive(){if(!s)return;if(handoff){if(!confirm('Reiei sesiunea pe acest dispozitiv? Oprește antrenamentul pe celălalt dispozitiv.'))return;if(s.clock?.end!=null){s.clock.left=E.remaining(s.clock,Date.now());s.clock.end=null}F.pauseFreeWarmup(s,Date.now(),true);handoff=false;telemetry?.event('gym',s.id,'handoff');account.markHandoffDone();notify('Sesiune preluată · continuă timerul manual.');persist()}shown('live');loop();render()}
-document.querySelectorAll('[data-program]').forEach(b=>b.onclick=()=>begin(b.dataset.program));$('resume').onclick=resumeLive;$('backHome').onclick=returnHome;$('openJournal').onclick=()=>{shown('journal');journal.reset()};$('doneJournal').onclick=()=>{shown('journal');journal.reset()};document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{const p=b.dataset.nav;if(!initial.selection){shown('account');return}if(p==='home')returnHome();else if(p==='live'){if(s)resumeLive();else returnHome()}else if(p==='Jurnal'){shown('journal');journal.reset()}else if(p==='Exerciții'){libraryUI.showLibrary()}else if(p==='Progres'){shown('analytics');analyticsUI.open()}else{shown('later');txt('laterTitle',p)}});
-$('mainAction').onclick=()=>act(()=>{notify('');F.start(s,Date.now(),data.history)});
-$('warmupStart').onclick=()=>act(()=>{notify('');F.startFreeWarmup(s,Date.now())});
-$('skipWarmup').onclick=()=>act(()=>F.skipWarmup(s,Date.now()));
-for(const [id,delta] of [['distanceMinus',-.1],['distancePlus',.1]])$(id).onclick=()=>act(()=>{if(s.phase==='warmup-log'){const n=Math.max(0,Math.min(200,(Number($('warmupDistance').value)||0)+delta));$('warmupDistance').blur();s.warmup.distanceKm=Number(n.toFixed(3));$('warmupDistance').value=s.warmup.distanceKm}});
-$('pauseWarmup').onclick=()=>act(()=>{const paused=s.warmup?.plannedSeconds===null?s.warmup.pausedAt!=null:s.clock?.end==null;if(F.pause(s,Date.now(),data.history,visible()))telemetry?.event('gym',s.id,paused?'resume':'pause')});
-$('endWarmup').onclick=()=>act(()=>F.finishWarmup(s,Date.now()));
-$('warmupDistance').oninput=()=>{if(s?.phase!=='warmup-log')return;try{s.warmup.distanceKm=F.warmupDistance($('warmupDistance').value);persist()}catch{}};
-$('warmupLog').onsubmit=ev=>{ev.preventDefault();act(()=>{F.confirmWarmup(s,$('warmupDistance').value,Date.now(),data.history);notify('✓ Încălzire salvată')})};
-$('nextSeries').onclick=()=>act(()=>{F.startNextNow(s,Date.now(),data.history);notify('')});
-$('startAfterWarmup').onclick=()=>act(()=>F.startNextNow(s,Date.now(),data.history));
-$('endWork').onclick=()=>act(()=>{F.finishWork(s,Date.now());F.tick(s,Date.now(),data.history,visible())});for(const id of ['pauseWork','pauseRest','pauseConfirmed'])$(id).onclick=()=>act(()=>{const paused=s.clock?.end==null;if(F.pause(s,Date.now(),data.history,visible()))telemetry?.event('gym',s.id,paused?'resume':'pause')});
-for(const id of ['kg','reps'])$(id).addEventListener('input',()=>{if(s&&F.patchDraft(s,{[id]:$(id).value})){persist();draftVolume()}});
-document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>act(()=>{const [field,dir]=b.dataset.step.split(':'),step=field==='kg'?E.current(s).step:1,min=field==='kg'?0:1,max=field==='kg'?2000:500,v=s.draft[field],next=Math.max(min,Math.min(max,Number(((v===''?0:Number(v))+Number(dir)*step).toFixed(3))));$(field).blur();F.patchDraft(s,{[field]:next})}));
-function confirmCurrent(usePrevious=false){act(()=>{const last=F.previous(s,data.history);if(usePrevious&&!last)throw Error('Nu există o serie precedentă.');const input=usePrevious?{...s.draft,kg:last.kg,reps:last.reps}:{...s.draft,kg:$('kg').value,reps:$('reps').value};const row=F.confirmSet(s,input,Date.now(),uid(),data.history);notify('✓ '+fmt(row.kg)+' kg × '+row.reps+' rep. salvate')})}
-$('quickLog').onsubmit=ev=>{ev.preventDefault();confirmCurrent()};$('same').onclick=()=>confirmCurrent(true);
-async function fullscreen(){try{if(document.fullscreenElement){await document.exitFullscreen();return}if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen();return}}catch{}notify('Modul Focus ocupă ecranul disponibil. Pe iPhone: Adaugă pe ecranul principal (PWA).')}
-$('fullscreen').onclick=fullscreen;
-function openDialog(title,body,handler=null){if($('dialog').open)$('dialog').close();txt('dialogTitle',title);$('dialogBody').innerHTML=body;txt('dialogError','');dialogHandler=handler;$('dialogSave').hidden=!handler;$('dialog').showModal()}
-$('closeDialog').onclick=()=>$('dialog').close();$('dialogForm').onsubmit=ev=>{ev.preventDefault();try{if(dialogHandler)dialogHandler();$('dialog').close();loop();render();if(!s)renderHome()}catch(e){txt('dialogError',e.message)}};
-for(const id of ['dialog','photoDialog'])$(id).addEventListener('close',()=>{if(s){loop();render()}});
-const field=(id,label,v,min,max,step=1)=>'<label>'+label+'<input id="'+id+'" type="number" value="'+v+'" min="'+min+'" max="'+max+'" step="'+step+'" required></label>';
-const standardFields=[['work','Execuție (sec.)',0,3600],['rest','Pauză (sec.)',0,1800],['transition','Tranziție (sec.)',0,1800],['prepare','Pregătire (sec.)',0,1800],['step','Pas greutate (kg)',.25,100,.25]];
-function standardSettings(){openDialog('Setări standard','<p class="menu-caption">Se aplică următoarelor sesiuni. Exercițiile cu setări proprii păstrează valorile lor. Execuție 0 = fără limită de timp.</p><div class="fields">'+standardFields.map(([k,label,min,max,step])=>field('std_'+k,label,data.standard[k],min,max,step)).join('')+'</div>'+[['sound','Semnale sonore'],['voice','Voce în română'],['vibrate','Vibrație'],['wake','Menține ecranul aprins']].map(([k,label])=>'<label><input id="pref_'+k+'" type="checkbox" '+(data.prefs[k]?'checked':'')+'> '+label+'</label>').join('')+'<label><input id="pref_gps" type="checkbox" '+(sportsUI?.gpsEnabled()?'checked':'')+'> GPS pentru sporturi outdoor (opțional)</label>'+(account.member?'<label><input id="pref_integrity_location" type="checkbox" '+(telemetry?.consent()?'checked':'')+'> Partajează localizarea aproximativă pentru verificare</label><p class="menu-caption">Opțional, doar la început și final, vizibilă administratorului, maximum 30 zile. Separată de GPS-ul sportiv. Evenimentele de cronometrare se transmit pentru verificare; antrenamentul funcționează și offline.</p>':'')+'<p class="menu-caption">GPS funcționează numai cu pagina vizibilă; poți completa datele manual. Sunetul și vibrația nu sunt garantate când browserul este suspendat.</p>',()=>{const vals={};for(const [k,,min,max] of standardFields){const v=Number($('std_'+k).value);if(!Number.isFinite(v)||v<min||v>max||(k!=='step'&&!Number.isInteger(v)))throw Error('Verifică valorile.');vals[k]=v}data.standard=vals;for(const k of ['sound','voice','vibrate','wake'])data.prefs[k]=$('pref_'+k).checked;if(!data.prefs.wake)releaseWake();sportsUI?.setGpsEnabled($('pref_gps').checked);if($('pref_integrity_location'))telemetry?.setConsent($('pref_integrity_location').checked);unlock();persist();renderHome()})}
-function transitionSettings(){
- const active=s,session=active?.id;
- openDialog('Durată tranziție între exerciții',field('transitionDefault','Tranziție standard (secunde)',data.standard.transition,0,1800)+'<p class="menu-caption">Se aplică următoarelor sesiuni, exercițiilor care folosesc timpii standard. Setările individuale rămân valabile.</p>'+(active?'<label><input id="transitionApplySession" type="checkbox"> Aplică și exercițiilor rămase în sesiunea curentă (repornește și tranziția activă, dacă există)</label>':''),()=>{const n=Number($('transitionDefault').value);if(!Number.isInteger(n)||n<0||n>1800)throw Error('Durată invalidă.');if(active&&$('transitionApplySession').checked){if(!s||s.id!==session)throw Error('Sesiunea s-a schimbat.');F.applyTransition(s,n,Date.now())}data.standard.transition=n;persist();renderHome()})
+function shown(name) {
+  screen = name;
+  document.body.classList.toggle('focus-live', name === 'live');
+  for (const id of [
+    'home',
+    'live',
+    'done',
+    'later',
+    'account',
+    'journal',
+    'library',
+    'programs',
+    'programEditor',
+    'analytics',
+    'sports',
+    'competitions',
+  ])
+    $(id).hidden = id !== name;
+  document.body.classList.toggle('account-only', name === 'account' && !initial.selection);
+  document
+    .querySelectorAll('[data-nav]')
+    .forEach((b) =>
+      b.classList.toggle(
+        'active',
+        b.dataset.nav ===
+          (name === 'analytics'
+            ? 'Progres'
+            : name === 'library'
+              ? 'Exerciții'
+              : name === 'journal'
+                ? 'Jurnal'
+                : name === 'programs' || name === 'programEditor'
+                  ? 'home'
+                  : name),
+      ),
+    );
+  if (name !== 'live') {
+    releaseWake();
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  } else requestWake();
+  sportsUI?.navigate(name === 'sports');
+  if ((name === 'analytics' || name === 'journal') && sportStore?.member && !sportStore.active)
+    void sportStore.refresh();
 }
-$('settings').onclick=standardSettings;$('homeSettings').onclick=standardSettings;$('homeTransition').onclick=transitionSettings;
-function exerciseSettings(){const e=E.current(s),session=s.id,slot=e.key,fields=[['sets','Serii',1,30],['min','Rep. min.',1,500],['max','Rep. max.',1,500],...standardFields];openDialog('Setări exercițiu','<div class="fields">'+fields.map(([k,label,min,max,step])=>field('cfg_'+k,label,e[k],min,max,step)).join('')+'</div><label><input type="checkbox" id="future" checked> Păstrează pentru sesiunile viitoare</label><p class="menu-caption">Modificarea se aplică următoarei faze; timerul curent nu este resetat.</p>',()=>{if(!s||s.id!==session||E.current(s).key!==slot)throw Error('Exercițiul s-a schimbat.');const vals=Object.fromEntries(fields.map(([k])=>[k,$('cfg_'+k).value]));F.configure(s,vals);if($('future').checked){const next=Object.fromEntries(Object.entries(vals).map(([k,v])=>[k,Number(v)]));if(P.programId(s.program)){const template=data.programs.find(p=>p.id===s.program),item=template?.items.find(i=>i.key===e.key&&i.exerciseId===e.id);if(item)Object.assign(item,next,{inheritTimers:false});else notify('Setările se aplică doar sesiunii curente.')}else{const key=s.program+':'+e.id;data.configs[key]=next;delete data.exerciseSets[key]}}persist()})}
-function detailFields(){return '<div class="fields"><label>RIR<input id="extraRir" type="number" min="0" max="10" step="any"></label><label>RPE<input id="extraRpe" type="number" min="0" max="10" step="any"></label><label>Durere (0–10)<input id="extraPain" type="number" min="0" max="10" step="1" placeholder="Nespecificat"></label></div><label>Observații<textarea id="extraNotes" maxlength="1000"></textarea></label>'}
-function fillDetails(row){for(const [id,k] of [['extraRir','rir'],['extraRpe','rpe'],['extraPain','pain'],['extraNotes','notes']])$(id).value=row[k]??''}
-const readDetails=()=>({rir:$('extraRir').value,rpe:$('extraRpe').value,pain:$('extraPain').value,notes:$('extraNotes').value});
-$('details').onclick=()=>{if(!F.needsConfirmation(s))return;const pending=s.pendingSet;openDialog('Detalii opționale',detailFields(),()=>{if(!s||s.pendingSet!==pending||!F.needsConfirmation(s))throw Error('Seria nu mai este activă.');F.patchDraft(s,readDetails());persist()});fillDetails(s.draft)};
-function editSet(id){const row=s?.logs.find(l=>l.id===id);if(!row)return;openDialog('Editează seria '+row.number,'<div class="fields">'+field('editKg','Greutate (kg)',row.kg,0,2000,'any')+field('editReps','Repetări',row.reps,1,500)+'</div>'+detailFields(),()=>{F.editSet(s,id,{kg:$('editKg').value,reps:$('editReps').value,...readDetails()});persist();notify('✓ Serie corectată')});fillDetails(row)}
-function showSets(){const m=E.sessionMetrics(s);openDialog('Seriile antrenamentului','<p id="metrics" class="muted"></p><div id="setRows"></div>');txt('metrics',m.sets+' serii · '+m.reps+' repetări · '+fmt(m.volume)+' kg volum');const energy=estimateGym(s,weightAt(data.measurements,localDate(s.start)));for(const l of s.logs){const d=document.createElement('div');d.className='set-row';const info=document.createElement('span');const est=energy.sets.find(e=>e.id===l.id);info.textContent=l.name+' · S'+l.number+' · '+fmt(l.kg)+' kg × '+l.reps+(est?.active==null?'':' · ≈'+fmt(est.active)+' kcal active');const b=document.createElement('button');b.type='button';b.textContent='Editează';b.onclick=()=>editSet(l.id);d.append(info,b);$('setRows').append(d)}if(!s.logs.length)$('setRows').textContent='Nicio serie confirmată încă.'}
-$('setsButton').onclick=()=>{if(s)showSets()};
-function replaceExercise(){const slot=E.current(s).key;openDialog('Înlocuiește exercițiul','<label>Alternativă<select id="alternative">'+[...E.library].filter(e=>e.id!==E.current(s).id).sort((a,b)=>Number((details[E.current(s).id]?.alternatives||[]).includes(b.id))-Number((details[E.current(s).id]?.alternatives||[]).includes(a.id))).map(e=>'<option value="'+e.id+'">'+((details[E.current(s).id]?.alternatives||[]).includes(e.id)?'Alternativă: ':'')+e.name+'</option>').join('')+'</select></label>',()=>{if(!s||E.current(s).key!==slot)throw Error('Exercițiul s-a schimbat.');F.replace(s,E.library.find(e=>e.id===$('alternative').value),Date.now(),data.standard,data.history);persist()})}
-function showMenu(){openDialog('Meniu antrenament','<div class="menu-list"><button type="button" id="mExercise">⚙ Setări exercițiu</button><button type="button" id="mStandard">⚙ Setări standard</button><button type="button" id="mTransition">⏱ Durată tranziție</button><button type="button" id="mSets">▤ Seriile și statisticile</button><button type="button" id="mMinus">−15 secunde</button><button type="button" id="mPlus">+15 secunde</button><button type="button" id="mSkip">Sari etapa / termină acum</button><button type="button" id="mReplace">Înlocuiește exercițiul</button><button type="button" id="mSkipEx">Sari exercițiul</button><button type="button" id="mSpotify">♫ Spotify</button><button type="button" id="mHome">Înapoi acasă</button><button type="button" id="mFinish" class="danger">Încheie antrenamentul</button></div>');$('mExercise').onclick=exerciseSettings;$('mStandard').onclick=standardSettings;$('mTransition').onclick=transitionSettings;$('mSets').onclick=showSets;$('mReplace').onclick=replaceExercise;$('mReplace').disabled=s.phase!=='ready';for(const [id,n] of [['mMinus',-15],['mPlus',15]]){$(id).disabled=!s.clock||s.phase==='warmup';$(id).onclick=()=>{ $('dialog').close();act(()=>{F.adjust(s,n,Date.now(),data.history);telemetry?.event('gym',s.id,'adjust',Date.now(),{seconds:n})})}};$('mSkip').disabled=!s.clock&&!['warmup','untimed','wait'].includes(s.phase);$('mSkip').onclick=()=>{$('dialog').close();act(()=>{F.skipPhase(s,Date.now(),data.history);telemetry?.event('gym',s.id,'skip')})};$('mSkipEx').disabled=['warmup-ready','warmup','warmup-log','warmup-transition'].includes(s.phase);$('mExercise').disabled=['warmup-ready','warmup','warmup-log'].includes(s.phase);$('mSkipEx').onclick=()=>{if(F.needsConfirmation(s)){txt('dialogError','Confirmă seria înainte să sari exercițiul.');return}if(confirm('Sari peste exercițiul curent? Seriile confirmate rămân.')){$('dialog').close();act(()=>{F.abandonExercise(s,Date.now(),data.history);telemetry?.event('gym',s.id,'skip')})}};$('mSpotify').onclick=spotifySettings;$('mHome').onclick=()=>{$('dialog').close();returnHome()};$('mFinish').onclick=()=>{if(confirm(F.needsConfirmation(s)?'Seria neconfirmată nu va fi salvată. Închei sesiunea parțial?':'Închei sesiunea ca parțială?')){$('dialog').close();finish(true)}}}
-$('menu').onclick=()=>{if(s)showMenu()};
-const account=createAccountClient({initial,getState:()=>({...data,session:s}),applyState:(remote,opts)=>{data=loadState(remote);s=F.migrate(data.session,Date.now());handoff=opts.handoff;renderHome();if(screen==='journal')journal.render();if(screen==='programs')libraryUI.renderPrograms();if(screen==='library'&&!libraryUI.editing)libraryUI.renderLibrary();if(screen==='analytics')analyticsUI.render();if(screen==='live'&&handoff)shown('home')},report:value=>{syncStatus=value;txt('status',value?'● '+value:'');txt('homeSync',value);txt('accountSync',value);txt('journalSync',value);txt('analyticsSync',value);$('resolveConflict').hidden=!account.conflict;showMessage()},canAdopt:()=>!s&&!sportStore?.active&&!document.querySelector('dialog[open]')&&screen!=='live'&&!libraryUI.editing});
-const journal=createJournal({getHistory:()=>data.history,openIntegrity:id=>integrityUI?.showOwn('gym',id),getSports:()=>sportStore?.rows||[],openSport:id=>sportsUI?.showDetail(id),onChange:()=>persist(),openDialog,closeDialog:()=>$('dialog').close(),notify:value=>{txt('journalFeedback',value);notify(value)}});
-const libraryUI=createLibraryUI({getData:()=>data,hasSession:()=>!!s||!!sportStore?.active,onChange:()=>{persist();renderHome()},show:shown,begin,uid,openDialog,notify:value=>{txt('status',value);notify(value)}});
-$('openPrograms').onclick=()=>libraryUI.openPrograms();$('openLibrary').onclick=()=>libraryUI.showLibrary();
-const analyticsUI=createAnalyticsUI({getData:()=>data,getSports:()=>sportStore?.rows||[],getComposition:()=>sportStore?.composition||[],sportsTruncated:()=>!!sportStore?.truncated,renderBodyExtension:()=>{bodyUI?.render();bodyUI?.ensure()},onChange:()=>persist(),openDialog,uid,exportBackup:()=>account.exportLocal(),notify:value=>{txt('analyticsFeedback',value);notify(value)}});
-$('openAnalytics').onclick=()=>{shown('analytics');analyticsUI.open()};
-let spotifyView={status:'loading',connected:false,busy:false,playing:null,feedback:'',error:false};
-function updateSpotifyUI(state){
- spotifyView=state;const b=$('spotifyControl'),n=$('spotifyNext');
- b.textContent=state.connected?(state.busy?'…':state.playing===true?'Ⅱ':'▶'):'♫';b.classList.toggle('connected',state.connected);b.disabled=state.busy;b.setAttribute('aria-label',state.connected?'Spotify Play/Pauză':'Conectare Spotify');b.title=state.connected?'Spotify Play/Pauză':'Spotify';
- n.disabled=!state.connected||state.busy;n.classList.toggle('connected',state.connected);
- $('homeSpotify').textContent=state.connected?'♫ Spotify conectat':'♫ Conectează Spotify';
- if($('homeSpotifyStatus'))txt('homeSpotifyStatus',state.feedback||(state.connected?'Cont Spotify autorizat':state.status==='configured'?'Cont Spotify neconectat':state.status==='loading'?'Se verifică integrarea Spotify…':state.status==='unavailable'?'Spotify: configurație indisponibilă offline':state.status==='invalid'?'Spotify: Client ID invalid pe server':'Spotify: neconfigurat pe server'));
- renderSpotifyDialog();
+const { speak, beep, unlock, requestWake, releaseWake } = createWorkoutDevice({
+  getPreferences: () => data.prefs,
+  isLive: () => !!s && screen === 'live',
+});
+function signal(oldPhase, oldIndex) {
+  if (
+    !s ||
+    (oldPhase === s.phase && oldIndex === s.index) ||
+    screen !== 'live' ||
+    document.visibilityState !== 'visible'
+  )
+    return;
+  lastSecond = -1;
+  beep();
+  if (data.prefs.vibrate) navigator.vibrate?.([100, 70, 100]);
+  if (s.phase === 'work' || s.phase === 'untimed') speak('Începe seria. ' + E.current(s).name);
+  else if (s.phase === 'rest' || s.phase === 'transition') speak('Pauză. Confirmă greutatea și repetările.');
+  else if (s.phase === 'wait') speak('Confirmă seria pentru a continua.');
+  else if (s.phase === 'warmup') speak('Începe încălzirea. ' + F.warmupMachines[s.warmup.machine]);
+  else if (s.phase === 'warmup-log') speak('Încălzire terminată. Introdu distanța.');
+  else if (s.phase === 'warmup-transition') speak('Încălzirea este salvată. Pregătește primul exercițiu.');
+  else if (s.phase === 'prepare') speak('Pregătește următorul exercițiu.');
+  else if (s.phase === 'complete') speak('Antrenament terminat.');
 }
-function renderSpotifyDialog(){
- if(!$('spotifyConnect'))return;
- const v=spotifyView,ready=v.status==='configured',connected=v.connected;
- $('spotifyConnect').hidden=connected;$('spotifyConnect').disabled=!ready||v.busy;
- $('spotifyConnect').textContent=v.busy?'Se conectează…':'Conectează contul Spotify';
- $('spotifyToggle').hidden=!connected;$('spotifyNextDialog').hidden=!connected;$('spotifyDisconnect').hidden=!connected;
- for(const id of ['spotifyToggle','spotifyNextDialog','spotifyDisconnect'])$(id).disabled=v.busy||!connected;
- $('spotifyRetry').hidden=ready||v.status==='loading';$('spotifyRetry').disabled=v.busy;
- $('spotifySetup').hidden=ready||v.status==='loading';
- txt('spotifyState',connected?(v.playing===true?'Conectat · Redare':v.playing===false?'Conectat · Pauză':'Conectat') : ready?'Pregătit pentru autorizare':v.status==='loading'?'Se verifică integrarea…':v.status==='unavailable'?'Configurația nu poate fi citită. Verifică internetul.':v.status==='invalid'?'Client ID invalid pe server.':'Spotify nu este configurat pe server.');
- txt('spotifyFeedback',v.feedback||'');$('spotifyFeedback').classList.toggle('danger',v.error);
+function finish(partial = false) {
+  if (!s) return;
+  if (partial) {
+    if (s.phase === 'warmup-ready') F.skipWarmup(s, Date.now());
+    if (s.phase === 'warmup') F.finishWarmup(s, Date.now());
+    if (s.pendingSet?.logId) {
+      const row = s.logs.find((l) => l.id === s.pendingSet.logId);
+      if (row) row.restActual = Math.max(0, Math.round((Date.now() - s.pendingSet.restStartedAt) / 1000));
+    }
+    s.finished = Date.now();
+    s.status = 'partial';
+    s.phase = 'complete';
+    s.clock = null;
+  }
+  const saved = s;
+  telemetry?.observeGym(saved);
+  telemetry?.endpoint('gym', saved.id, 'finish', saved.finished ?? Date.now());
+  saved.journalDate = saved.journalDate || localDate(saved.start);
+  saved.title = saved.title || 'Workout ' + saved.program;
+  saved.notes = saved.notes || '';
+  saved.archived = !!saved.archived;
+  if (!data.history.some((x) => x.id === s.id)) data.history.push(s);
+  s = null;
+  handoff = false;
+  account.markHandoffDone();
+  persist();
+  releaseWake();
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  shown('done');
+  const m = E.sessionMetrics(saved);
+  txt(
+    'summary',
+    m.sets +
+      ' serii · ' +
+      m.reps +
+      ' repetări · ' +
+      fmt(m.volume) +
+      ' kg volum · ' +
+      Math.round((saved.finished - saved.start) / 60000) +
+      ' min · ' +
+      (saved.status === 'partial' ? 'Parțial' : 'Completat') +
+      (saved.warmup
+        ? ' · Încălzire: ' +
+          F.warmupMachines[saved.warmup.machine] +
+          ' ' +
+          time((saved.warmup.elapsedSeconds ?? 0) * 1000) +
+          (saved.warmup.distanceKm != null
+            ? ' · ' + Number(saved.warmup.distanceKm.toFixed(3)).toLocaleString('ro-RO') + ' km'
+            : '')
+        : ''),
+  );
 }
-const spotify=createSpotify({profile:initial.selection,canConnect:()=>{if(!initial.selection)return false;if(s){persist();return storageOk}return true},notify:(value,isError)=>{if(screen==='live')notify(value,isError)},update:updateSpotifyUI});
-let spotifyLoading=null;
-function loadSpotifyConfig(){
- if(spotifyLoading)return spotifyLoading;
- spotifyLoading=(async()=>{
-  try{
-   // A transient failure at startup must not strand an open Spotify dialog.
-   // Retry only this read-only configuration GET, never OAuth or playback.
-   let configuration;
-   for(let attempt=0;attempt<2;attempt++){
-    try{
-     const response=await fetch('./api/spotify-config',{cache:'no-store',signal:AbortSignal.timeout(8000)});
-     if(!response.ok)throw Error('Config indisponibilă');
-     configuration=await response.json();break;
-    }catch(e){if(attempt===1||!navigator.onLine)throw e;await new Promise(resolve=>setTimeout(resolve,300))}
-   }
-   spotify.configure(configuration);
-   if(spotify.status==='configured'){if(new URL(location.href).searchParams.has('code')||new URL(location.href).searchParams.has('error')){await spotify.handleCallback();if(initial.selection)spotifySettings(false)}else await spotify.refresh()}
-  }catch{spotify.configure({status:'unavailable'})}finally{spotifyLoading=null}
- })();
- return spotifyLoading;
+
+function renderHome() {
+  txt(
+    'standardDescription',
+    (data.standard.work ? data.standard.work + ' s execuție' : 'Execuție liberă') +
+      ' · ' +
+      data.standard.rest +
+      ' s pauză · ' +
+      data.standard.transition +
+      ' s tranziție',
+  );
+  txt('homeTransitionValue', data.standard.transition + ' s');
+  $('resume').hidden = !s;
+  document.querySelectorAll('[data-program]').forEach((b) => (b.disabled = !!s || !!sportStore?.active));
+  $('openSports').textContent = sportStore?.active ? '◉ Reia activitatea sportivă' : '◉ Activitate sportivă';
+  const history = data.history.filter((w) => !w.archived).sort((a, b) => b.start - a.start);
+  txt(
+    'recent',
+    history.length
+      ? history.length +
+          ' sesiuni în jurnal · ultima: ' +
+          new Date(history[0].start).toLocaleDateString('ro-RO')
+      : 'Niciun antrenament înregistrat încă.',
+  );
+  txt('homeAccountLabel', account.member ? account.selection.email : 'Mod local · conectează un cont');
+  txt('homeSync', syncStatus || '');
+  $('resume').textContent = handoff ? 'Reia sesiunea de pe server aici' : 'Reia antrenamentul';
+  libraryUI.renderHome();
 }
-function spotifySettings(refresh=true){
- openDialog('Spotify','<p id="spotifyState" class="accent" role="status"></p><p class="menu-caption">Conectează contul personal Spotify. Ai nevoie de Spotify Premium și de internet. GYM controlează doar redarea pe dispozitivul Spotify activ.</p><button id="spotifyConnect" type="button" class="primary full">Conectează contul Spotify</button><div id="spotifySetup" hidden><p class="menu-caption">Administrator: adaugă SPOTIFY_CLIENT_ID în fișierul .env al aplicației și repornește serverul. Redirect URI: <strong id="spotifyRedirect"></strong>. Nu introduce Client Secret aici.</p></div><div class="menu-list"><button id="spotifyRetry" type="button">Verifică din nou configurația</button><button id="spotifyOpen" type="button">Deschide Spotify</button><button id="spotifyToggle" type="button" class="secondary">▶ / Ⅱ Play / Pauză</button><button id="spotifyNextDialog" type="button" class="secondary">⏭ Următoarea melodie</button><button id="spotifyDisconnect" type="button">Deconectează Spotify</button></div><p id="spotifyFeedback" class="menu-caption" role="status"></p>');
- txt('spotifyRedirect',location.origin+'/');
- $('spotifyOpen').onclick=()=>window.open('https://open.spotify.com/','_blank','noopener,noreferrer');
- $('spotifyRetry').onclick=()=>loadSpotifyConfig();
- $('spotifyToggle').onclick=()=>spotify.toggle();$('spotifyNextDialog').onclick=()=>spotify.next();$('spotifyDisconnect').onclick=()=>spotify.disconnect();
- $('spotifyConnect').onclick=async()=>{
-  if(s&&!confirm('Autorizarea deschide Spotify în această filă. Timerul activ poate continua. Recomand să conectezi Spotify înainte de antrenament. Continui?'))return;
-  try{await spotify.connect()}catch(e){txt('spotifyFeedback',e.message);$('spotifyFeedback').classList.add('danger')}
- };
- renderSpotifyDialog();
- if(refresh){if(spotify.status!=='configured')void loadSpotifyConfig();else void spotify.refresh()}
+
+for (const b of $('warmupChoices').querySelectorAll('[data-machine]'))
+  b.onclick = () => {
+    if (s?.phase === 'warmup-ready') act(() => F.selectWarmup(s, b.dataset.machine, Date.now()));
+  };
+const focusView = createFocusView({
+  getSession: () => s,
+  getHistory: () => data.history,
+  isLive: () => screen === 'live',
+});
+const { draftVolume, fitFocusPhoto, drawClock } = focusView;
+function render() {
+  if (!s || handoff) {
+    persist();
+    renderHome();
+    return;
+  }
+  if (s.phase === 'complete') {
+    finish();
+    return;
+  }
+  focusView.render();
+  persist();
+  drawClock();
+  fitFocusPhoto();
+  requestWake();
 }
-$('homeSpotify').onclick=()=>spotifySettings();$('spotifyControl').onclick=()=>spotify.connected?spotify.toggle():spotifySettings();$('spotifyNext').onclick=()=>spotify.next();
-loadSpotifyConfig();
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(spotify.status==='unavailable')loadSpotifyConfig();else spotify.refresh()}});
-window.addEventListener('online',()=>{if(spotify.status==='unavailable')loadSpotifyConfig()});
-let signup=false;
-function renderAccount(){const member=account.member;txt('accountTitle',member?'Contul tău':signup?'Creează cont':'Bine ai revenit');txt('accountEmailLabel',member?account.selection.email:'Datele tale, pe serverul tău.');$('memberActions').hidden=!member;$('accountGuest').hidden=!!initial.selection;$('accountBack').hidden=!initial.selection;$('signupMode').hidden=member;$('inviteWrap').hidden=!signup;$('accountInvite').required=signup;$('accountPassword').minLength=signup?12:1;$('accountSubmit').textContent=signup?'Creează cont':'Conectează-te';$('importWrap').hidden=member;$('accountExportGuest').hidden=member;$('restoreBackup').hidden=!initial.selection;txt('signupMode',signup?'Ai deja cont? Conectează-te':'Creează cont cu invitație');$('accountLogin').hidden=false;if(member){$('accountEmail').value=account.selection.email;$('accountEmail').readOnly=true}else $('accountEmail').readOnly=false}
-telemetry=createTelemetry(account);integrityUI=createIntegrityUI({account,openDialog,telemetry});
-sportStore=createSportStore({account,getMeasurements:()=>data.measurements||[],onChange:()=>{if(screen==='home')renderHome();else if(screen==='sports')sportsUI?.render();else if(screen==='journal')journal.render();else if(screen==='analytics')analyticsUI.render()},onError:value=>{if(screen==='sports')txt('sportFeedback',value)}});
-sportsUI=createSportUI({store:sportStore,account,telemetry,openIntegrity:id=>integrityUI.showOwn('sport',id),getMeasurements:()=>data.measurements||[],hasGym:()=>!!s,show:shown,isShown:()=>screen==='sports',home:returnHome,openDialog,uid,wakeEnabled:()=>data.prefs.wake,onChange:()=>{if(screen==='home')renderHome()}});
-bodyUI=createBodyUI({store:sportStore,account,getMeasurements:()=>data.measurements||[],openDialog,range:()=>rangeFor($('analyticsRange').value)});
-for(const id of ['openSports','journalOpenSports','analyticsOpenSports'])$(id).onclick=()=>sportsUI.open();
-const competitionUI=createCompetitionUI({account,show:shown,isShown:()=>screen==='competitions',home:returnHome,openAccount,openDialog});
-$('openCompetitions').onclick=()=>competitionUI.open();$('accountCompetitionsAdmin').onclick=()=>competitionUI.open(true);
-const profileUI=createProfileUI({account,openDialog,weight:()=>data.measurements||[],openMeasurements:()=>{shown('analytics');analyticsUI.open();document.querySelector('[data-analytics-tab="body"]')?.click()}});
-function openAccount(){signup=false;txt('accountError','');renderAccount();shown('account');profileUI.refresh()}
-$('homeAccount').onclick=openAccount;$('accountBack').onclick=returnHome;$('accountGuest').onclick=()=>{try{account.guest()}catch(e){txt('accountError',e.message)}};
-$('signupMode').onclick=()=>{signup=!signup;renderAccount();txt('accountError','')};
-$('accountLogin').onsubmit=async ev=>{ev.preventDefault();$('accountSubmit').disabled=true;txt('accountError','');try{await account.login({email:$('accountEmail').value,password:$('accountPassword').value,invite:$('accountInvite').value,signup,importGuest:$('importGuest').checked})}catch(e){txt('accountError',e.message);$('accountSubmit').disabled=false;$('accountPassword').value=''}};
-$('accountLogout').onclick=async()=>{if(s){txt('accountError','Încheie sesiunea activă înainte de deconectare.');return}$('accountLogout').disabled=true;try{await sportStore.initialize;if(sportStore.active)throw Error('Finalizează activitatea sportivă înainte de deconectare.');if(sportStore.ready){if(!await sportStore.prepareLogout())throw Error('Există activități nesincronizate. Sincronizează-le înainte de deconectare.');await sportStore.clearCache()}spotify.disconnect();await account.logout()}catch(e){txt('accountError',e.message);$('accountLogout').disabled=false}};
-$('syncNow').onclick=async()=>{ $('syncNow').disabled=true;try{await account.flush(true)}finally{$('syncNow').disabled=false}};
-$('exportLocal').onclick=()=>account.exportLocal();$('accountExportGuest').onclick=()=>account.member?account.exportLocal():account.exportGuest();
-$('restoreBackup').onclick=()=>{$('restoreFile').value='';$('restoreFile').click()};$('restoreFile').onchange=async()=>{const file=$('restoreFile').files?.[0];if(!file)return;$('restoreBackup').disabled=true;txt('accountError','Restaurare în curs…');try{if(await account.restore(file))txt('accountError','Backup restaurat local. Dacă ai cont, sincronizarea continuă automat.');else txt('accountError','Restaurare anulată.')}catch(e){txt('accountError',e.message)}finally{$('restoreBackup').disabled=false;$('restoreFile').value=''}};
-$('resolveConflict').onclick=async()=>{if(s){txt('accountError','Încheie sesiunea activă înainte de rezolvarea conflictului.');return}try{const remote=await account.inspectConflict();openDialog('Conflict de sincronizare','<p class="menu-caption">Datele diferă între dispozitive. Nu am suprascris nimic automat. Alege explicit versiunea dorită; cealaltă copie va fi exportată ca JSON.</p><div class="panel" id="conflictSummary"></div><div class="menu-list"><button type="button" id="useServer">Păstrează versiunea serverului</button><button type="button" id="useLocal">Trimite versiunea locală</button><button type="button" id="conflictBackup">Descarcă copia locală</button></div>');txt('conflictSummary','Local: '+data.history.length+' sesiuni · Server: '+remote.state.history.length+' sesiuni'+(remote.state.session?' · sesiune activă pe server':''));$('conflictBackup').onclick=()=>account.exportLocal();for(const [id,choice] of [['useServer','remote'],['useLocal','local']]){$(id).disabled=!!remote.state.session;$(id).onclick=async()=>{if(!confirm('Confirmi înlocuirea versiunii '+(choice==='remote'?'locale':'de pe server')+'? Copia anterioară va fi exportată.'))return;try{await account.resolve(choice,remote.revision);$('dialog').close();renderHome()}catch(e){txt('dialogError',e.message)}}}}catch(e){txt('accountError',e.message)}};
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){loop();requestWake();account.flush()}});window.addEventListener('online',persist);window.addEventListener('offline',()=>showMessage());window.addEventListener('pagehide',persist);shown(screen);if(screen==='account')renderAccount();loop();render();renderHome();account.start();setInterval(loop,200);if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('./sw.js').then(reg=>{const state=()=>txt('offlineReadiness',reg.waiting?'Actualizare disponibilă · încheie antrenamentul, închide toate filele și redeschide online.':navigator.serviceWorker.controller?'Fișiere offline pregătite.':'Se pregătesc fișierele offline…');state();reg.addEventListener('updatefound',()=>reg.installing?.addEventListener('statechange',state));navigator.serviceWorker.ready.then(state);navigator.serviceWorker.addEventListener('controllerchange',state);}).catch(()=>{txt('offlineReadiness','Cache offline indisponibil. Verifică HTTPS și spațiul.');notify('Cache offline indisponibil.')})}else txt('offlineReadiness','Browserul nu permite instalarea offline.');
+function loop() {
+  if (!s || handoff) return;
+  const before = s.phase,
+    index = s.index;
+  if (F.tick(s, Date.now(), data.history, visible())) {
+    signal(before, index);
+    render();
+    return;
+  }
+  if (s.clock && s.clock.end !== null && visible()) {
+    const sec = Math.ceil(E.remaining(s.clock, Date.now()) / 1000);
+    if (sec !== lastSecond) {
+      lastSecond = sec;
+      if (sec === 10 && ['rest', 'transition', 'warmup-transition'].includes(s.phase))
+        speak('Mai ai zece secunde.');
+      if (sec > 0 && sec <= 5) beep();
+    }
+  }
+  drawClock();
+}
+function act(fn) {
+  if (!s || handoff) return;
+  unlock();
+  try {
+    const old = s.phase,
+      index = s.index;
+    fn();
+    signal(old, index);
+    render();
+  } catch (e) {
+    notify(e.message, true);
+    persist();
+  }
+}
+async function begin(p) {
+  if (!initial.selection) {
+    shown('account');
+    return;
+  }
+  if (sportStore?.scope && !sportStore.ready) await sportStore.initialize;
+  if (sportStore?.active) {
+    sportsUI?.open();
+    return;
+  }
+  if (!s) {
+    try {
+      const template = data.programs.find((x) => x.id === p);
+      s = F.create(p, Date.now(), uid(), data.standard, data.configs, template, data.exerciseSets);
+      F.selectWarmup(s, 'bike', Date.now());
+      telemetry?.endpoint('gym', s.id, 'start', s.start);
+      notify('');
+    } catch (e) {
+      txt('status', e.message);
+      return;
+    }
+  }
+  shown('live');
+  render();
+}
+function returnHome() {
+  shown(initial.selection ? 'home' : 'account');
+  renderHome();
+  persist();
+}
+function resumeLive() {
+  if (!s) return;
+  if (handoff) {
+    if (!confirm('Reiei sesiunea pe acest dispozitiv? Oprește antrenamentul pe celălalt dispozitiv.')) return;
+    if (s.clock?.end != null) {
+      s.clock.left = E.remaining(s.clock, Date.now());
+      s.clock.end = null;
+    }
+    F.pauseFreeWarmup(s, Date.now(), true);
+    handoff = false;
+    telemetry?.event('gym', s.id, 'handoff');
+    account.markHandoffDone();
+    notify('Sesiune preluată · continuă timerul manual.');
+    persist();
+  }
+  shown('live');
+  loop();
+  render();
+}
+document.querySelectorAll('[data-program]').forEach((b) => (b.onclick = () => begin(b.dataset.program)));
+$('resume').onclick = resumeLive;
+$('backHome').onclick = returnHome;
+$('openJournal').onclick = () => {
+  shown('journal');
+  journal.reset();
+};
+$('doneJournal').onclick = () => {
+  shown('journal');
+  journal.reset();
+};
+document.querySelectorAll('[data-nav]').forEach(
+  (b) =>
+    (b.onclick = () => {
+      const p = b.dataset.nav;
+      if (!initial.selection) {
+        shown('account');
+        return;
+      }
+      if (p === 'home') returnHome();
+      else if (p === 'live') {
+        if (s) resumeLive();
+        else returnHome();
+      } else if (p === 'Jurnal') {
+        shown('journal');
+        journal.reset();
+      } else if (p === 'Exerciții') {
+        libraryUI.showLibrary();
+      } else if (p === 'Progres') {
+        shown('analytics');
+        analyticsUI.open();
+      } else {
+        shown('later');
+        txt('laterTitle', p);
+      }
+    }),
+);
+$('mainAction').onclick = () =>
+  act(() => {
+    notify('');
+    F.start(s, Date.now(), data.history);
+  });
+$('warmupStart').onclick = () =>
+  act(() => {
+    notify('');
+    F.startFreeWarmup(s, Date.now());
+  });
+$('skipWarmup').onclick = () => act(() => F.skipWarmup(s, Date.now()));
+for (const [id, delta] of [
+  ['distanceMinus', -0.1],
+  ['distancePlus', 0.1],
+])
+  $(id).onclick = () =>
+    act(() => {
+      if (s.phase === 'warmup-log') {
+        const n = Math.max(0, Math.min(200, (Number($('warmupDistance').value) || 0) + delta));
+        $('warmupDistance').blur();
+        s.warmup.distanceKm = Number(n.toFixed(3));
+        $('warmupDistance').value = s.warmup.distanceKm;
+      }
+    });
+$('pauseWarmup').onclick = () =>
+  act(() => {
+    const paused = s.warmup?.plannedSeconds === null ? s.warmup.pausedAt != null : s.clock?.end == null;
+    if (F.pause(s, Date.now(), data.history, visible()))
+      telemetry?.event('gym', s.id, paused ? 'resume' : 'pause');
+  });
+$('endWarmup').onclick = () => act(() => F.finishWarmup(s, Date.now()));
+$('warmupDistance').oninput = () => {
+  if (s?.phase !== 'warmup-log') return;
+  try {
+    s.warmup.distanceKm = F.warmupDistance($('warmupDistance').value);
+    persist();
+  } catch {}
+};
+$('warmupLog').onsubmit = (ev) => {
+  ev.preventDefault();
+  act(() => {
+    F.confirmWarmup(s, $('warmupDistance').value, Date.now(), data.history);
+    notify('✓ Încălzire salvată');
+  });
+};
+$('nextSeries').onclick = () =>
+  act(() => {
+    F.startNextNow(s, Date.now(), data.history);
+    notify('');
+  });
+$('startAfterWarmup').onclick = () => act(() => F.startNextNow(s, Date.now(), data.history));
+$('endWork').onclick = () =>
+  act(() => {
+    F.finishWork(s, Date.now());
+    F.tick(s, Date.now(), data.history, visible());
+  });
+for (const id of ['pauseWork', 'pauseRest', 'pauseConfirmed'])
+  $(id).onclick = () =>
+    act(() => {
+      const paused = s.clock?.end == null;
+      if (F.pause(s, Date.now(), data.history, visible()))
+        telemetry?.event('gym', s.id, paused ? 'resume' : 'pause');
+    });
+for (const id of ['kg', 'reps'])
+  $(id).addEventListener('input', () => {
+    if (s && F.patchDraft(s, { [id]: $(id).value })) {
+      persist();
+      draftVolume();
+    }
+  });
+document.querySelectorAll('[data-step]').forEach(
+  (b) =>
+    (b.onclick = () =>
+      act(() => {
+        const [field, dir] = b.dataset.step.split(':'),
+          step = field === 'kg' ? E.current(s).step : 1,
+          min = field === 'kg' ? 0 : 1,
+          max = field === 'kg' ? 2000 : 500,
+          v = s.draft[field],
+          next = Math.max(
+            min,
+            Math.min(max, Number(((v === '' ? 0 : Number(v)) + Number(dir) * step).toFixed(3))),
+          );
+        $(field).blur();
+        F.patchDraft(s, { [field]: next });
+      })),
+);
+function confirmCurrent(usePrevious = false) {
+  act(() => {
+    const last = F.previous(s, data.history);
+    if (usePrevious && !last) throw Error('Nu există o serie precedentă.');
+    const input = usePrevious
+      ? { ...s.draft, kg: last.kg, reps: last.reps }
+      : { ...s.draft, kg: $('kg').value, reps: $('reps').value };
+    const row = F.confirmSet(s, input, Date.now(), uid(), data.history);
+    notify('✓ ' + fmt(row.kg) + ' kg × ' + row.reps + ' rep. salvate');
+  });
+}
+$('quickLog').onsubmit = (ev) => {
+  ev.preventDefault();
+  confirmCurrent();
+};
+$('same').onclick = () => confirmCurrent(true);
+async function fullscreen() {
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      return;
+    }
+    if (document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+      return;
+    }
+  } catch {}
+  notify('Modul Focus ocupă ecranul disponibil. Pe iPhone: Adaugă pe ecranul principal (PWA).');
+}
+$('fullscreen').onclick = fullscreen;
+function openDialog(title, body, handler = null) {
+  if ($('dialog').open) $('dialog').close();
+  txt('dialogTitle', title);
+  $('dialogBody').innerHTML = body;
+  txt('dialogError', '');
+  dialogHandler = handler;
+  $('dialogSave').hidden = !handler;
+  $('dialog').showModal();
+}
+$('closeDialog').onclick = () => $('dialog').close();
+$('dialogForm').onsubmit = (ev) => {
+  ev.preventDefault();
+  try {
+    if (dialogHandler) dialogHandler();
+    $('dialog').close();
+    loop();
+    render();
+    if (!s) renderHome();
+  } catch (e) {
+    txt('dialogError', e.message);
+  }
+};
+for (const id of ['dialog', 'photoDialog'])
+  $(id).addEventListener('close', () => {
+    if (s) {
+      loop();
+      render();
+    }
+  });
+const account = createAccountClient({
+  initial,
+  getState: () => ({ ...data, session: s }),
+  applyState: (remote, opts) => {
+    data = loadState(remote);
+    s = F.migrate(data.session, Date.now());
+    handoff = opts.handoff;
+    renderHome();
+    if (screen === 'journal') journal.render();
+    if (screen === 'programs') libraryUI.renderPrograms();
+    if (screen === 'library' && !libraryUI.editing) libraryUI.renderLibrary();
+    if (screen === 'analytics') analyticsUI.render();
+    if (screen === 'live' && handoff) shown('home');
+  },
+  report: (value) => {
+    syncStatus = value;
+    txt('status', value ? '● ' + value : '');
+    txt('homeSync', value);
+    txt('accountSync', value);
+    txt('journalSync', value);
+    txt('analyticsSync', value);
+    $('resolveConflict').hidden = !account.conflict;
+    showMessage();
+  },
+  canAdopt: () =>
+    !s &&
+    !sportStore?.active &&
+    !document.querySelector('dialog[open]') &&
+    screen !== 'live' &&
+    !libraryUI.editing,
+});
+const journal = createJournal({
+  getHistory: () => data.history,
+  openIntegrity: (id) => integrityUI?.showOwn('gym', id),
+  getSports: () => sportStore?.rows || [],
+  openSport: (id) => sportsUI?.showDetail(id),
+  onChange: () => persist(),
+  openDialog,
+  closeDialog: () => $('dialog').close(),
+  notify: (value) => {
+    txt('journalFeedback', value);
+    notify(value);
+  },
+});
+const libraryUI = createLibraryUI({
+  getData: () => data,
+  hasSession: () => !!s || !!sportStore?.active,
+  onChange: () => {
+    persist();
+    renderHome();
+  },
+  show: shown,
+  begin,
+  uid,
+  openDialog,
+  notify: (value) => {
+    txt('status', value);
+    notify(value);
+  },
+});
+$('openPrograms').onclick = () => libraryUI.openPrograms();
+$('openLibrary').onclick = () => libraryUI.showLibrary();
+const analyticsUI = createAnalyticsUI({
+  getData: () => data,
+  getSports: () => sportStore?.rows || [],
+  getComposition: () => sportStore?.composition || [],
+  sportsTruncated: () => !!sportStore?.truncated,
+  renderBodyExtension: () => {
+    bodyUI?.render();
+    bodyUI?.ensure();
+  },
+  onChange: () => persist(),
+  openDialog,
+  uid,
+  exportBackup: () => account.exportLocal(),
+  notify: (value) => {
+    txt('analyticsFeedback', value);
+    notify(value);
+  },
+});
+$('openAnalytics').onclick = () => {
+  shown('analytics');
+  analyticsUI.open();
+};
+const spotifyUI = createSpotifyUI({
+  profile: initial.selection,
+  hasSession: () => !!s,
+  canConnect: () => {
+    if (!initial.selection) return false;
+    if (s) {
+      persist();
+      return storageOk;
+    }
+    return true;
+  },
+  notify: (value, error) => {
+    if (screen === 'live') notify(value, error);
+  },
+  openDialog,
+});
+const spotifySettings = spotifyUI.open;
+
+telemetry = createTelemetry(account);
+integrityUI = createIntegrityUI({ account, openDialog, telemetry });
+sportStore = createSportStore({
+  account,
+  getMeasurements: () => data.measurements || [],
+  onChange: () => {
+    if (screen === 'home') renderHome();
+    else if (screen === 'sports') sportsUI?.render();
+    else if (screen === 'journal') journal.render();
+    else if (screen === 'analytics') analyticsUI.render();
+  },
+  onError: (value) => {
+    if (screen === 'sports') txt('sportFeedback', value);
+  },
+});
+sportsUI = createSportUI({
+  store: sportStore,
+  account,
+  telemetry,
+  openIntegrity: (id) => integrityUI.showOwn('sport', id),
+  getMeasurements: () => data.measurements || [],
+  hasGym: () => !!s,
+  show: shown,
+  isShown: () => screen === 'sports',
+  home: returnHome,
+  openDialog,
+  uid,
+  wakeEnabled: () => data.prefs.wake,
+  onChange: () => {
+    if (screen === 'home') renderHome();
+  },
+});
+bodyUI = createBodyUI({
+  store: sportStore,
+  account,
+  getMeasurements: () => data.measurements || [],
+  openDialog,
+  range: () => rangeFor($('analyticsRange').value),
+});
+for (const id of ['openSports', 'journalOpenSports', 'analyticsOpenSports'])
+  $(id).onclick = () => sportsUI.open();
+const competitionUI = createCompetitionUI({
+  account,
+  show: shown,
+  isShown: () => screen === 'competitions',
+  home: returnHome,
+  openAccount,
+  openDialog,
+});
+$('openCompetitions').onclick = () => competitionUI.open();
+$('accountCompetitionsAdmin').onclick = () => competitionUI.open(true);
+const profileUI = createProfileUI({
+  account,
+  openDialog,
+  weight: () => data.measurements || [],
+  openMeasurements: () => {
+    shown('analytics');
+    analyticsUI.open();
+    document.querySelector('[data-analytics-tab="body"]')?.click();
+  },
+});
+const accountUI = createAccountUI({
+  account,
+  initial,
+  hasSession: () => !!s,
+  getData: () => data,
+  sportStore,
+  disconnectSpotify: spotifyUI.disconnect,
+  refreshProfile: profileUI.refresh,
+  show: shown,
+  home: returnHome,
+  openDialog,
+  renderHome,
+});
+function openAccount() {
+  accountUI.open();
+}
+const renderAccount = accountUI.render;
+bindFocusDialogs({
+  getSession: () => s,
+  getData: () => data,
+  getSportsUI: () => sportsUI,
+  getTelemetry: () => telemetry,
+  account,
+  openDialog,
+  releaseWake,
+  unlock,
+  persist,
+  renderHome,
+  act,
+  notify,
+  spotifySettings,
+  returnHome,
+  finish,
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    loop();
+    requestWake();
+    account.flush();
+  }
+});
+window.addEventListener('online', persist);
+window.addEventListener('offline', () => showMessage());
+window.addEventListener('pagehide', persist);
+shown(screen);
+if (screen === 'account') renderAccount();
+loop();
+render();
+renderHome();
+account.start();
+document.documentElement.dataset.gymReady = 'true';
+setInterval(loop, 200);
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker
+    .register('./sw.js')
+    .then((reg) => {
+      const state = () =>
+        txt(
+          'offlineReadiness',
+          reg.waiting
+            ? 'Actualizare disponibilă · încheie antrenamentul, închide toate filele și redeschide online.'
+            : navigator.serviceWorker.controller
+              ? 'Fișiere offline pregătite.'
+              : 'Se pregătesc fișierele offline…',
+        );
+      state();
+      reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', state));
+      navigator.serviceWorker.ready.then(state);
+      navigator.serviceWorker.addEventListener('controllerchange', state);
+    })
+    .catch(() => {
+      txt('offlineReadiness', 'Cache offline indisponibil. Verifică HTTPS și spațiul.');
+      notify('Cache offline indisponibil.');
+    });
+} else txt('offlineReadiness', 'Browserul nu permite instalarea offline.');
