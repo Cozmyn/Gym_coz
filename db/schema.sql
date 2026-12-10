@@ -162,3 +162,65 @@ CREATE TABLE IF NOT EXISTS body_composition (
  PRIMARY KEY (user_id,measurement_date),
  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- Step 3. Evidence is independent of the editable personal journal.
+CREATE TABLE IF NOT EXISTS integrity_events (
+ seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ activity_kind VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ activity_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ event_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ event_type VARCHAR(24) CHARACTER SET ascii NOT NULL,
+ client_at BIGINT UNSIGNED NOT NULL,
+ received_at BIGINT UNSIGNED NOT NULL,
+ session_tag CHAR(64) CHARACTER SET ascii NOT NULL,
+ event_data VARCHAR(500) NOT NULL,
+ UNIQUE KEY unique_integrity_event (user_id,event_id),
+ INDEX integrity_activity (user_id,activity_kind,activity_id,seq),
+ INDEX integrity_expiry (received_at),
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS integrity_locations (
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ activity_kind VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ activity_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ endpoint VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ lat DECIMAL(6,3) NOT NULL,
+ lon DECIMAL(7,3) NOT NULL,
+ accuracy_m INT UNSIGNED NOT NULL,
+ client_at BIGINT UNSIGNED NOT NULL,
+ received_at BIGINT UNSIGNED NOT NULL,
+ PRIMARY KEY (user_id,activity_kind,activity_id,endpoint),
+ INDEX integrity_location_expiry (received_at),
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS integrity_reviews (
+ id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ activity_kind VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ activity_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ reviewer_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ evidence_hash CHAR(64) CHARACTER SET ascii NOT NULL,
+ decision VARCHAR(16) CHARACTER SET ascii NOT NULL,
+ note VARCHAR(500) NOT NULL,
+ created_at BIGINT UNSIGNED NOT NULL,
+ INDEX integrity_review_activity (user_id,activity_kind,activity_id,created_at),
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+ FOREIGN KEY (reviewer_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS integrity_revisions (
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ activity_kind VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ activity_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ first_hash CHAR(64) CHARACTER SET ascii NOT NULL,
+ latest_hash CHAR(64) CHARACTER SET ascii NOT NULL,
+ first_seen BIGINT UNSIGNED NOT NULL,
+ last_changed BIGINT UNSIGNED NOT NULL,
+ changes_count INT UNSIGNED NOT NULL DEFAULT 0,
+ PRIMARY KEY (user_id,activity_kind,activity_id),
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
