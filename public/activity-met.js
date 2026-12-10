@@ -11,6 +11,7 @@ export const ACTIVITIES=Object.freeze([
  group('hike','Drumeție','walking',true,15,[['normal','Teren variat, ritm normal','17082',5.3],['cross','Teren accidentat','17080',6],['pack','Cu rucsac','17012',7.8]]),
  group('nordic','Nordic walking','walking',true,15,[['moderate','Moderat','17302',4.3],['brisk','Rapid','17304',5.3]]),
  group('bike','Ciclism','cycling',true,85,[['leisure','Recreativ, sub 16 km/h','01010',4],['moderate','Moderat, ritm ales','01016',7],['vigorous','Intens, ritm ales','01017',9]]),
+ group('treadmillwalk','Bandă de mers','walking',false,15,[['slow','3,2–3,9 km/h, 0% înclinație','17349',3],['moderate','4,8–5,5 km/h, 0% înclinație','17355',3.8],['brisk','5,6–6,3 km/h, 0% înclinație','17358',4.8]]),
  group('treadmill','Bandă de alergare','running',false,45,[['jog','Jogging, ritm ales (estimare fără înclinație)','12020',7.5],['steady','Alergare 8–8,4 km/h (fără înclinație)','12030',8.5],['fast','Alergare 9,7–10,1 km/h (fără înclinație)','12050',9.3]]),
  group('stationary','Bicicletă staționară','cycling',false,100,[['general','General','01200',6.8],['50w','50 W','01214',4],['100w','90–100 W','01220',6],['150w','126–150 W','01228',8]]),
  group('elliptical','Eliptică','conditioning',false,60,[['moderate','Moderat','02048',5],['vigorous','Intens','02049',9]]),

@@ -9,13 +9,13 @@ export function acceptPoint(points,p,maxKmh,forceBreak=false){
  const last=points.at(-1);if(last&&p.t<=last.t)return {accepted:false,reason:'order'};
  const gap=last?p.t-last.t:0;if(last&&gap<MIN_INTERVAL_MS&&!forceBreak)return {accepted:false,reason:'interval'};
  const broken=!last||forceBreak||p.break||gap>MAX_GAP_MS;
- if(last&&!broken){const d=metres(last,p);if(d/(gap/1000)*3.6>maxKmh)return {accepted:false,reason:'speed'};if(d<Math.max(3,Math.max(last.accuracy,p.accuracy)*.35))return {accepted:false,reason:'jitter'}}
+ if(last&&!broken){const d=metres(last,p);if(d/(gap/1000)*3.6>maxKmh)return {accepted:false,reason:'speed'};if(d<Math.max(3,Math.max(last.accuracy,p.accuracy)*.35)&&gap<15000)return {accepted:false,reason:'jitter'}}
  return {accepted:true,point:{...p,break:broken}};
 }
 export function routeMetrics(points,maxKmh){
- let distance=0,segments=0,gaps=0,seconds=0;
- for(let i=0;i<points.length;i++){const p=points[i],last=points[i-1];if(!validPoint(p)||last&&p.t<=last.t)throw Error('Traseu GPS invalid.');if(!last||p.break||p.t-last.t>MAX_GAP_MS){segments++;if(last)gaps++;continue}const dt=(p.t-last.t)/1000,d=metres(last,p);if(d/dt*3.6>maxKmh){gaps++;segments++;continue}if(d>=Math.max(3,Math.max(last.accuracy,p.accuracy)*.35))distance+=d;seconds+=dt}
- return {distanceKm:Math.round(distance)/1000,segments,gaps,coveredSeconds:Math.round(seconds)};
+ let distance=0,segments=0,gaps=0,seconds=0,rejected=0;
+ for(let i=0;i<points.length;i++){const p=points[i],last=points[i-1];if(!validPoint(p)||last&&p.t<=last.t)throw Error('Traseu GPS invalid.');if(!last||p.break||p.t-last.t>MAX_GAP_MS){segments++;if(last)gaps++;continue}const dt=(p.t-last.t)/1000,d=metres(last,p);if(d/dt*3.6>maxKmh){gaps++;segments++;rejected++;continue}if(d>=Math.max(3,Math.max(last.accuracy,p.accuracy)*.35))distance+=d;seconds+=dt}
+ return {distanceKm:Math.round(distance)/1000,segments,gaps,rejected,coveredSeconds:Math.round(seconds)};
 }
 // Local polyline projection, not a third-party map. Do not join interrupted segments.
 export function routePaths(points,width=320,height=180){if(!points.length)return [];const base=points[0],xy=points.map(p=>({x:(p.lon-base.lon)*Math.cos(rad(base.lat)),y:p.lat-base.lat,break:p.break}));const loX=Math.min(...xy.map(p=>p.x)),hiX=Math.max(...xy.map(p=>p.x)),loY=Math.min(...xy.map(p=>p.y)),hiY=Math.max(...xy.map(p=>p.y)),scale=Math.min((width-24)/Math.max(hiX-loX,1e-8),(height-24)/Math.max(hiY-loY,1e-8));const paths=[];for(const p of xy){if(p.break||!paths.length)paths.push([]);paths.at(-1).push((width/2+(p.x-(loX+hiX)/2)*scale).toFixed(1)+','+(height/2-(p.y-(loY+hiY)/2)*scale).toFixed(1))}return paths.map(p=>p.join(' '))}
