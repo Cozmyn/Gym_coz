@@ -78,7 +78,7 @@ export function bodyComparison(weights,composition,range){
  return {weightChangeKg:t&&!t.overlap?round(t.change):null,weightChangePercent:t&&!t.overlap?round(t.percent):null,composition:values}
 }
 export function rankRows(rows,metric='points',discipline=null){
- const value=r=>discipline?(r.score.disciplines[discipline]?.distanceKm??null):r.score[metric]??null;
+ const value=r=>discipline?(r.score.disciplines[discipline]?.[metric]??null):r.score[metric]??null;
  const sorted=rows.filter(r=>value(r)!=null).sort((a,b)=>value(b)-value(a)||a.alias.localeCompare(b.alias)||a.memberId.localeCompare(b.memberId));
  let previous=null,rank=0;return sorted.map((r,i)=>{const v=value(r);if(i===0||v!==previous)rank=i+1;previous=v;return {...r,rank}})
 }

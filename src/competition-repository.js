@@ -112,7 +112,8 @@ export async function finalizeCompetition(pool,actor,id,now=Date.now()){
  }));
 }
 export async function competitionBoard(pool,user,id,{admin=false,window='all',metric='points',discipline=null,includeBody=false,now=Date.now()}={}){
- if(!['points','sessions','activeDays','minutes','estimatedActiveKcal'].includes(metric)||!['all','7','30'].includes(window)||discipline!==null&&(!Object.hasOwn(ACTIVITY_MAP,discipline)||!ACTIVITY_MAP[discipline].gps&&!['treadmill','treadmillwalk','stationary','elliptical','swim','rowing'].includes(discipline)))fail('Filtru de clasament invalid.');
+ const distanceCapable=discipline!==null&&Object.hasOwn(ACTIVITY_MAP,discipline)&&(ACTIVITY_MAP[discipline].gps||['treadmill','treadmillwalk','stationary','elliptical','swim','rowing'].includes(discipline));
+ if(!['all','7','30'].includes(window)||discipline===null&&!['points','sessions','activeDays','minutes','estimatedActiveKcal'].includes(metric)||discipline!==null&&(discipline!=='gym'&&!Object.hasOwn(ACTIVITY_MAP,discipline)||!['sessions','minutes','distanceKm'].includes(metric)||metric==='distanceKm'&&!distanceCapable))fail('Filtru de clasament invalid.');
  return scoring(()=>transaction(pool,async c=>{
  const comp=await load(c,id),a=await accessFor(c,user);if(a.suspended||admin&&a.role!=='admin')fail('Acces nepermis.',403);
  const all=await members(c,id),mine=all.find(m=>m.userId===user);

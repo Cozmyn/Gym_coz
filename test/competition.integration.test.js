@@ -40,7 +40,9 @@ test('ten participants: private competition, current approvals, caps, consent, t
  for(const rid of ['a1','a2','a3'])await approve(aid,rid);await approve(bid,'b1');
  let live=await call(board+'?body=1','GET',undefined,a.cookie);assert.equal(live.status,200,JSON.stringify(live.p));assert.equal(live.cache,'no-store');assert.equal(live.p.participantCount,10);assert.equal(live.p.rows[0].alias,'P1');assert.equal(live.p.own.score.minutes,60);assert.equal(live.p.own.score.sessions,2);assert.equal(live.p.own.score.duplicates,1);assert.ok(live.p.own.score.estimatedActiveKcal<999);assert.equal(live.p.teams.length,2);assert.equal(live.p.bodyRows.length,2);
  assert.ok(!JSON.stringify(live.p).includes(a.p.user.email));assert.ok(!JSON.stringify(live.p).includes('Private name'));assert.ok(!JSON.stringify(live.p).includes('externalKcal'));assert.ok(!JSON.stringify(live.p).includes('weightKg'));
- const distance=await call(board+'?discipline=run&window=7','GET',undefined,a.cookie);assert.equal(distance.status,200);assert.equal(distance.p.rows[0].alias,'P1');assert.equal(distance.p.rows[0].score.disciplines.run.distanceKm,9);
+ const distance=await call(board+'?discipline=run&metric=distanceKm&window=7','GET',undefined,a.cookie);assert.equal(distance.status,200);assert.equal(distance.p.rows[0].alias,'P1');assert.equal(distance.p.rows[0].score.disciplines.run.distanceKm,9);
+ const running=await call(board+'?discipline=run&metric=minutes','GET',undefined,a.cookie);assert.equal(running.status,200);assert.equal(running.p.rows.length,2);assert.equal(running.p.rows[0].score.disciplines.run.minutes,60);
+ assert.equal((await call(board+'?discipline=football&metric=distanceKm','GET',undefined,a.cookie)).status,400);
  assert.equal((await call('admin/competitions/'+id+'/board','GET',undefined,a.cookie)).status,403);
  assert.equal((await call('admin/competitions/'+id+'/board?body=1','GET',undefined,ac)).p.bodyRows.length,0);
  assert.equal((await call('competitions/'+id+'/body','POST',{userId:aid,shareBody:false},a.cookie)).status,200);
