@@ -5,6 +5,7 @@ import {register,readState,writeState} from './repository.js';
 import {transaction} from './database.js';
 import {consumeLimit,pruneLimits} from './rate-limit.js';
 import {accessFor,getProfile,saveProfile,listUsers,setSuspended,createInvitation,listInvitations,revokeInvitation,parsePage} from './profiles.js';
+import {insertSport,listSports,readSport,deleteSport,listComposition,saveComposition,deleteComposition} from './sport-repository.js';
 const SESSION_SECONDS=30*24*60*60,MAX_BODY=4*1024*1024,AUTH_BODY=16*1024;
 function json(res,status,body){if(res.destroyed||res.headersSent)return;res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Pragma':'no-cache'});res.end(JSON.stringify(body))}
 async function body(req,max=MAX_BODY){const chunks=[];let total=0;const declared=Number(req.headers['content-length']||0);if(declared>max){req.resume();throw new BadInput('Date prea mari.',413)}for await(const chunk of req.iterator({destroyOnReturn:false})){total+=chunk.length;if(total>max){req.resume();throw new BadInput('Date prea mari.',413)}chunks.push(chunk)}try{const value=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(!value||typeof value!=='object'||Array.isArray(value))throw Error();return value}catch{throw new BadInput('JSON invalid.')}}
@@ -49,6 +50,14 @@ export function createApi(pool,{origin,signupToken='',secure=origin.startsWith('
   const user=await auth(req);if(!user)return json(res,401,{error:'Autentificare necesară.'});
   if(path==='/api/state'&&method==='GET')return json(res,200,{user:{id:user.id,email:user.email},...await readState(pool,user.id)});
   if(path==='/api/state'&&method==='PUT'){const b=await body(req);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});const state=validateState(b.state),expected=revision(b.revision);const result=await writeState(pool,user.id,expected,state);if(result.conflict)return json(res,409,{error:'Versiunea de pe server s-a schimbat.',revision:result.revision});return json(res,200,result)}
+  if(path==='/api/sports'&&method==='GET')return json(res,200,{userId:user.id,...await listSports(pool,user.id,{page:parsePage(url.searchParams.get('page')),from:url.searchParams.get('from'),to:url.searchParams.get('to')})});
+  if(path==='/api/sports'&&method==='POST'){const b=await body(req,512*1024);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});return json(res,200,{userId:user.id,record:await insertSport(pool,user.id,b.record)})}
+  const sportPath=path.match(/^\/api\/sports\/([a-zA-Z0-9_-]{1,80})$/);
+  if(sportPath&&method==='GET')return json(res,200,{userId:user.id,record:await readSport(pool,user.id,sportPath[1])});
+  if(sportPath&&method==='DELETE'){const b=await body(req,AUTH_BODY);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});return json(res,200,{userId:user.id,...await deleteSport(pool,user.id,sportPath[1])})}
+  if(path==='/api/composition'&&method==='GET')return json(res,200,{userId:user.id,...await listComposition(pool,user.id)});
+  if(path==='/api/composition'&&method==='PUT'){const b=await body(req,AUTH_BODY);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});return json(res,200,{userId:user.id,record:await saveComposition(pool,user.id,b.record)})}
+  if(path==='/api/composition'&&method==='DELETE'){const b=await body(req,AUTH_BODY);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});return json(res,200,{userId:user.id,...await deleteComposition(pool,user.id,b.date)})}
   if(path==='/api/profile'&&method==='GET')return json(res,200,await getProfile(pool,user.id));
   if(path==='/api/profile'&&method==='PUT'){const b=await body(req,AUTH_BODY);if(b.userId!==user.id)return json(res,403,{error:'Identitatea contului diferă.'});if(!b.profile||typeof b.profile!=='object'||Array.isArray(b.profile))throw new BadInput('Profil invalid.');return json(res,200,await saveProfile(pool,user.id,b.profile))}
   if(path.startsWith('/api/admin/')){
