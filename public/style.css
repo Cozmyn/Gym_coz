@@ -369,3 +369,7 @@ nav button{min-width:0}
  .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:10px}
  .focus .exercise-copy #target,.focus .exercise-copy #last{line-height:1.15}
 }
+
+@media(max-width:699px) and (min-height:701px) and (max-height:849px){
+ .focus .warmup-inline img{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(22dvh - 76px),121px))}
+}
