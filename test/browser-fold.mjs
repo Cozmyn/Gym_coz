@@ -26,10 +26,10 @@ async function resizeAll(phase,selectors,screenshots=false){
 }
 async function noHorizontal(label){const r=await page.evaluate(()=>({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(r.scroll<=r.w+2,label+' horizontal overflow '+JSON.stringify(r))}
 try{
+ await page.clock.install();
  await page.goto(origin);await page.locator('#accountGuest').waitFor({state:'visible'});
  await page.evaluate(async()=>{const V=await import('./state-validation.js'),P=await import('./programs.js'),s=V.emptyState();s.prefs.sound=false;s.prefs.vibrate=false;s.prefs.wake=false;s.standard={work:40,rest:90,transition:30,prepare:0,step:2.5};s.programs=[{id:'p-fold',name:'Program personalizat cu nume foarte lung — GYM FOCUS Samsung Galaxy Fold Ultra',archived:false,items:[P.createSlot('ex46','slot1',s.standard,{sets:2,min:10,max:12}),P.createSlot('ex43','slot2',s.standard,{sets:1,min:8,max:10})]}];localStorage.setItem('gym-command-v1',JSON.stringify(s));localStorage.setItem('gym-selected-v2',JSON.stringify({kind:'guest'}))});
  await page.reload();await page.locator('#home').waitFor({state:'visible'});
- await page.clock.install();
  // Check real non-Focus screens on both viewport classes, including scrollable content.
  for(const [label,width,height] of [['cover',411,960],['inner',859,954],['narrow',320,600]]){
   await page.setViewportSize({width,height});await noHorizontal(label+' home');
