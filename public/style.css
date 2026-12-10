@@ -228,3 +228,11 @@ nav button{min-width:0}
  .focus .confirmed strong{font-size:14px}
  .focus .confirmed span{font-size:16px}
 }
+
+/* Allocate space by label length rather than squeezing two equal-width controls. */
+.focus .work-secondary #pauseWork,.focus .work-secondary #pauseWarmup{flex:0 0 34%}
+.focus .work-secondary #pauseWork[hidden]~#endWork,.focus .work-secondary #pauseWarmup[hidden]~#endWarmup{flex:1}
+.focus .work-secondary #endWork,.focus .work-secondary #endWarmup{flex:1}
+.focus .next-actions #pauseConfirmed{flex:0 0 39%}
+.focus .next-actions #nextSeries{flex:1}
+@media(min-width:700px) and (max-width:780px){.focus .work-secondary #endWork{font-size:14px}}
