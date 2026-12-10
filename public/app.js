@@ -48,6 +48,19 @@ function chooseWarmupPhoto(){
   b.onclick=()=>{act(()=>F.selectWarmup(s,machine,Date.now()));$('dialog').close()};$('warmupChoices').append(b)
  }
 }
+// The photo alone absorbs any shortage of vertical space. All timer CSS and controls stay unchanged.
+function fitFocusPhoto(){
+ const live=$('live'),photo=$('showPhoto');
+ live.style.removeProperty('--fit-photo-height');
+ if(live.hidden||innerWidth>=700||innerHeight<521)return;
+ const original=photo.getBoundingClientRect().height;
+ if(!original)return;
+ // Measure actual overflow including long exercise names, previous set labels and safe areas.
+ const overflow=Math.max(0,live.scrollHeight-live.clientHeight);
+ if(overflow>0)live.style.setProperty('--fit-photo-height',Math.max(44,Math.floor(original-overflow-2))+'px');
+}
+window.addEventListener('resize',fitFocusPhoto);
+window.visualViewport?.addEventListener('resize',fitFocusPhoto);
 function renderWarmup(){
  const ready=s.phase==='warmup-ready',logging=s.phase==='warmup-log',w=s.warmup,machine=ready?s.warmupMachine:w.machine;
  txt('program',(P.programId(s.program)?s.programName||s.title:'WORKOUT '+s.program)+' · ÎNCĂLZIRE');txt('position','CARDIO ÎNAINTE DE FORȚĂ');txt('exercise',F.warmupMachines[machine]);txt('series','Încălzire');txt('target',ready?'Apasă pe fotografie pentru a schimba aparatul.':'Distanță introdusă la final');txt('last','');$('progress').style.width='0%';
@@ -55,14 +68,14 @@ function renderWarmup(){
  for(const id of ['workActions','quickLog','confirmed'])$(id).hidden=true;
  $('warmupActions').hidden=logging;$('warmupLog').hidden=!logging;$('warmupStart').hidden=!ready;$('skipWarmup').hidden=!ready;$('pauseWarmup').hidden=ready||logging;$('endWarmup').hidden=ready||logging;
  if(logging){txt('warmupElapsed',time(w.elapsedSeconds*1000));if($('warmupDistance')!==document.activeElement)$('warmupDistance').value=w.distanceKm??'';}
- txt('next','URMEAZĂ: '+E.current(s).name);persist();drawClock();requestWake();
+ txt('next','URMEAZĂ: '+E.current(s).name);persist();drawClock();fitFocusPhoto();requestWake();
 }
 function render(){if(!s){persist();renderHome();return}if(handoff){persist();renderHome();return}if(s.phase==='complete'){finish();return}if(['warmup-ready','warmup','warmup-log'].includes(s.phase)){renderWarmup();return}$('showPhoto').hidden=false;$('showPhoto').setAttribute('aria-label','Mărește fotografia exercițiului');$('warmupActions').hidden=true;$('warmupLog').hidden=true;const e=E.current(s),n=E.count(s),p=s.pendingSet,need=F.needsConfirmation(s),previous=F.previous(s,data.history),saved=p?.logId?s.logs.find(l=>l.id===p.logId):null;
  txt('program',(P.programId(s.program)?s.programName||s.title||'PROGRAM PERSONALIZAT':'WORKOUT '+s.program)+' · '+s.logs.length+' / '+s.items.reduce((a,x)=>a+x.sets,0)+' SERII');txt('position','EXERCIȚIUL '+(s.index+1)+' / '+s.items.length);$('progress').style.width=Math.min(100,s.logs.length/s.items.reduce((a,x)=>a+x.sets,0)*100)+'%';txt('exercise',e.name);txt('series','Seria '+(p?.number??Math.min(n+1,e.sets))+' / '+e.sets);txt('target',(e.min===e.max?e.min:e.min+'–'+e.max)+' rep.'+(e.perSide?' / parte':'')+' · '+(e.work?e.work+' s exec.':'liber')+' · '+e.rest+' s pauză');txt('last',previous?'Ultima: '+fmt(previous.kg)+' kg × '+previous.reps:'Prima înregistrare');drawPhoto(e);
  $('live').dataset.phase=s.phase;$('live').classList.toggle('entry',need);$('quickLog').hidden=!need;$('workActions').hidden=need||!!saved;$('confirmed').hidden=!saved;
  if(need){txt('entryTitle','Confirmă seria '+p.number);draftInputs();$('same').hidden=!previous;txt('same',previous?'La fel: '+fmt(previous.kg)+' kg × '+previous.reps:'La fel');$('same').disabled=!previous}
  if(saved){txt('savedValues',fmt(saved.kg)+' kg × '+saved.reps+' rep.');txt('savedHint',p.lastOfExercise?'Următorul exercițiu pornește automat.':'Următoarea serie pornește automat.');txt('nextSeries',p.lastOfExercise?(p.next>=s.items.length?'✓ Finalizează':'▶ Următorul exercițiu'):'▶ Seria următoare')}
- const nextIndex=p?.lastOfExercise?p.next:s.index+1;txt('next',p&&!p.lastOfExercise?'URMEAZĂ: seria '+(p.number+1)+' / '+e.sets:s.items[nextIndex]?'URMEAZĂ: '+s.items[nextIndex].name:'ULTIMUL EXERCIȚIU');persist();drawClock();requestWake()}
+ const nextIndex=p?.lastOfExercise?p.next:s.index+1;txt('next',p&&!p.lastOfExercise?'URMEAZĂ: seria '+(p.number+1)+' / '+e.sets:s.items[nextIndex]?'URMEAZĂ: '+s.items[nextIndex].name:'ULTIMUL EXERCIȚIU');persist();drawClock();fitFocusPhoto();requestWake()}
 function drawClock(){if(!s||s.phase==='complete')return;if(['warmup-ready','warmup','warmup-log'].includes(s.phase)){
  const t=s.clock,w=s.warmup,ready=s.phase==='warmup-ready',logging=s.phase==='warmup-log',legacy=w?.plannedSeconds!=null,paused=legacy?t?.end===null:w?.pausedAt!=null,ms=ready?0:logging?w.elapsedSeconds*1000:legacy?E.remaining(t,Date.now()):Math.floor(F.warmupElapsedMs(s,Date.now())/1000)*1000;
  txt('phase',F.labels[s.phase]);txt('time',time(ms));txt('timerLabel',ready?'TIMP SCURS':logging?'TIMP EFECTIV':paused?'TIMER OPRIT':legacy?'TIMP RĂMAS':'TIMP SCURS');$('ring').setAttribute('stroke-dashoffset',String(legacy&&t?647.17*(1-Math.min(1,ms/Math.max(1,t.total))):0));txt('phaseHint',ready?'Apasă Start o singură dată.':logging?'Salvează distanța ca să continui.':'Execută în ritmul tău.');txt('pauseWarmup',paused?'Continuă':'Pauză');return
