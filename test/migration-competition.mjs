@@ -19,7 +19,7 @@ try{
  await initialize(pool);await initialize(pool);
  assert.deepEqual((await readState(pool,user)).state,state);assert.equal((await readState(pool,user)).revision,7);
  const [rows]=await pool.execute('SELECT weight_kg FROM body_measurements WHERE user_id=?',[user]);assert.equal(Number(rows[0].weight_kg),80);
- const [tables]=await pool.query('SHOW TABLES');assert.equal(tables.length,18);
+ const [tables]=await pool.query('SHOW TABLES');assert.deepEqual(tables.map(r=>Object.values(r)[0]).sort(),["account_invitations","account_state","admin_audit_log","auth_limits","body_composition","body_measurements","competition_members","competition_scores","competitions","integrity_events","integrity_locations","integrity_reviews","integrity_revisions","login_sessions","sport_activities","user_access","user_profiles","users","workout_sets","workouts"]);
  for(const name of ['user_profiles','integrity_events','sport_activities','competitions','competition_members','competition_scores']){const [r]=await pool.query('SELECT COUNT(*) AS n FROM '+name);assert.equal(Number(r[0].n),0)}
  await pool.execute('DELETE FROM users WHERE id=?',[user]);console.log('Original main schema -> competition schema; repeat migration, preserved old snapshot, revision and measurement passed.');
 }finally{await pool.end()}
