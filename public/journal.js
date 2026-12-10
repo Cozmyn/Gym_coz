@@ -1,3 +1,5 @@
+import {ACTIVITY_MAP} from './activity-met.js';
+const SPORT_NAMES=Object.fromEntries(Object.values(ACTIVITY_MAP).map(a=>[a.id,a.label]));
 import * as E from './engine.js';
 import * as F from './focus-engine.js';
 export function localDate(ms){const d=new Date(ms);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -20,7 +22,7 @@ function el(tag,cls,text){const x=document.createElement(tag);if(cls)x.className
 function btn(label,fn,cls='secondary'){const b=el('button',cls,label);b.type='button';b.onclick=fn;return b}
 function dateLabel(date){return new Date(date+'T12:00:00').toLocaleDateString('ro-RO',{weekday:'long',day:'numeric',month:'long'})}
 function groupSets(w){const m=new Map();for(const l of w.logs){if(!m.has(l.slot))m.set(l.slot,{name:l.name,logs:[]});m.get(l.slot).logs.push(l)}return [...m.values()]}
-export function createJournal({getHistory,onChange,openDialog,closeDialog,notify}){
+export function createJournal({getHistory,getSports=()=>[],openSport=()=>{},onChange,openDialog,closeDialog,notify}){
  const today=new Date();let year=today.getFullYear(),month=today.getMonth(),date=null,archived=false,all=false,program='all',detail=null;
  const nodes={month:$('journalMonth'),days:$('journalDays'),summary:$('journalSummary'),list:$('journalList'),filter:$('journalFilter'),archive:$('journalArchive'),all:$('journalAll'),detail:$('journalDetail'),listView:$('journalListView')};
  function monthMove(n){const d=new Date(year,month+n,1);year=d.getFullYear();month=d.getMonth();date=null;all=false;render()}
@@ -33,10 +35,12 @@ export function createJournal({getHistory,onChange,openDialog,closeDialog,notify
   const history=getHistory();if(detail){const w=history.find(x=>x.id===detail);if(w){renderDetail(w);return}detail=null}
   nodes.listView.hidden=false;nodes.detail.hidden=true;nodes.month.textContent=new Date(year,month,1).toLocaleDateString('ro-RO',{month:'long',year:'numeric'});nodes.archive.textContent=archived?'← Jurnal':'Arhivate';nodes.all.textContent=all?'Doar luna':'Toate sesiunile';const choices=new Map([['all','Toate programele'],['A','Workout A'],['B','Workout B']]);for(const w of history)if(!choices.has(w.program))choices.set(w.program,w.programName||workoutTitle(w));nodes.filter.replaceChildren();for(const [id,name] of choices){const option=el('option','',name);option.value=id;nodes.filter.append(option)}if(!choices.has(program))program='all';nodes.filter.value=program;
   const monthly=journalRows(history,{year,month,archived,program}),dayMap=new Map();for(const w of monthly){const k=workoutDate(w);dayMap.set(k,(dayMap.get(k)||0)+1)}
+  const sportRows=archived||program!=='all'?[]:getSports(),prefix=year+'-'+String(month+1).padStart(2,'0');for(const r of sportRows.filter(r=>r.date.startsWith(prefix)))dayMap.set(r.date,(dayMap.get(r.date)||0)+1);
   nodes.days.replaceChildren();for(const cell of calendarCells(year,month)){if(!cell){nodes.days.append(el('div','calendar-empty'));continue}const b=btn(String(cell.day),()=>{date=date===cell.date?null:cell.date;all=false;render()},'calendar-day');b.classList.toggle('has-workout',dayMap.has(cell.date));b.classList.toggle('selected',cell.date===date);b.classList.toggle('today',cell.date===localDate(Date.now()));b.setAttribute('aria-label',dateLabel(cell.date)+(dayMap.has(cell.date)?' · '+dayMap.get(cell.date)+' antrenamente':''));b.setAttribute('aria-pressed',String(cell.date===date));if(dayMap.has(cell.date))b.append(el('span','calendar-dot'));nodes.days.append(b)}
   const rows=journalRows(history,{year,month,date,archived,all,program}),m=journalSummary(rows);
   nodes.summary.replaceChildren();for(const [label,value] of [['Sesiuni',m.workouts],['Serii',m.sets],['Volum',fmt(m.volume)+' kg']]){const d=el('div','journal-kpi');d.append(el('small','',label),el('strong','',String(value)));nodes.summary.append(d)}
   $('journalListTitle').textContent=archived?'Sesiuni arhivate':date?dateLabel(date):all?'Toate antrenamentele':'Antrenamentele lunii';
+  const sr=sportRows.filter(r=>(all||r.date.startsWith(prefix))&&(!date||r.date===date));const sh=$('journalSports'),sl=$('journalSportsList');sh.hidden=archived||program!=='all'||!sr.length;sl.replaceChildren();for(const r of sr.slice(0,100)){const b=btn('',()=>openSport(r.id),'journal-card');b.append(el('strong','',r.activity==='other'?r.customName:SPORT_NAMES[r.activity]||r.activity),el('p','journal-meta',r.date+' · '+minText(r.activeSeconds)+(r.distanceKm==null?'':' · '+fmt(r.distanceKm)+' km')+(r.energy?.active==null?'':' · ≈'+r.energy.active+' kcal active')+(r.externalKcal==null?'':' · '+r.externalKcal+' kcal declarate')));sl.append(b)}
   nodes.list.replaceChildren();if(!rows.length){nodes.list.append(el('div','panel muted','Nicio sesiune în selecția curentă. Antrenamentele confirmate în GYM FOCUS apar aici.'));return}
   for(const w of rows){const m=E.sessionMetrics(w),b=btn('',()=>{detail=w.id;render()},'journal-card'),top=el('div','row'),title=el('div','');title.append(el('small','',dateLabel(workoutDate(w))),el('strong','',workoutTitle(w)));top.append(title,el('span',w.status==='partial'?'journal-partial':'journal-complete',w.status==='partial'?'Parțial':'✓ Finalizat'));b.append(top,el('div','journal-meta',m.sets+' serii · '+m.reps+' rep. · '+fmt(m.volume)+' kg · '+minText(duration(w))));if(w.notes)b.append(el('small','journal-note',w.notes));b.append(el('span','journal-open','Vezi antrenamentul →'));nodes.list.append(b)}
  }

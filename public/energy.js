@@ -14,6 +14,6 @@ export function estimateGym(w,weight){
  // Warm-up treadmill could be walking or running: do not infer its intensity.
  const v=variant==='stationary'?variantFor(variant,'general'):variant==='elliptical'?variantFor(variant,'moderate'):null;
  if(v&&warm?.confirmedAt!=null&&warm.elapsedSeconds>0&&Number.isFinite(warm.startedAt)&&Number.isFinite(warm.endedAt)&&warm.endedAt<=Math.min(...intervals.map(i=>i[0]),w.finished??Infinity)){
- const e=metCalories(v.met,weight?.kg,Math.min(warm.elapsedSeconds,(warm.endedAt-warm.startedAt)/1000));if(e){cardio={code:v.code,active:e.active,gross:e.gross};active+=e.active;gross+=e.gross}}
+ const e=metCalories(v.met,weight?.kg,Math.min(warm.elapsedSeconds,(warm.endedAt-warm.startedAt)/1000));if(e){cardio={code:v.code,seconds:Math.min(warm.elapsedSeconds,(warm.endedAt-warm.startedAt)/1000),active:e.active,gross:e.gross};active+=e.active;gross+=e.gross}}
  return {version:MET_VERSION,weightKg:weight?.kg??null,weightDate:weight?.date??null,active:known||cardio?Math.round(active):null,gross:known||cardio?Math.round(gross):null,knownSets:known,totalSets:sets.length,cardio,sets,quality:known||cardio?'partial-execution-estimate':'unavailable'};
 }
