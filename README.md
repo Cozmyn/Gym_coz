@@ -1,6 +1,6 @@
 # GYM COMMAND CENTER
 
-Aplicație personală de fitness în română: GYM FOCUS MODE, autentificare și sincronizare local-first, jurnal editabil, 50 exerciții/100 fotografii, programe personalizate, GYM ANALYTICS și exporturi. Versiunea 1.0.0-rc.1 include toate cele cinci etape și optimizarea pentru ecrane pliabile.
+Aplicație personală de fitness în română: GYM FOCUS MODE, autentificare și sincronizare local-first, jurnal editabil, 50 exerciții/100 fotografii, programe personalizate, GYM ANALYTICS și exporturi. Versiunea 1.0.0-rc.1 păstrează optimizarea pentru ecrane pliabile și include extensia pentru conturi, sporturi, GPS web opțional, verificare administrativă și competiții private.
 
 ## Instalare
 
@@ -14,6 +14,9 @@ Node.js 22+, MySQL 8.4 sau MariaDB 10.11. Ghid complet [docs/STEP-5.md](docs/STE
 - [Analytics](docs/STEP-4.md)
 - [Competition — conturi](docs/COMPETITION-STEP-1.md)
 - [Competition — sporturi, calorii și GPS web](docs/COMPETITION-STEP-2.md)
+- [Competition — integritate](docs/COMPETITION-STEP-3.md)
+- [Competition — clasamente](docs/COMPETITION-STEP-4.md)
+- [Competition — arhitectură și lansare](docs/COMPETITION-STEP-5.md)
 - [Instalare, securitate și recuperare](docs/STEP-5.md)
 - [Fotografii și atribuiri](docs/MEDIA.md)
 

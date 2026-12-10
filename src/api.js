@@ -1,65 +1,158 @@
-import {randomUUID} from 'node:crypto';
-import {digest,token,equal,hashPassword,verifyPassword,passwordNeedsUpgrade,cookie,cookieHeader,safeMutation} from './security.js';
-import {BadInput,validateAccount,validateState,revision} from './validate.js';
-import {register,readState,writeState} from './repository.js';
-import {transaction} from './database.js';
-import {consumeLimit,pruneLimits} from './rate-limit.js';
-import {accessFor} from './profiles.js';
-import {json,body,accountBody,AUTH_BODY,MAX_BODY} from './http-json.js';
-import {competitionRoutes} from './competition-routes.js';
-import {integrityRoutes} from './integrity-routes.js';
-import {sportRoutes} from './sport-routes.js';
-import {profileRoutes} from './profile-routes.js';
-const SESSION_SECONDS=30*24*60*60;
-export function createApi(pool,{origin,signupToken='',secure=origin.startsWith('https:')}){
- async function auth(req){const t=cookie(req);if(!t)return null;const [rows]=await pool.execute("SELECT u.id,u.email,COALESCE(a.access_role,'user') AS role FROM login_sessions s JOIN users u ON u.id=s.user_id LEFT JOIN user_access a ON a.user_id=u.id WHERE s.token_hash=? AND s.expires_at>? AND COALESCE(a.is_suspended,0)=0",[digest(t),Date.now()]);return rows[0]??null}
- async function newSession(req,res,user,expectedHash,upgrade=null){
-  const old=cookie(req),t=token(),expiry=Date.now()+SESSION_SECONDS*1000;
-  await pool.execute('DELETE FROM login_sessions WHERE expires_at<=?',[Date.now()]);
-  await transaction(pool,async c=>{
-   const [rows]=await c.execute('SELECT password_hash FROM users WHERE id=? FOR UPDATE',[user.id]);
-   if(!rows.length||rows[0].password_hash!==expectedHash||(await accessFor(c,user.id)).suspended)throw new BadInput('Autentificarea s-a schimbat. Reconectează-te.',401);
-   if(upgrade)await c.execute('UPDATE users SET password_hash=? WHERE id=?',[upgrade,user.id]);
-   if(old)await c.execute('DELETE FROM login_sessions WHERE token_hash=?',[digest(old)]);
-   await c.execute('INSERT INTO login_sessions (token_hash,user_id,expires_at) VALUES (?,?,?)',[digest(t),user.id,expiry]);
-  });res.setHeader('Set-Cookie',cookieHeader(t,secure,SESSION_SECONDS))
- }
- async function limited(res,key,limit,window){if(await consumeLimit(pool,origin+':'+key,limit,window))return false;res.setHeader('Retry-After',String(Math.ceil(window/1000)));json(res,429,{error:'Prea multe încercări. Încearcă mai târziu.'});return true}
- return async function api(req,res,url){
- try{
-  const path=url.pathname,method=req.method;
-  if(method!=='GET'&&method!=='HEAD'&&!safeMutation(req,origin))return json(res,403,{error:'Cerere din origine nepermisă.'});
-  if(path==='/api/auth/signup'&&method==='POST'){
-   if(await limited(res,'signup',12,60*60*1000))return;await pruneLimits(pool);
-   const b=await body(req,AUTH_BODY);if(typeof b.invite!=='string'||!b.invite||b.invite.length>512)return json(res,403,{error:'Cod de invitație invalid.'});
-   const legacy=!!signupToken&&equal(digest(b.invite),digest(signupToken)),inviteHash=legacy?null:digest(b.invite);
-   const {email,password}=validateAccount(b,true);
-   if(!legacy){const [valid]=await pool.execute('SELECT id FROM account_invitations WHERE token_hash=? AND email=? AND used_at IS NULL AND revoked_at IS NULL AND expires_at>?',[inviteHash,email,Date.now()]);if(!valid.length)return json(res,403,{error:'Cod de invitație invalid, expirat sau utilizat.'})}
-   const user={id:randomUUID(),email,hash:await hashPassword(password)};
-   try{await register(pool,user,{inviteHash})}catch(e){if(e.code==='ER_DUP_ENTRY')return json(res,409,{error:'Contul există deja.'});throw e}
-   await newSession(req,res,user,user.hash);return json(res,201,{user:{id:user.id,email},...await readState(pool,user.id)})
+import { randomUUID } from 'node:crypto';
+import {
+  digest,
+  token,
+  equal,
+  hashPassword,
+  verifyPassword,
+  passwordNeedsUpgrade,
+  cookie,
+  cookieHeader,
+  safeMutation,
+} from './security.js';
+import { BadInput, validateAccount, validateState, revision } from './validate.js';
+import { register, readState, writeState } from './repository.js';
+import { transaction } from './database.js';
+import { consumeLimit, pruneLimits } from './rate-limit.js';
+import { accessFor } from './profiles.js';
+import { json, body, accountBody, AUTH_BODY, MAX_BODY } from './http-json.js';
+import { competitionRoutes } from './competition-routes.js';
+import { integrityRoutes } from './integrity-routes.js';
+import { sportRoutes } from './sport-routes.js';
+import { profileRoutes } from './profile-routes.js';
+const SESSION_SECONDS = 30 * 24 * 60 * 60;
+export function createApi(pool, { origin, signupToken = '', secure = origin.startsWith('https:') }) {
+  async function auth(req) {
+    const t = cookie(req);
+    if (!t) return null;
+    const [rows] = await pool.execute(
+      "SELECT u.id,u.email,COALESCE(a.access_role,'user') AS role FROM login_sessions s JOIN users u ON u.id=s.user_id LEFT JOIN user_access a ON a.user_id=u.id WHERE s.token_hash=? AND s.expires_at>? AND COALESCE(a.is_suspended,0)=0",
+      [digest(t), Date.now()],
+    );
+    return rows[0] ?? null;
   }
-  if(path==='/api/auth/login'&&method==='POST'){
-   if(await limited(res,'login-global',60,15*60*1000))return;await pruneLimits(pool);
-   const b=await body(req,AUTH_BODY),{email,password}=validateAccount(b);
-   if(await limited(res,'login-email:'+email,10,15*60*1000))return;
-   const [rows]=await pool.execute('SELECT id,email,password_hash FROM users WHERE email=?',[email]);const user=rows[0];
-   if(!await verifyPassword(password,user?.password_hash)||(await accessFor(pool,user.id)).suspended)return json(res,401,{error:'E-mail sau parolă incorectă.'});
-   const upgrade=passwordNeedsUpgrade(user.password_hash)?await hashPassword(password):null;
-   await newSession(req,res,user,user.password_hash,upgrade);return json(res,200,{user:{id:user.id,email:user.email},...await readState(pool,user.id)})
+  async function newSession(req, res, user, expectedHash, upgrade = null) {
+    const old = cookie(req),
+      t = token(),
+      expiry = Date.now() + SESSION_SECONDS * 1000;
+    await pool.execute('DELETE FROM login_sessions WHERE expires_at<=?', [Date.now()]);
+    await transaction(pool, async (c) => {
+      const [rows] = await c.execute('SELECT password_hash FROM users WHERE id=? FOR UPDATE', [user.id]);
+      if (!rows.length || rows[0].password_hash !== expectedHash || (await accessFor(c, user.id)).suspended)
+        throw new BadInput('Autentificarea s-a schimbat. Reconectează-te.', 401);
+      if (upgrade) await c.execute('UPDATE users SET password_hash=? WHERE id=?', [upgrade, user.id]);
+      if (old) await c.execute('DELETE FROM login_sessions WHERE token_hash=?', [digest(old)]);
+      await c.execute('INSERT INTO login_sessions (token_hash,user_id,expires_at) VALUES (?,?,?)', [
+        digest(t),
+        user.id,
+        expiry,
+      ]);
+    });
+    res.setHeader('Set-Cookie', cookieHeader(t, secure, SESSION_SECONDS));
   }
-  if(path==='/api/auth/logout'&&method==='POST'){const b=await body(req,AUTH_BODY),logged=await auth(req);if(b.userId&&logged&&b.userId!==logged.id)return json(res,403,{error:'Identitatea contului diferă.'});const t=cookie(req);if(t)await pool.execute('DELETE FROM login_sessions WHERE token_hash=?',[digest(t)]);res.setHeader('Set-Cookie',cookieHeader('',secure,0));return json(res,200,{ok:true})}
-  const user=await auth(req);if(!user)return json(res,401,{error:'Autentificare necesară.'});
-  if(path==='/api/state'&&method==='GET')return json(res,200,{user:{id:user.id,email:user.email},...await readState(pool,user.id)});
-  if(path==='/api/state'&&method==='PUT'){const b=await accountBody(req,user,MAX_BODY);const state=validateState(b.state),expected=revision(b.revision);const result=await writeState(pool,user.id,expected,state);if(result.conflict)return json(res,409,{error:'Versiunea de pe server s-a schimbat.',revision:result.revision});return json(res,200,result)}
-  if(path.startsWith('/api/admin/')&&user.role!=='admin')return json(res,403,{error:'Acces administrativ necesar.'});
-  const context={pool,req,res,url,user,path,method,limited};
-  const match=prefix=>path===prefix||path.startsWith(prefix+'/');
-  if(match('/api/competitions')||match('/api/admin/competitions'))return await competitionRoutes(context);
-  if(match('/api/integrity')||match('/api/admin/integrity'))return await integrityRoutes(context);
-  if(match('/api/sports')||match('/api/composition'))return await sportRoutes(context);
-  if(match('/api/profile')||path.startsWith('/api/admin/'))return await profileRoutes(context);
-  return json(res,404,{error:'Rută necunoscută.'});
- }catch(e){if(e instanceof BadInput)return json(res,e.status,{error:e.message});if(e.code==='AUTH_BUSY'){res.setHeader('Retry-After','5');return json(res,503,{error:'Autentificare ocupată. Încearcă din nou.'})}console.error('API error:',e.code||e.name);return json(res,503,{error:'Serverul nu este disponibil momentan.'})}
- }
+  async function limited(res, key, limit, window) {
+    if (await consumeLimit(pool, origin + ':' + key, limit, window)) return false;
+    res.setHeader('Retry-After', String(Math.ceil(window / 1000)));
+    json(res, 429, { error: 'Prea multe încercări. Încearcă mai târziu.' });
+    return true;
+  }
+  return async function api(req, res, url) {
+    try {
+      const path = url.pathname,
+        method = req.method;
+      if (method !== 'GET' && method !== 'HEAD' && !safeMutation(req, origin))
+        return json(res, 403, { error: 'Cerere din origine nepermisă.' });
+      if (path === '/api/auth/signup' && method === 'POST') {
+        if (await limited(res, 'signup', 12, 60 * 60 * 1000)) return;
+        await pruneLimits(pool);
+        const b = await body(req, AUTH_BODY);
+        if (typeof b.invite !== 'string' || !b.invite || b.invite.length > 512)
+          return json(res, 403, { error: 'Cod de invitație invalid.' });
+        const legacy = !!signupToken && equal(digest(b.invite), digest(signupToken)),
+          inviteHash = legacy ? null : digest(b.invite);
+        const { email, password } = validateAccount(b, true);
+        if (!legacy) {
+          const [valid] = await pool.execute(
+            'SELECT id FROM account_invitations WHERE token_hash=? AND email=? AND used_at IS NULL AND revoked_at IS NULL AND expires_at>?',
+            [inviteHash, email, Date.now()],
+          );
+          if (!valid.length)
+            return json(res, 403, { error: 'Cod de invitație invalid, expirat sau utilizat.' });
+        }
+        const user = { id: randomUUID(), email, hash: await hashPassword(password) };
+        try {
+          await register(pool, user, { inviteHash });
+        } catch (e) {
+          if (e.code === 'ER_DUP_ENTRY') return json(res, 409, { error: 'Contul există deja.' });
+          throw e;
+        }
+        await newSession(req, res, user, user.hash);
+        return json(res, 201, { user: { id: user.id, email }, ...(await readState(pool, user.id)) });
+      }
+      if (path === '/api/auth/login' && method === 'POST') {
+        if (await limited(res, 'login-global', 60, 15 * 60 * 1000)) return;
+        await pruneLimits(pool);
+        const b = await body(req, AUTH_BODY),
+          { email, password } = validateAccount(b);
+        if (await limited(res, 'login-email:' + email, 10, 15 * 60 * 1000)) return;
+        const [rows] = await pool.execute('SELECT id,email,password_hash FROM users WHERE email=?', [email]);
+        const user = rows[0];
+        if (
+          !(await verifyPassword(password, user?.password_hash)) ||
+          (await accessFor(pool, user.id)).suspended
+        )
+          return json(res, 401, { error: 'E-mail sau parolă incorectă.' });
+        const upgrade = passwordNeedsUpgrade(user.password_hash) ? await hashPassword(password) : null;
+        await newSession(req, res, user, user.password_hash, upgrade);
+        return json(res, 200, {
+          user: { id: user.id, email: user.email },
+          ...(await readState(pool, user.id)),
+        });
+      }
+      if (path === '/api/auth/logout' && method === 'POST') {
+        const b = await body(req, AUTH_BODY),
+          logged = await auth(req);
+        if (b.userId && logged && b.userId !== logged.id)
+          return json(res, 403, { error: 'Identitatea contului diferă.' });
+        const t = cookie(req);
+        if (t) await pool.execute('DELETE FROM login_sessions WHERE token_hash=?', [digest(t)]);
+        res.setHeader('Set-Cookie', cookieHeader('', secure, 0));
+        return json(res, 200, { ok: true });
+      }
+      const user = await auth(req);
+      if (!user) return json(res, 401, { error: 'Autentificare necesară.' });
+      if (path === '/api/state' && method === 'GET')
+        return json(res, 200, {
+          user: { id: user.id, email: user.email },
+          ...(await readState(pool, user.id)),
+        });
+      if (path === '/api/state' && method === 'PUT') {
+        const b = await accountBody(req, user, MAX_BODY);
+        const state = validateState(b.state),
+          expected = revision(b.revision);
+        const result = await writeState(pool, user.id, expected, state);
+        if (result.conflict)
+          return json(res, 409, { error: 'Versiunea de pe server s-a schimbat.', revision: result.revision });
+        return json(res, 200, result);
+      }
+      if (path.startsWith('/api/admin/') && user.role !== 'admin')
+        return json(res, 403, { error: 'Acces administrativ necesar.' });
+      const context = { pool, req, res, url, user, path, method, limited };
+      const match = (prefix) => path === prefix || path.startsWith(prefix + '/');
+      if (match('/api/competitions') || match('/api/admin/competitions'))
+        return await competitionRoutes(context);
+      if (match('/api/integrity') || match('/api/admin/integrity')) return await integrityRoutes(context);
+      if (match('/api/sports') || match('/api/composition')) return await sportRoutes(context);
+      if (match('/api/profile') || path.startsWith('/api/admin/')) return await profileRoutes(context);
+      return json(res, 404, { error: 'Rută necunoscută.' });
+    } catch (e) {
+      if (e instanceof BadInput) return json(res, e.status, { error: e.message });
+      if (e.code === 'AUTH_BUSY') {
+        res.setHeader('Retry-After', '5');
+        return json(res, 503, { error: 'Autentificare ocupată. Încearcă din nou.' });
+      }
+      console.error('API error:', e.code || e.name);
+      return json(res, 503, { error: 'Serverul nu este disponibil momentan.' });
+    }
+  };
 }

@@ -33,3 +33,10 @@ test('all browser modules and styles are explicitly served and precached; API ne
  assert.ok(!/['"]\.\/api\//.test(sw),'API must never be in cache allowlist');
  for(const p of code){execFileSync(process.execPath,['--check',join(root,p)],{stdio:'pipe'});}
 });
+
+test('refactored orchestration and tracker remain readable rather than minified',()=>{
+ for(const p of ['public/app.js','public/focus-view.js','public/sport-tracker.js','public/workout-device.js','src/http-json.js','src/competition-routes.js','src/integrity-routes.js','src/profile-routes.js','src/sport-routes.js']){
+  const longest=Math.max(...read(p).split('\n').map(l=>l.length));
+  assert.ok(longest<=140,p+' has a line over 140 characters');
+ }
+});
