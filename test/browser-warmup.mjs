@@ -7,7 +7,13 @@ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(
 const synced=()=>page.waitForFunction(()=>['homeSync','journalSync'].some(id=>document.getElementById(id)?.textContent.startsWith('Sincronizat')),{},{timeout:20000});
 const remote=()=>page.evaluate(()=>fetch('./api/state').then(r=>r.json()));
 const phase=v=>page.waitForFunction(v=>document.querySelector('#live').dataset.phase===v,v);
-const checkFit=async label=>{const r=await page.locator('#live').evaluate(el=>({h:el.clientHeight,scroll:el.scrollHeight,w:el.clientWidth,scrollW:el.scrollWidth}));assert.ok(r.scroll<=r.h+2&&r.scrollW<=r.w+2,label+' '+JSON.stringify(r))};
+const checkFit=async label=>{
+ // ResizeObserver / viewport resize events are asynchronous. Verify the same
+ // dimensions after layout has settled, not in the middle of a resize event.
+ const dimensions=()=>page.locator('#live').evaluate(el=>({h:el.clientHeight,scroll:el.scrollHeight,w:el.clientWidth,scrollW:el.scrollWidth}));
+ try{await page.waitForFunction(()=>{const el=document.querySelector('#live');return el.clientHeight>0&&el.scrollHeight<=el.clientHeight+2&&el.scrollWidth<=el.clientWidth+2},null,{timeout:2000})}catch{}
+ const r=await dimensions();assert.ok(r.h>0&&r.scroll<=r.h+2&&r.scrollW<=r.w+2,label+' '+JSON.stringify(r))
+};
 try{
  await page.clock.install();await page.goto(origin);await page.locator('#signupMode').click();await page.locator('#accountEmail').fill('warmup-'+Date.now()+'@test.invalid');await page.locator('#accountPassword').fill('browser-password-2026');await page.locator('#accountInvite').fill(process.env.SIGNUP_TOKEN);await page.locator('#accountSubmit').click();await page.locator('#home').waitFor({state:'visible'});
  const seed=await page.evaluate(async()=>{const F=await import('./focus-engine.js'),P=await import('./programs.js'),A=await import('./analytics.js'),J=await import('./journal.js'),p=await fetch('./api/state').then(r=>r.json()),state=p.state,at=Date.now()-86400000;
