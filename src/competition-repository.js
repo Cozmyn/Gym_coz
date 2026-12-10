@@ -4,14 +4,14 @@ import {BadInput} from './validate.js';
 import {accessFor} from './profiles.js';
 import {digest} from './security.js';
 import {uuid,interval} from './integrity.js';
-import {ownReport} from './integrity-repository.js';
+import {competitionEvidence} from './integrity-repository.js';
 import {ACTIVITY_MAP,MET_VERSION} from '../public/activity-met.js';
 import {SCORE_VERSION,MAX_MEMBERS,MAX_APPROVED,utcDate,addDays,validateCompetition,validateMembership,windowFor,activityDate,approvedActivity,scoreMember,rankRows,teamRanks,bodyComparison} from './competition-score.js';
 const fail=(s,status=400)=>{throw new BadInput(s,status)};
 const checked=(fn,...args)=>{try{return fn(...args)}catch(e){fail(e.message)}};
 const validCode=code=>typeof code==='string'&&/^[A-Za-z0-9_-]{24}$/.test(code);
 const newCode=()=>randomBytes(18).toString('base64url');
-const asCompetition=r=>({id:r.id,title:r.title,from:r.date_from,to:r.date_to,teams:JSON.parse(r.teams_json),ruleVersion:r.rule_version,createdAt:Number(r.created_at),finalizedAt:r.finalized_at==null?null:Number(r.finalized_at)});
+const asCompetition=r=>({id:r.id,title:r.title,from:r.date_from,to:r.date_to,teams:JSON.parse(r.teams_json),ruleVersion:r.rule_version,metVersion:r.met_version,createdAt:Number(r.created_at),finalizedAt:r.finalized_at==null?null:Number(r.finalized_at)});
 const status=(c,now)=>c.finalizedAt!=null?'finalized':utcDate(now)<c.from?'upcoming':utcDate(now)>c.to?'ended':'active';
 const asMember=r=>({userId:r.user_id,alias:r.alias_name,team:r.team_name,goalMinutes:Number(r.goal_minutes),shareBody:!!Number(r.share_body),joinDate:utcDate(Number(r.joined_at)),withdrawn:r.withdrawn_at!=null,shareStats:!!Number(r.share_stats),profileBody:!!Number(r.profile_body),suspended:!!Number(r.is_suspended)});
 const visible=m=>!m.withdrawn&&!m.suspended&&m.shareStats;
@@ -29,8 +29,8 @@ function ensureOpen(c,now){if(c.finalizedAt!=null||utcDate(now)>c.to)fail('Însc
 export async function createCompetition(pool,actor,input,now=Date.now()){
  const v=checked(validateCompetition,input,now),id=randomUUID(),code=newCode();
  return transaction(pool,async c=>{await lockUser(c,actor,true);
- await c.execute('INSERT INTO competitions (id,title,date_from,date_to,teams_json,invite_hash,rule_version,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?)',[id,v.title,v.from,v.to,JSON.stringify(v.teams),digest(code),SCORE_VERSION,actor,now]);await audit(c,actor,'competition.create',id,now);
- return {competition:{id,...v,ruleVersion:SCORE_VERSION,createdAt:now,finalizedAt:null},code}
+ await c.execute('INSERT INTO competitions (id,title,date_from,date_to,teams_json,invite_hash,rule_version,met_version,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',[id,v.title,v.from,v.to,JSON.stringify(v.teams),digest(code),SCORE_VERSION,MET_VERSION,actor,now]);await audit(c,actor,'competition.create',id,now);
+ return {competition:{id,...v,ruleVersion:SCORE_VERSION,metVersion:MET_VERSION,createdAt:now,finalizedAt:null},code}
  });
 }
 export async function rotateCompetitionCode(pool,actor,id,now=Date.now()){
@@ -81,6 +81,7 @@ async function candidates(c,user,from,to,now){
  return [...gym,...sport.map(r=>({kind:'sport',record:JSON.parse(r.payload)}))].filter(({kind,record})=>{const date=activityDate(kind,record),span=interval(kind,record);return date&&date>=from&&date<=to&&(!span||span.end<=now)})
 }
 async function calculate(c,comp,ms,ranges,now){
+ if(comp.ruleVersion!==SCORE_VERSION||comp.metVersion!==MET_VERSION)fail('Versiunea regulilor nu mai este disponibilă pentru recalculare.',409);
  const results=new Map();let checkedCount=0;
  const from=comp.from,to=comp.to<utcDate(now)?comp.to:utcDate(now);
  for(const m of ms){
@@ -94,7 +95,7 @@ async function calculate(c,comp,ms,ranges,now){
   for(const {kind,record} of items){if(activityDate(kind,record)<m.joinDate)continue;
    if(!approved.has(kind+':'+record.id)){row.unapproved++;continue}
    if(++checkedCount>MAX_APPROVED)fail('Limita de 2.000 de verificări pentru un concurs a fost depășită. Alege o competiție mai scurtă; rezultatul nu a fost trunchiat.',409);
-   const report=await ownReport(c,m.userId,kind,record.id,now);if(!report.eligibleForCompetition){row.unapproved++;continue}
+   const report=await competitionEvidence(c,m.userId,kind,record,now);if(!report.eligibleForCompetition){row.unapproved++;continue}
    const activity=approvedActivity(kind,record,weights);if(activity)valid.push(activity);else row.noTiming++
   }
   for(const [key,range] of Object.entries(ranges))row.windows[key]=scoreMember(valid,m,range);
@@ -118,12 +119,12 @@ export async function competitionBoard(pool,user,id,{admin=false,window='all',me
  if(!admin&&(!mine||!visible(mine)))fail('Clasamentul este privat. Înscrierea și distribuirea statisticilor sunt necesare.',403);
  const ms=all.filter(visible),range=windowFor(comp.from,comp.to,now,window);
  let results;if(comp.finalizedAt!=null){const [data]=await c.execute('SELECT user_id,score_json FROM competition_scores WHERE competition_id=?',[id]);results=new Map(data.map(r=>[r.user_id,JSON.parse(r.score_json)]))}else results=await calculate(c,comp,ms,{[window]:range},now);
- const rows=[];
+ const rows=[],bodyRows=[];
  for(const m of ms){const s=results.get(m.userId)?.windows?.[window];if(!s)continue;const row={memberId:publicId(id,m.userId),alias:m.alias,team:m.team,score:s,isMe:m.userId===user};
  // Never expose body values to a nonmember admin or without BOTH consent settings.
- if(includeBody&&mine&&visible(mine)&&mine.shareBody&&mine.profileBody&&m.shareBody&&m.profileBody&&range.days>0){const {weights,composition}=await readMeasurements(c,m.userId,range.from,range.to,true);row.body=bodyComparison(weights,composition,range)}
+ if(includeBody&&mine&&visible(mine)&&mine.shareBody&&mine.profileBody&&m.shareBody&&m.profileBody&&range.days>0){const {weights,composition}=await readMeasurements(c,m.userId,range.from,range.to,true);bodyRows.push({memberId:row.memberId,alias:row.alias,body:bodyComparison(weights,composition,range)})}
  rows.push(row)}
  const own=results.get(user);
- return {competition:comp,status:status(comp,now),range,window,metric,discipline,scoreVersion:SCORE_VERSION,metVersion:MET_VERSION,calculatedAt:comp.finalizedAt??now,bodyAsOf:includeBody?now:null,rows:rankRows(rows,metric,discipline),teams:teamRanks(rows,comp.teams),participantCount:rows.length,own:mine&&visible(mine)?{memberId:publicId(id,user),goalMinutes:mine.goalMinutes,shareBody:mine.shareBody,unapproved:own?.unapproved??0,noTiming:own?.noTiming??0,score:own?.windows?.[window]??null}:null}
+ return {competition:comp,status:status(comp,now),range,window,metric,discipline,scoreVersion:comp.ruleVersion,metVersion:comp.metVersion,calculatedAt:comp.finalizedAt??now,bodyAsOf:includeBody?now:null,rows:rankRows(rows,metric,discipline),bodyRows:bodyRows.sort((a,b)=>a.alias.localeCompare(b.alias)),teams:teamRanks(rows,comp.teams),participantCount:rows.length,own:mine&&visible(mine)?{memberId:publicId(id,user),goalMinutes:mine.goalMinutes,shareBody:mine.shareBody,unapproved:own?.unapproved??0,noTiming:own?.noTiming??0,score:own?.windows?.[window]??null}:null}
  }));
 }

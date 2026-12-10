@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {randomUUID} from 'node:crypto';
+import {createPool,initialize} from '../src/database.js';
+import {createApi} from '../src/api.js';
+import {grantAdmin,saveProfile} from '../src/profiles.js';
+import {register,writeState,readState} from '../src/repository.js';
+import {insertSport,deleteSport} from '../src/sport-repository.js';
+import {ownReport,reviewActivity} from '../src/integrity-repository.js';
+import {joinCompetition,finalizeCompetition} from '../src/competition-repository.js';
+import {utcDate,addDays} from '../src/competition-score.js';
+test('ten participants: private competition, current approvals, caps, consent, team results and final snapshot',{skip:process.env.TEST_MYSQL!=='1',timeout:120000},async t=>{
+ const pool=createPool();await initialize(pool);let api;const server=http.createServer((req,res)=>api(req,res,new URL(req.url,'http://localhost')));await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const origin='http://127.0.0.1:'+server.address().port,invite='competition-'+randomUUID(),password='competition-test-password-2026',ids=[],comps=[];api=createApi(pool,{origin,signupToken:invite,secure:false});
+ t.after(async()=>{for(const id of comps)await pool.execute('DELETE FROM competitions WHERE id=?',[id]);for(const id of ids){await pool.execute('DELETE FROM admin_audit_log WHERE actor_id=?',[id]);await pool.execute('DELETE FROM users WHERE id=?',[id])}await new Promise(r=>server.close(r));await pool.end()});
+ async function call(path,method='GET',body,cookie){const r=await fetch(origin+'/api/'+path,{method,headers:{'content-type':'application/json','x-gym-request':'1',origin,...(cookie?{cookie}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,p:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0],cache:r.headers.get('cache-control')}}
+ async function signup(){const x=await call('auth/signup','POST',{email:randomUUID()+'@test.invalid',password,invite});assert.equal(x.status,201);ids.push(x.p.user.id);return x}
+ const admin=await signup(),a=await signup(),b=await signup(),aid=a.p.user.id,bid=b.p.user.id,actor=admin.p.user.id;
+ await grantAdmin(pool,admin.p.user.email);const ac=(await call('auth/login','POST',{email:admin.p.user.email,password})).cookie;
+ const now=Date.now(),date=utcDate(now),spec={title:'Synthetic 10',from:date,to:date,teams:['A','B']};
+ assert.equal((await call('admin/competitions','POST',{userId:aid,competition:spec},a.cookie)).status,403);
+ const created=await call('admin/competitions','POST',{userId:actor,competition:spec},ac);assert.equal(created.status,201);const id=created.p.competition.id;comps.push(id);const old=created.p.code;
+ const rotate=await call('admin/competitions/'+id+'/rotate','POST',{userId:actor},ac);assert.equal(rotate.status,200);const code=rotate.p.code;assert.notEqual(code,old);
+ assert.equal((await call('competitions/preview','POST',{userId:aid,code:old},a.cookie)).status,404);
+ assert.equal((await call('competitions/preview','POST',{userId:aid,code},a.cookie)).p.competition.id,id);
+ const board='competitions/'+id+'/board',membership={code,alias:'P1',goalMinutes:120,team:'A',shareBody:true,accept:true};
+ assert.equal((await call(board)).status,401);assert.equal((await call(board,'GET',undefined,a.cookie)).status,403);
+ assert.equal((await call('competitions/join','POST',{userId:aid,membership},a.cookie)).status,403);
+ await saveProfile(pool,aid,{displayName:'Private name A',heightCm:180,shareStats:true,shareBody:true});
+ await saveProfile(pool,bid,{displayName:'Private name B',shareStats:true,shareBody:true});
+ assert.equal((await call('competitions/join','POST',{userId:aid,membership},a.cookie)).status,200);
+ assert.equal((await call('competitions/join','POST',{userId:bid,membership},b.cookie)).status,409);
+ assert.equal((await call('competitions/join','POST',{userId:bid,membership:{...membership,alias:'P2',team:'B'}},b.cookie)).status,200);
+ for(let n=3;n<=10;n++){const user={id:randomUUID(),email:randomUUID()+'@test.invalid',hash:'not-a-login-test'};await register(pool,user);ids.push(user.id);await saveProfile(pool,user.id,{displayName:'Private '+n,shareStats:true});await joinCompetition(pool,user.id,{...membership,alias:'P'+n,team:n%2?'A':'B',shareBody:false},now)}
+ const w=await readState(pool,aid);w.state.measurements=[{id:'w1',date,weight:80,waist:null,chest:null,hips:null,arm:null,thigh:null,notes:''}];assert.ok(!(await writeState(pool,aid,w.revision,w.state)).conflict);
+ const run=(rid,seconds,distance,external=999)=>({id:rid,activity:'run',variant:'steady',date,source:'manual',startedAt:null,finishedAt:null,totalSeconds:seconds,activeSeconds:seconds,distanceSource:'manual',distanceKm:distance,externalKcal:external,externalKind:'active',externalSource:'test',route:[],gpsStatus:'off'});
+ await insertSport(pool,aid,run('a1',1800,5));await insertSport(pool,aid,run('a2',2700,6));await insertSport(pool,aid,run('a3',1800,5));await insertSport(pool,bid,run('b1',300,.5));await insertSport(pool,bid,run('b2',3600,8));
+ async function approve(user,rid,decision='approved'){const report=await ownReport(pool,user,'sport',rid);return reviewActivity(pool,actor,{userId:user,kind:'sport',id:rid,decision,note:'Synthetic review',evidenceHash:report.evidenceHash})}
+ for(const rid of ['a1','a2','a3'])await approve(aid,rid);await approve(bid,'b1');
+ let live=await call(board+'?body=1','GET',undefined,a.cookie);assert.equal(live.status,200,JSON.stringify(live.p));assert.equal(live.cache,'no-store');assert.equal(live.p.participantCount,10);assert.equal(live.p.rows[0].alias,'P1');assert.equal(live.p.own.score.minutes,60);assert.equal(live.p.own.score.sessions,2);assert.equal(live.p.own.score.duplicates,1);assert.ok(live.p.own.score.estimatedActiveKcal<999);assert.equal(live.p.teams.length,2);assert.equal(live.p.bodyRows.length,2);
+ assert.ok(!JSON.stringify(live.p).includes(a.p.user.email));assert.ok(!JSON.stringify(live.p).includes('Private name'));assert.ok(!JSON.stringify(live.p).includes('externalKcal'));assert.ok(!JSON.stringify(live.p).includes('weightKg'));
+ const distance=await call(board+'?discipline=run&window=7','GET',undefined,a.cookie);assert.equal(distance.status,200);assert.equal(distance.p.rows[0].alias,'P1');assert.equal(distance.p.rows[0].score.disciplines.run.distanceKm,9);
+ assert.equal((await call('admin/competitions/'+id+'/board','GET',undefined,a.cookie)).status,403);
+ assert.equal((await call('admin/competitions/'+id+'/board?body=1','GET',undefined,ac)).p.bodyRows.length,0);
+ assert.equal((await call('competitions/'+id+'/body','POST',{userId:aid,shareBody:false},a.cookie)).status,200);
+ assert.equal((await call(board+'?body=1','GET',undefined,a.cookie)).p.bodyRows.length,0);
+ await saveProfile(pool,bid,{displayName:'Private name B',shareStats:false});assert.equal((await call(board,'GET',undefined,a.cookie)).p.participantCount,9);assert.equal((await call(board,'GET',undefined,b.cookie)).status,403);
+ await saveProfile(pool,bid,{shareStats:true,shareBody:true});assert.equal((await call(board,'GET',undefined,a.cookie)).p.participantCount,10);
+ // A later matching manual entry changes the evidence hash of the older ones.
+ await insertSport(pool,aid,run('a4',1800,5));live=await call(board,'GET',undefined,a.cookie);assert.equal(live.status,200);assert.equal(live.p.own.score.sessions,1);assert.equal(live.p.own.unapproved,3);
+ await approve(aid,'a1');await approve(aid,'a3');await approve(aid,'a4');
+ assert.equal((await call('admin/competitions/'+id+'/finalize','POST',{userId:actor},ac)).status,409);
+ await finalizeCompetition(pool,actor,id,now+86400000);
+ const frozen=await call(board,'GET',undefined,a.cookie);assert.equal(frozen.status,200);assert.equal(frozen.p.status,'finalized');assert.equal(frozen.p.own.score.minutes,60);
+ await deleteSport(pool,aid,'a2');const unchanged=await call(board,'GET',undefined,a.cookie);assert.deepEqual(unchanged.p.own.score,frozen.p.own.score);
+ assert.equal((await call('competitions/'+id+'/leave','POST',{userId:bid},b.cookie)).status,200);assert.equal((await call(board,'GET',undefined,a.cookie)).p.participantCount,9);assert.equal((await call(board,'GET',undefined,b.cookie)).status,403);
+ assert.equal((await call('competitions/join','POST',{userId:bid,membership},b.cookie)).status,409);
+ const [stored]=await pool.execute('SELECT score_json FROM competition_scores WHERE competition_id=?',[id]);assert.equal(stored.length,9);assert.ok(stored.every(x=>!x.score_json.includes('weightKg')));
+});

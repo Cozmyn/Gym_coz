@@ -236,6 +236,7 @@ CREATE TABLE IF NOT EXISTS competitions (
  teams_json VARCHAR(2000) NOT NULL,
  invite_hash CHAR(64) CHARACTER SET ascii NOT NULL UNIQUE,
  rule_version VARCHAR(40) CHARACTER SET ascii NOT NULL,
+ met_version VARCHAR(40) CHARACTER SET ascii NOT NULL,
  created_by CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
  created_at BIGINT UNSIGNED NOT NULL,
  finalized_at BIGINT UNSIGNED NULL,

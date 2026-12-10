@@ -57,8 +57,8 @@ async function related(c,user,kind,r){
  const [sports]=await c.execute('SELECT payload FROM sport_activities WHERE user_id=? AND deleted_at IS NULL AND activity_date>=? AND activity_date<=? LIMIT 1000',[user,from,to]);for(const x of sports)others.push({kind:'sport',record:JSON.parse(x.payload)});
  return others
 }
-async function report(c,user,kind,id,now=Date.now()){
- const record=await loadRecord(c,user,kind,id);
+async function report(c,user,kind,id,now=Date.now(),serverRecord=null){
+ const record=serverRecord??await loadRecord(c,user,kind,id);
  const [er]=await c.execute('SELECT seq,event_type,client_at,received_at,session_tag,event_data FROM integrity_events WHERE user_id=? AND activity_kind=? AND activity_id=? AND received_at>? ORDER BY seq LIMIT 2000',[user,kind,id,now-EVENT_TTL]);
  const events=er.map(e=>({seq:String(e.seq),type:e.event_type,at:Number(e.client_at),receivedAt:Number(e.received_at),sessionTag:e.session_tag,data:JSON.parse(e.event_data)}));
  const [lr]=await c.execute('SELECT endpoint,lat,lon,accuracy_m,client_at,received_at FROM integrity_locations WHERE user_id=? AND activity_kind=? AND activity_id=? AND received_at>? ORDER BY endpoint',[user,kind,id,now-LOCATION_TTL]);
@@ -74,6 +74,8 @@ async function report(c,user,kind,id,now=Date.now()){
  const title=kind==='gym'?record.title||'Workout '+record.program:record.activity==='other'?record.customName:record.activity;
  return {userId:user,kind,id,title,date:kind==='gym'?(record.journalDate||new Date(record.start).toISOString().slice(0,10)):record.date,...result,status,automaticStatus:result.status,evidenceHash,review,locations,eligibleForCompetition:status==='approved'};
 }
+// Internal only: use a record already read from the database in the same scoring transaction.
+export async function competitionEvidence(c,user,kind,record,now){return report(c,user,kind,record.id,now,record)}
 export async function ownReport(pool,user,kind,id,now=Date.now()){const r=await report(pool,user,kind,id,now);return r}
 export async function adminReport(pool,actor,user,kind,id){if(!uuid(user))fail('Cont invalid.');return transaction(pool,async c=>{await lock(c,actor,true);const r=await report(c,user,kind,id);if(r.locations.length)await c.execute('INSERT INTO admin_audit_log (actor_id,action,subject_id,created_at) VALUES (?,?,?,?)',[actor,'integrity.location.read',user,Date.now()]);return r})}
 export async function listForAdmin(pool,actor,page=0,target=null){
