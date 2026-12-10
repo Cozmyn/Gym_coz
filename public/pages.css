@@ -121,3 +121,6 @@
 
 /* Stage 5 — account maintenance only. */#restoreBackup{margin:8px 0}
 #offlineReadiness{color:var(--accent)}
+
+/* Private local route sketch uses the shared accent, not feature-local colors. */
+.sport-route-line{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
