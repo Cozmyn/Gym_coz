@@ -1,7 +1,7 @@
 name: Stage 5 release validation
 on:
   push:
-    branches: [step-5-release, update-warmup-focus, update-focus-cardio-music, fix-spotify-global, focus-dual-photos, edit-exercise-sets, competition-step-1-accounts, competition-step-2-science, main]
+    branches: [step-5-release, update-warmup-focus, update-focus-cardio-music, fix-spotify-global, focus-dual-photos, edit-exercise-sets, competition-step-1-accounts, competition-step-2-science, competition-step-3-integrity, main]
   pull_request:
     branches: [main]
 permissions:
@@ -54,12 +54,13 @@ jobs:
       - run: npm run db:init
       - run: node test/migration-stage3.mjs
       - run: npm test
-      - run: node --check public/app.js && node --check public/account.js && node --check public/journal.js && node --check public/sw.js && node --check public/library-ui.js && node --check public/programs.js && node --check public/analytics.js && node --check public/analytics-ui.js && node --check public/export.js && node --check public/backup.js && node --check public/spotify.js && node --check server.js && node --check app.js
+      - run: node --check public/app.js && node --check public/account.js && node --check public/journal.js && node --check public/telemetry.js && node --check public/integrity-ui.js && node --check src/integrity.js && node --check src/integrity-repository.js && node --check public/sw.js && node --check public/library-ui.js && node --check public/programs.js && node --check public/analytics.js && node --check public/analytics-ui.js && node --check public/export.js && node --check public/backup.js && node --check public/spotify.js && node --check server.js && node --check app.js
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
       - name: Browser focus, offline sync, calendar, programs, analytics and recovery
         run: |
           npm start > /tmp/gym-server.log 2>&1 &
+          trap 'status=$?; if [ "$status" -ne 0 ]; then tail -n 100 /tmp/gym-server.log; fi; exit "$status"' EXIT
           for i in $(seq 1 30); do curl -fsS http://localhost:3000/health && break; sleep 1; done
           curl -fsS http://localhost:3000/health
           node test/browser-spotify.mjs
@@ -71,6 +72,7 @@ jobs:
           python3 test/verify-export.py
           node test/browser-stage5.mjs
           node test/browser-sports.mjs
+          node test/browser-integrity.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -98,4 +100,5 @@ jobs:
             warmup-*.png
             spotify-*.png
             sports-*.png
+            integrity-*.png
           if-no-files-found: ignore

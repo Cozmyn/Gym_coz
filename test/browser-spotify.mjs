@@ -7,7 +7,7 @@ const endpoint=await fetch(origin+'/api/spotify-config');
 assert.equal(endpoint.status,200);assert.equal(endpoint.headers.get('cache-control'),'no-store');assert.deepEqual(await endpoint.json(),{status:'configured',clientId,redirectUri:redirect});assert.equal((await fetch(origin+'/api/spotify-config',{method:'POST'})).status,405);
 const browser=await chromium.launch(),context=await browser.newContext({viewport:{width:411,height:960},deviceScaleFactor:2.625,isMobile:true,hasTouch:true,serviceWorkers:'block'}),page=await context.newPage(),errors=[];
 page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
-let playing=false,skipCount=0,tokenCount=0,denied=true,oauthState,codeChallenge,device=true;
+let playing=false,skipCount=0,tokenCount=0,denied=true,oauthState,codeChallenge,device=true,configFailures=0;
 const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, PUT, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Cache-Control':'no-store'};
 await page.route(/^https:\/\/accounts\.spotify\.com\/authorize\?/,async route=>{
  const u=new URL(route.request().url());assert.equal(u.searchParams.get('client_id'),clientId);assert.equal(u.searchParams.get('redirect_uri'),redirect);assert.equal(u.searchParams.get('code_challenge_method'),'S256');assert.equal(u.searchParams.get('scope'),'user-read-playback-state user-modify-playback-state');oauthState=u.searchParams.get('state');codeChallenge=u.searchParams.get('code_challenge');assert.ok(oauthState);assert.ok(codeChallenge);
@@ -28,8 +28,17 @@ await page.route(/^https:\/\/api\.spotify\.com\/v1\/me\/player(?:\/|$)/,async ro
  return route.fulfill({status:204,headers:cors});
 });
 try{
+ // Exercise a failed configuration GET on the guest page, then recover using
+ // the real server endpoint. Do not mock a valid config or bypass authorization.
+ await page.route(origin+'/api/spotify-config',async route=>{
+  const selected=await page.evaluate(()=>{try{return JSON.parse(localStorage.getItem('gym-selected-v2'))?.kind==='guest'}catch{return false}}).catch(()=>false);
+  if(selected&&configFailures===0){configFailures++;return route.fulfill({status:503,headers:{'Cache-Control':'no-store'},json:{error:'Temporary test outage'}})}
+  await route.continue()
+ });
  await page.goto(origin);await page.locator('#accountGuest').click();await page.locator('#home').waitFor({state:'visible'});
- await page.locator('#homeSpotify').click();await page.waitForFunction(()=>document.querySelector('#spotifyConnect')&&!document.querySelector('#spotifyConnect').disabled);assert.equal(await page.locator('#spotifyClientId').count(),0);
+ await page.locator('#homeSpotify').click();
+ try{await page.waitForFunction(()=>document.querySelector('#spotifyConnect')&&!document.querySelector('#spotifyConnect').disabled)}catch(e){console.error('Spotify startup:',await page.locator('#spotifyState').innerText(),await page.locator('#spotifyFeedback').innerText(),errors);throw e}
+ assert.equal(configFailures,1);assert.equal(await page.locator('#spotifyClientId').count(),0);
  await page.screenshot({path:'spotify-setup.png',scale:'css'});
  await page.locator('#spotifyConnect').click();await page.waitForFunction(()=>document.querySelector('#spotifyFeedback')?.textContent.includes('anulată'));assert.equal(tokenCount,0);assert.equal(await page.locator('#spotifyConnect').isVisible(),true);assert.equal(page.url(),redirect);
  denied=false;await page.locator('#spotifyConnect').click();await page.waitForFunction(()=>document.querySelector('#spotifyState')?.textContent.includes('Conectat'));assert.equal(tokenCount,1);assert.equal(page.url(),redirect);
