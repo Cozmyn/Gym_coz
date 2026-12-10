@@ -4,6 +4,7 @@ import {BadInput} from './validate.js';
 import {digest} from './security.js';
 import {transaction} from './database.js';
 import {accessFor} from './profiles.js';
+import {recordRevision,removeEvidenceLocations} from './integrity-repository.js';
 const fail=(s,status=400)=>{throw new BadInput(s,status)};
 const idOk=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(v);
 const dateOk=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>='1970-01-01'&&v<='2100-12-31'&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
@@ -17,6 +18,7 @@ export async function insertSport(pool,id,raw){
  const [rows]=await c.execute('SELECT digest,deleted_at,created_at,payload FROM sport_activities WHERE user_id=? AND activity_id=? FOR UPDATE',[id,record.id]);
  if(rows.length){if(rows[0].deleted_at!==null)fail('Activitatea a fost ștearsă.',410);if(rows[0].digest!==hash)fail('Activitate existentă cu date diferite.',409);const existing=JSON.parse(rows[0].payload);return {...existing,energy:estimateSport(existing,await weight(c,id,existing.date)),verification:'unverified',createdAt:Number(rows[0].created_at)}}
  const now=Date.now();await c.execute('INSERT INTO sport_activities (user_id,activity_id,activity_date,payload,route_json,digest,created_at) VALUES (?,?,?,?,?,?,?)',[id,record.id,record.date,JSON.stringify(meta),JSON.stringify(route),hash,now]);
+ await recordRevision(c,id,'sport',meta,null,now);
  return {...meta,energy:estimateSport(meta,await weight(c,id,meta.date)),verification:'unverified',createdAt:now};
  });
 }
@@ -32,7 +34,7 @@ export async function readSport(pool,id,activityId){
 }
 export async function deleteSport(pool,id,activityId){
  if(!idOk(activityId))fail('Activitate invalidă.');
- return transaction(pool,async c=>{await activeAccount(c,id);const [r]=await c.execute("UPDATE sport_activities SET deleted_at=?,payload='{}',route_json='[]' WHERE user_id=? AND activity_id=? AND deleted_at IS NULL",[Date.now(),id,activityId]);if(!r.affectedRows){const [rows]=await c.execute('SELECT deleted_at FROM sport_activities WHERE user_id=? AND activity_id=?',[id,activityId]);if(!rows.length)fail('Activitatea nu există.',404)}return {id:activityId,deleted:true}});
+ return transaction(pool,async c=>{await activeAccount(c,id);const [r]=await c.execute("UPDATE sport_activities SET deleted_at=?,payload='{}',route_json='[]' WHERE user_id=? AND activity_id=? AND deleted_at IS NULL",[Date.now(),id,activityId]);if(!r.affectedRows){const [rows]=await c.execute('SELECT deleted_at FROM sport_activities WHERE user_id=? AND activity_id=?',[id,activityId]);if(!rows.length)fail('Activitatea nu există.',404)}await removeEvidenceLocations(c,id,'sport',activityId);return {id:activityId,deleted:true}});
 }
 export function normalizeComposition(r){if(!r||!dateOk(r.date)||!['bia','dxa','professional','other'].includes(r.method))fail('Măsurătoare invalidă.');
  const clean=(v,min,max)=>{if(v==null)return null;if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)fail('Măsurătoare invalidă.');return Math.round(v*100)/100};

@@ -1,7 +1,7 @@
 name: Stage 5 release validation
 on:
   push:
-    branches: [step-5-release, update-warmup-focus, update-focus-cardio-music, fix-spotify-global, focus-dual-photos, edit-exercise-sets, competition-step-1-accounts, competition-step-2-science, main]
+    branches: [step-5-release, update-warmup-focus, update-focus-cardio-music, fix-spotify-global, focus-dual-photos, edit-exercise-sets, competition-step-1-accounts, competition-step-2-science, competition-step-3-integrity, main]
   pull_request:
     branches: [main]
 permissions:
