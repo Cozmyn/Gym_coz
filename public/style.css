@@ -355,3 +355,17 @@ nav button{min-width:0}
  .focus .warmup-inline strong{font-size:11px}
 }
 @media(max-width:599px) and (max-height:520px){.focus .focus-photos .photo-button{height:80px}}
+
+/* Browser chrome reduces the usable height on the folded display. Reserve room for
+   the larger timer, longer exercise labels, set-confirmation controls and music. */
+@media(max-width:699px) and (min-height:701px) and (max-height:849px){
+ .focus:has(#confirmed:not([hidden])) .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(100dvh - 715px),90px))}
+ .focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(100dvh - 725px),84px))}
+}
+@media(max-width:350px) and (min-height:521px) and (max-height:700px){
+ .focus .focus-photos .photo-button,.focus.entry .focus-photos .photo-button{height:44px}
+ .focus .exercise-copy #position{font-size:9px}
+ .focus .exercise-copy h1{font-size:18px}
+ .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:10px}
+ .focus .exercise-copy #target,.focus .exercise-copy #last{line-height:1.15}
+}
