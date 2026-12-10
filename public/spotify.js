@@ -46,5 +46,13 @@ export function createSpotify({profile,canConnect,notify,update,request=fetch,st
   if(!online()){notify('Comenzile Spotify necesită internet.');return false}
   busy=true;render();try{const res=await player('currently-playing');if(res.status===204)throw Error(explanation(204));const state=await res.json(),isPlaying=!!state.is_playing;await player(isPlaying?'pause':'play','PUT');playing=!isPlaying;notify(isPlaying?'Spotify · pauză':'Spotify · redare');return true}catch(e){playing=null;notify(e.message||'Spotify indisponibil.');return false}finally{busy=false;render()}
  }
- render();return {connect,handleCallback,toggle,refresh,disconnect,get connected(){return !!local.token},get clientId(){return local.clientId||''}};
+ async function next(){
+  if(!local.token||busy)return false;
+  if(!online()){notify('Comenzile Spotify necesită internet.');return false}
+  busy=true;render();
+  try{await player('next','POST');notify('Spotify · următoarea melodie');await refresh();return true}
+  catch(e){playing=null;notify(e.message||'Spotify indisponibil.');return false}
+  finally{busy=false;render()}
+ }
+ render();return {connect,handleCallback,toggle,next,refresh,disconnect,get connected(){return !!local.token},get clientId(){return local.clientId||''}};
 }

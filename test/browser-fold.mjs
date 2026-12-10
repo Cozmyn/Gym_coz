@@ -11,13 +11,13 @@ async function fit(label,phase,selectors){
  const state=await session(),r=await page.locator('#live').evaluate((node,selectors)=>{
   const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};
   const controls=selectors.map(s=>{const e=document.querySelector(s),b=rect(e),style=getComputedStyle(e);const x=b.x+b.width/2,y=b.y+b.height/2,hit=document.elementFromPoint(x,y);const isButton=e.tagName==='BUTTON',singleLine=isButton&&!e.querySelector('img')&&e.textContent.trim().length>0;const range=document.createRange();range.selectNodeContents(e);const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);const lineCount=new Set(rects.map(r=>Math.round(r.top))).size;return {selector:s,...b,singleLine,lineCount,clipped:isButton&&e.scrollWidth>e.clientWidth+1,visible:style.display!=='none'&&style.visibility!=='hidden'&&b.width>0&&b.height>0,hit:!!hit&&(hit===e||e.contains(hit))}});
-  const v=window.visualViewport;return {width:innerWidth,height:innerHeight,visualWidth:v?.width,visualHeight:v?.height,scrollH:node.scrollHeight,clientH:node.clientHeight,scrollW:node.scrollWidth,clientW:node.clientWidth,controls,layout:getComputedStyle(node).display,photo:rect(document.querySelector('#showPhoto')),copy:rect(document.querySelector('.exercise-copy'))};
+  const v=window.visualViewport;return {width:innerWidth,height:innerHeight,visualWidth:v?.width,visualHeight:v?.height,scrollH:node.scrollHeight,clientH:node.clientHeight,scrollW:node.scrollWidth,clientW:node.clientWidth,controls,layout:getComputedStyle(node).display,photo:rect(document.querySelector('#showPhoto')),timer:rect(document.querySelector('.timer-face')),copy:rect(document.querySelector('.exercise-copy'))};
  },selectors);
  const d={label,phase,sessionId:state.id,...r};results.push(d);
  assert.ok(r.scrollH<=r.clientH+2,label+' '+phase+' vertical overflow '+JSON.stringify(r));
  assert.ok(r.scrollW<=r.clientW+2,label+' '+phase+' horizontal overflow '+JSON.stringify(r));
  for(const b of r.controls){assert.ok(b.visible&&b.hit&&b.x>=-1&&b.y>=-1&&b.right<=r.width+1&&b.bottom<=r.height+1,label+' '+phase+' inaccessible '+JSON.stringify(b));if(b.singleLine)assert.ok(b.lineCount<=1&&!b.clipped,label+' '+phase+' button text wraps/clips '+JSON.stringify(b));if(!['#time','#exercise'].includes(b.selector))assert.ok(b.width>=44-1&&b.height>=44-1,label+' '+phase+' touch target too small '+JSON.stringify(b))}
- if(['cover','cover-browser','narrow','compact'].includes(label)){assert.ok(r.copy.y>=r.photo.bottom-1,label+' text not below photo');assert.ok(r.photo.width>=r.clientW-32,label+' photo not full width');}if(label==='inner'||label==='inner-rotated'||label==='inner-compact'||label==='inner-browser')assert.equal(r.layout,'grid');
+ assert.ok(r.photo.height<=r.timer.height+1,label+' '+phase+' photo must not dominate timer '+JSON.stringify({photo:r.photo,timer:r.timer}));if(['cover','cover-browser','narrow','compact'].includes(label)){assert.ok(r.copy.y>=r.photo.bottom-1,label+' text not below photo');assert.ok(r.photo.width>=r.clientW-32,label+' photo not full width');}if(label==='inner'||label==='inner-rotated'||label==='inner-compact'||label==='inner-browser')assert.equal(r.layout,'grid');
  return d;
 }
 async function resizeAll(phase,selectors,screenshots=false){
@@ -41,7 +41,7 @@ try{
   await page.locator('[data-nav=home]').click();await page.locator('#openJournal').click();await noHorizontal(label+' journal');await page.locator('[data-nav=home]').click();
  }
  await page.setViewportSize({width:411,height:960});await page.locator('[data-custom-program="p-fold"]').click();await page.locator('#skipWarmup').click();
- const basics=['#fullscreen','#menu','#spotifyControl','#showPhoto','#time','#exercise','#setsButton'];
+ const basics=['#fullscreen','#menu','#spotifyControl','#spotifyNext','#showPhoto','#time','#exercise','#setsButton'];
  await resizeAll('ready',[...basics,'#mainAction'],true);
  await page.setViewportSize({width:411,height:960});await page.locator('#mainAction').click();await resizeAll('work',[...basics,'#pauseWork','#endWork'],true);
  await page.clock.fastForward(41000);await page.locator('#quickLog').waitFor({state:'visible'});
