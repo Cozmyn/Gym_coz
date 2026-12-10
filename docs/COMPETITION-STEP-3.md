@@ -25,3 +25,5 @@ Teste unitare pentru reguli și validare, integrare reală MySQL/MariaDB pentru 
 
 ### Corecții de validare
 La configurarea Spotify, un GET temporar eșuat se reîncearcă o singură dată; autorizarea și comenzile nu se repetă automat. Testul browser injectează o eroare 503 și cere recuperarea reală. Testul integrității păstrează ID-ul activității exact din verificarea reușită și verifică statusul HTTP, identitatea și decizia finală pentru același ID. Nu se elimină teste sau verificări.
+
+Corecție ulterioară: testul Playwright de integritate nu mai folosește un predicat asincron în waitForFunction. Captează răspunsul POST real al salvării, apoi așteaptă explicit, din Node, răspunsurile autentificate pentru același identificator. Verifică ambele marcaje online, ambele puncte de localizare, lista activităților, ștergerea, aprobarea și motivul deciziei. Limita de așteptare și toate verificările funcționale rămân; codul aplicației și cache-ul v20 nu se modifică.
