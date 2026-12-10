@@ -8,3 +8,112 @@ body.focus-live{overflow:hidden;overscroll-behavior:none}body.focus-live #app{pa
 /* Stage 4 — progress dashboard only, no Focus control changes. */.analytics-mark{font-size:30px;font-weight:800;color:var(--accent);padding:5px 12px;border:1px solid var(--border);border-radius:11px;background:var(--card)}.analytics-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px 0}.analytics-tabs button{font-size:12px;padding:8px 3px}.analytics-tabs .selected{color:var(--accent);background:#17322a;border-color:#42765e}.analytics-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}.analytics-kpis .journal-kpi{padding:13px 10px}.analytics-kpis .journal-kpi strong{font-size:clamp(20px,6vw,29px);line-height:1.15;margin-top:3px}.analytics-duration{font-size:12px;margin:7px 0}.analytics-panel .row h2{flex:1;font-size:17px}.analytics-panel .row select{font-size:12px;width:auto;max-width:54%;margin:0;padding:7px;min-height:44px}.analytics-chart{margin:12px 0 6px;width:100%;min-height:66px}.analytics-chart svg{width:100%;display:block;height:auto}.analytics-empty{min-height:90px;display:grid;place-content:center;color:var(--muted);font-size:12px;text-align:center}.analytics-table{font-size:11px}.analytics-table td:last-child{text-align:right}.analytics-table th{font-size:10px}.group-row{margin:14px 0}.group-row .row{font-size:12px}.group-track{height:7px;background:var(--border);border-radius:8px;margin-top:6px;overflow:hidden}.group-fill{height:100%;background:var(--accent);border-radius:8px}.progression{border-color:#315244}.progression.caution{border-color:#7c5134}.progression.caution h2{color:var(--amber)}.progression h2{font-size:17px}.progression #progressionKg{font-size:24px;white-space:nowrap}.progression p{font-size:13px}.measure-card p{font-size:13px;margin:6px 0}.measure-note{white-space:pre-wrap;overflow-wrap:anywhere}#analyticsFeedback{font-size:12px}#analytics_export .menu-list button{white-space:normal}
 
 /* Stage 5 — account maintenance only. */#restoreBackup{margin:8px 0}#offlineReadiness{color:var(--accent)}
+
+/* Foldable adaptive layout: use available CSS viewport, not a model or user-agent check. */
+html{max-width:100%}
+#app{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+#app>section:not(.focus){min-width:0;overflow-wrap:anywhere}
+#app input,#app select,#app textarea{min-width:0;max-width:100%}
+nav button{min-width:0}
+.focus{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));overflow-y:auto;overflow-x:hidden}
+.focus-top,.focus-footer{flex-shrink:0;min-width:0}
+.focus-actions,.quick-fields label,.stepper,.stepper input,.quick-confirm button{min-width:0}
+.quick-fields,.quick-confirm{grid-template-columns:repeat(2,minmax(0,1fr))}
+#same[hidden]+#save{grid-column:1/-1}
+.focus-message,.phase-hint,.log-heading span{overflow-wrap:anywhere}
+.focus .timer-zone{min-width:0}
+.focus .digits strong{white-space:nowrap}
+@media(max-width:350px){
+ #app{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+ .focus{padding-left:max(9px,env(safe-area-inset-left));padding-right:max(9px,env(safe-area-inset-right))}
+ .focus .stepper input{font-size:17px}
+ .focus .log-heading{font-size:12px}
+ .focus .quick-confirm button{font-size:12px}
+ .focus .log-extras{gap:2px}
+ .focus .log-extras button{font-size:11px}
+}
+@media(max-width:599px) and (max-height:700px){
+ .focus .timer-face{width:min(230px,61vw,32dvh)}
+ .focus.entry .timer-face{width:min(135px,41vw,20dvh)}
+ .focus .timer-zone{min-height:0}
+ .focus .exercise-copy h1{font-size:clamp(16px,5vw,22px)}
+ .focus-footer button{min-height:44px}
+}
+@media(max-width:599px) and (max-height:520px){
+ /* Keyboard/split-screen fallback: keep every control reachable, allow vertical scroll. */
+ .focus{display:flex;gap:6px;max-width:100%;overflow-y:auto}
+ .focus .timer-zone{flex:0 0 auto;min-height:100px}
+ .focus .timer-face,.focus.entry .timer-face{width:min(110px,29dvh)}
+ .focus .digits strong,.focus.entry .digits strong{font-size:28px}
+ .focus .focus-actions{align-self:stretch}
+}
+@media(min-width:700px){
+ #app{max-width:1120px;padding-top:max(22px,env(safe-area-inset-top));padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}
+ nav{width:min(1120px,100%);padding-inline:24px}
+ nav button{font-size:13px}
+ #account,#done,#later{max-width:620px;margin-inline:auto}
+ #home .programs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #customPrograms{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #home .programs button{min-height:126px}
+ #libraryList,#programList,#programItems,#exerciseAlternatives{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #libraryList .library-card,#programList .program-card,#programItems .editor-item{margin:0;min-width:0}
+ #libraryList .library-open{min-height:94px}
+ #exerciseDetail{max-width:100%}
+ .exercise-demo img{height:clamp(240px,45dvh,430px)}
+ #journalListView{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 20px;align-items:start}
+ #journalListView>.row,#journalSync{grid-column:1/-1}
+ #journalListView .calendar{grid-column:1;grid-row:3/7;margin:0}
+ #journalSummary,#journalListView .journal-filters,#journalListTitle,#journalList{grid-column:2;margin-block:0}
+ #journalExerciseList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .journal-exercise{min-width:0}
+ #analytics_overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;align-items:start}
+ #analytics_overview>#analyticsKpis,#analyticsDuration{grid-column:1/-1}
+ #analyticsKpis{grid-template-columns:repeat(4,minmax(0,1fr));margin:4px 0}
+ #analytics_overview>.panel{min-width:0;margin:0}
+ #analytics_exercise .analytics-chart,#analytics_body .analytics-chart{max-width:620px;margin-inline:auto}
+ #recordKpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #bodyList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #bodyList .measure-card{margin:0}
+ .journal-table{overflow-wrap:anywhere}
+ dialog{width:min(600px,calc(100% - 32px))}
+}
+@media(min-width:700px) and (min-height:521px){
+ /* Unfolded: one persistent DOM, two columns. Resize never restarts the workout. */
+ .focus{width:min(1120px,100%);max-width:1120px;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);grid-template-rows:auto minmax(0,1fr) auto auto;gap:14px 20px;padding:calc(12px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+ .focus-top{grid-column:1/-1;grid-row:1}
+ .focus .exercise-row{grid-column:1;grid-row:2/4;display:flex;flex-direction:column;justify-content:center;align-items:stretch;min-height:0;min-width:0;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;gap:14px}
+ .focus .photo-button{width:100%;height:clamp(136px,35dvh,370px);min-height:100px;flex-shrink:1}
+ .focus .exercise-copy{flex:0 0 auto}
+ .focus .exercise-copy h1{font-size:clamp(20px,3.2vw,32px)}
+ .focus .exercise-copy small{font-size:13px}
+ .focus .series{font-size:20px}
+ .focus .timer-zone{grid-column:2;grid-row:2;min-height:0;justify-content:center}
+ .focus .timer-face{width:min(330px,80%,36dvh)}
+ .focus.entry .timer-face{width:min(245px,72%,30dvh)}
+ .focus .digits strong{font-size:clamp(45px,7vw,80px)}
+ .focus.entry .digits strong{font-size:clamp(38px,6vw,65px)}
+ .focus .phase{font-size:15px}
+ .focus .phase-hint{font-size:12px}
+ .focus .focus-actions{grid-column:2;grid-row:3;align-self:end}
+ .focus .stepper{grid-template-columns:50px minmax(0,1fr) 50px}
+ .focus .stepper button,.focus .stepper input{min-height:58px}
+ .focus .stepper input{font-size:clamp(19px,3vw,25px)}
+ .focus .quick-confirm button{min-height:60px}
+ .focus .quick-confirm .primary{font-size:16px}
+ .focus-footer{grid-column:1/-1;grid-row:4}
+ .focus-footer #next,.focus-message{font-size:12px}
+}
+@media(min-width:600px) and (max-height:520px){
+ .focus{display:grid;width:100%;max-width:1120px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:4px 14px;padding-block:4px}
+ .focus .exercise-row{grid-column:1;grid-row:2;min-width:0}
+ .focus .timer-zone{grid-column:1;grid-row:3;min-height:0}
+ .focus .timer-face,.focus.entry .timer-face{width:min(125px,25dvh)}
+ .focus .digits strong,.focus.entry .digits strong{font-size:30px}
+ .focus .focus-actions{grid-column:2;grid-row:2/4;align-self:center}
+ .focus .photo-button{width:70px;height:53px}
+ .focus .exercise-copy h1{font-size:17px}
+ .focus .exercise-copy small{font-size:10px}
+ .focus .phase-hint{font-size:10px}
+ .focus .quick-confirm button{min-height:48px}
+ .focus-footer{grid-column:1/-1;grid-row:4}
+}

@@ -97,3 +97,7 @@ Datele din browser nu sunt criptate de aplicație. Offline depinde de spațiul d
 - https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 
 Testarea automată folosește conturi și date sintetice. Un hosting real, Safari/iOS și Android pe dispozitive fizice trebuie validate separat înainte de utilizarea permanentă.
+
+## 9. Ecrane pliabile și redimensionare
+
+Galaxy Z Fold8 Ultra: Samsung declară 1080 × 2520 px (exterior, 6,5″) și 2256 × 2504 px (interior, 8″, în orientarea portret). Teste Playwright cu dimensiuni CSS estimate 411 × 960 și 859 × 954, DPR 2,625, plus dimensiuni reduse de barele browserului și rotații. CSS folosește dimensiunea disponibilă, nu user-agent-ul; sub 700 px rămâne layoutul vertical; la >=700 px și înălțime >=521 px, Focus devine două coloane (foto și informații / timer și confirmare), iar biblioteca și alte ecrane folosesc spațiul disponibil. La înălțimi foarte mici sau tastatură, scrollul este permis ca fallback pentru accesibilitate. Testele verifică butoanele critice, dimensiunile țintelor tactile, overflow, sesiunea și timerul neschimbate după resize, confirmarea și progresia automată. Cache PWA v9. Nu echivalează cu testarea hardware: continuitatea activității la pliere, tastatura Samsung, Samsung Internet, setările de zoom și suspendarea aplicației trebuie validate pe telefon. Specificații: https://news.samsung.com/global/samsung-galaxy-z-fold8-ultra-fold8-and-flip8foldables-perfected-for-every-way-of-living

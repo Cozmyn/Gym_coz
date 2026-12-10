@@ -61,6 +61,7 @@ jobs:
           npm start > /tmp/gym-server.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://localhost:3000/health && break; sleep 1; done
           curl -fsS http://localhost:3000/health
+          node test/browser-fold.mjs
           node test/browser-stage2.mjs
           node test/browser-stage3.mjs
           node test/browser-stage4.mjs
@@ -88,4 +89,6 @@ jobs:
             analytics-test.csv
             release-account.png
             release-focus.png
+            fold-*.png
+            fold-layout-results.json
           if-no-files-found: ignore
