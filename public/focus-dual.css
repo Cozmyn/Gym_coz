@@ -10,8 +10,6 @@
 .focus .exercise-copy #target,.focus .exercise-copy #last{line-height:1.2}
 @media(max-width:699px) and (min-height:521px){
  .focus .exercise-row{gap:4px}
- .focus .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(64px,calc(31dvh - 73px),228px))}
- .focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(48px,calc(25dvh - 65px),170px))}
  .focus .exercise-copy #position{font-size:11px;letter-spacing:.07em}
  .focus .exercise-copy h1{font-size:clamp(20px,5.6vw,27px);line-height:1.08}
  .focus .exercise-copy .series{font-size:15px}
@@ -33,7 +31,6 @@
  .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:14px}
 }
 @media(max-width:699px) and (min-height:521px) and (max-height:700px){
- .focus .focus-photos .photo-button,.focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(48px,calc(20dvh - 45px),90px))}
  .focus .exercise-copy h1{font-size:clamp(18px,5.3vw,22px)}
  .focus .exercise-copy #position{font-size:10px}
  .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:11px}
@@ -42,8 +39,6 @@
  .focus .digits small{font-size:10px}
 }
 @media(min-width:700px) and (min-height:521px){
- .focus .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(130px,35dvh,320px));min-height:44px}
- .focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(110px,29dvh,265px))}
  .focus .exercise-copy #position{font-size:13px}
  .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:15px}
  .focus .phase{font-size:22px}
@@ -59,11 +54,8 @@
 /* Browser chrome reduces the usable height on the folded display. Reserve room for
    the larger timer, longer exercise labels, set-confirmation controls and music. */
 @media(max-width:699px) and (min-height:701px) and (max-height:849px){
- .focus:has(#confirmed:not([hidden])) .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(100dvh - 695px),115px))}
- .focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(100dvh - 705px),105px))}
 }
 @media(max-width:350px) and (min-height:521px) and (max-height:700px){
- .focus .focus-photos .photo-button,.focus.entry .focus-photos .photo-button{height:44px}
  .focus .exercise-copy #position{font-size:9px}
  .focus .exercise-copy h1{font-size:18px}
  .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:10px}
@@ -243,4 +235,43 @@
   .focus:not([data-phase=warmup-ready]) .timer-zone {justify-content:flex-start;padding-top:clamp(12px,4dvh,36px)}
   .focus:not([data-phase=warmup-ready]) .timer-face {width:min(365px,86%,40dvh)}
   .focus.entry:not([data-phase=warmup-ready]) .timer-face {width:min(275px,75%,31dvh)}
+}
+
+/* Allocate the pair's height to its container, not to an inflexible button.
+   Flexbox can now shrink the pair immediately on a viewport change, even
+   before ResizeObserver fires. Keep the existing layout for short landscape. */
+@media(min-height:521px) {
+  .focus:not([data-phase=warmup-ready]) .exercise-row {
+    flex-shrink:1;
+    min-height:0;
+  }
+  .focus:not([data-phase=warmup-ready]) .focus-photos {
+    flex:0 1 auto;
+    height:min(var(--fit-photo-height,1000px),var(--pair-height));
+    min-height:44px;
+    grid-template-rows:minmax(44px,1fr);
+  }
+  .focus:not([data-phase=warmup-ready]) .focus-photos .photo-button {
+    height:100%;
+    min-height:44px;
+  }
+  .focus:not([data-phase=warmup-ready]) .exercise-copy {flex:0 0 auto}
+}
+@media(max-width:699px) and (min-height:521px) {
+  .focus {--pair-height:clamp(64px,calc(31dvh - 73px),228px)}
+  .focus.entry {--pair-height:clamp(48px,calc(25dvh - 65px),170px)}
+}
+@media(max-width:699px) and (min-height:521px) and (max-height:700px) {
+  .focus,.focus.entry {--pair-height:clamp(48px,calc(20dvh - 45px),90px)}
+}
+@media(max-width:699px) and (min-height:701px) and (max-height:849px) {
+  .focus:has(#confirmed:not([hidden])) {--pair-height:clamp(44px,calc(100dvh - 695px),115px)}
+  .focus.entry {--pair-height:clamp(44px,calc(100dvh - 705px),105px)}
+}
+@media(max-width:350px) and (min-height:521px) and (max-height:700px) {
+  .focus,.focus.entry {--pair-height:44px}
+}
+@media(min-width:700px) and (min-height:521px) {
+  .focus {--pair-height:clamp(130px,35dvh,320px)}
+  .focus.entry {--pair-height:clamp(110px,29dvh,265px)}
 }
