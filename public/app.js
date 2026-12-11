@@ -1,6 +1,7 @@
 import * as E from './engine.js';
 import * as F from './focus-engine.js';
 import { restoreAccount, createAccountClient } from './account.js';
+import { createNavigation } from './navigation.js';
 import { createProfileUI } from './profile-ui.js';
 import { createTelemetry } from './telemetry.js';
 import { createIntegrityUI } from './integrity-ui.js';
@@ -59,7 +60,7 @@ function loadState(old) {
 }
 data = loadState(initial.state);
 let handoff = initial.handoff,
-  syncStatus = '';
+  syncStatus = '', navigation = null;
 let s = F.migrate(data.session, Date.now()),
   screen = initial.selection ? (s && !handoff ? 'live' : 'home') : 'account',
   lastSecond = -1,
@@ -91,7 +92,11 @@ function notify(msg, error = false) {
   messageError = error;
   showMessage();
 }
-function shown(name) {
+function shown(name, route = {}) {
+  if (!initial.selection) name = 'account';
+  if (name === 'live' && (!s || handoff)) name = 'home';
+  navigation?.go({ screen: name, ...route });
+  const previous = screen;
   screen = name;
   document.body.classList.toggle('focus-live', name === 'live');
   for (const id of [
@@ -131,7 +136,7 @@ function shown(name) {
     releaseWake();
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   } else requestWake();
-  sportsUI?.navigate(name === 'sports');
+  if (previous !== name) sportsUI?.navigate(name === 'sports');
   if ((name === 'analytics' || name === 'journal') && sportStore?.member && !sportStore.active)
     void sportStore.refresh();
 }
@@ -569,6 +574,7 @@ const journal = createJournal({
   openIntegrity: (id) => integrityUI?.showOwn('gym', id),
   getSports: () => sportStore?.rows || [],
   openSport: (id) => sportsUI?.showDetail(id),
+  onRoute: (id) => navigation?.go({screen:'journal',detail:id}),
   onChange: () => persist(),
   openDialog,
   closeDialog: () => $('dialog').close(),
@@ -596,6 +602,7 @@ const libraryUI = createLibraryUI({
 $('openPrograms').onclick = () => libraryUI.openPrograms();
 $('openLibrary').onclick = () => libraryUI.showLibrary();
 const analyticsUI = createAnalyticsUI({
+  onRoute: (tab) => navigation?.go({screen:'analytics',detail:tab}),
   getData: () => data,
   getSports: () => sportStore?.rows || [],
   getComposition: () => sportStore?.composition || [],
@@ -740,7 +747,38 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', persist);
 window.addEventListener('offline', () => showMessage());
 window.addEventListener('pagehide', persist);
-shown(screen);
+// Browser Back/Forward restores the actual screen, not just its URL.
+navigation = createNavigation({
+  member: account.member,
+  restore(route) {
+    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    if (!account.member) route = { screen: 'account' };
+    if (route.screen === 'live' && (!s || handoff)) route = { screen: 'home' };
+    if (route.screen === 'done' && !$('summary').textContent) route = { screen: 'journal' };
+    shown(route.screen, route);
+    switch (route.screen) {
+      case 'account': accountUI.open(); break;
+      case 'journal':
+        if (route.detail && data.history.some(w => w.id === route.detail)) journal.open(route.detail);
+        else { journal.reset(); route = {screen:'journal'}; }
+        break;
+      case 'library':
+        route = libraryUI.restoreRoute(route);
+        break;
+      case 'programs': libraryUI.openPrograms(); break;
+      case 'programEditor':
+        if (!libraryUI.restoreEditor(route.detail)) { libraryUI.openPrograms(); route={screen:'programs'}; }
+        break;
+      case 'analytics': analyticsUI.open(route.detail || 'overview'); break;
+      case 'sports': sportsUI.open(); break;
+      case 'competitions': competitionUI.open(!!route.admin, route.detail); break;
+      case 'live': render(); break;
+      case 'home': renderHome(); break;
+    }
+    return route;
+  },
+});
+navigation.start({screen});
 renderAccount();
 if (!account.member && initial.notice) txt('accountError',initial.notice);
 loop();

@@ -196,10 +196,14 @@ export function createCompetitionUI({ account, show, isShown, home, openAccount,
       }
     }
   }
-  function open(mode = false) {
+  function open(mode = false, detail = null) {
     admin = mode;
-    show('competitions');
-    void loadList(0);
+    show('competitions', {admin, detail});
+    if (detail) {
+      void request((admin?'admin/':'')+'competitions/'+encodeURIComponent(detail)+'/board')
+        .then(p=>openBoard({...p.competition,shareBody:!!p.own?.shareBody}))
+        .catch(e=>{if(isShown()){show('competitions',{admin});void loadList(0);feedback(e.message)}});
+    } else void loadList(0);
   }
   function create() {
     openDialog(
@@ -376,6 +380,7 @@ export function createCompetitionUI({ account, show, isShown, home, openAccount,
     }
   }
   async function openBoard(c) {
+    show('competitions',{admin,detail:c.id});
     current = c;
     $('competitionListView').hidden = true;
     $('competitionBoardView').hidden = false;
@@ -579,7 +584,7 @@ export function createCompetitionUI({ account, show, isShown, home, openAccount,
   $('competitionGuest').onclick = openAccount;
   $('competitionJoin').onclick = join;
   $('competitionAdminCreate').onclick = create;
-  $('competitionBoardBack').onclick = () => void loadList(page);
+  $('competitionBoardBack').onclick = () => {show('competitions',{admin});void loadList(page)};
   $('competitionRefresh').onclick = () => void loadBoard();
   $('competitionWindow').onchange = () => void loadBoard();
   $('competitionMetric').onchange = () => void loadBoard();

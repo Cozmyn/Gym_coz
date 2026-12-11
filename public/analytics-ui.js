@@ -26,10 +26,10 @@ function chart(node,points,key,unit,{bars=false,zero=false}={}){
 }
 function dataTable(node,rows,keys,headers){node.replaceChildren();if(!rows.length)return;const t=el('table','journal-table analytics-table'),head=el('thead'),hr=el('tr');for(const h of headers)hr.append(el('th','',h));head.append(hr);const body=el('tbody');for(const row of rows.slice(-8).reverse()){const tr=el('tr');keys.forEach(k=>tr.append(el('td','',k==='label'?row[k]:fmt(row[k]))));body.append(tr)}t.append(head,body);node.append(t)}
 function kpis(node,items){node.replaceChildren();for(const [label,value] of items){const d=el('div','journal-kpi');d.append(el('small','',label),el('strong','',String(value)));node.append(d)}}
-export function createAnalyticsUI({getData,getSports=()=>[],getComposition=()=>[],sportsTruncated=()=>false,renderBodyExtension=()=>{},onChange,openDialog,uid,exportBackup,notify}){
+export function createAnalyticsUI({onRoute=()=>{},getData,getSports=()=>[],getComposition=()=>[],sportsTruncated=()=>false,renderBodyExtension=()=>{},onChange,openDialog,uid,exportBackup,notify}){
  let tab='overview';
  const data=()=>getData(),range=()=>A.rangeFor($('analyticsRange').value),rows=()=>A.trainingRows(data().history,range());
- function setTab(v){tab=v;document.querySelectorAll('[data-analytics-tab]').forEach(b=>{b.classList.toggle('selected',b.dataset.analyticsTab===v);b.setAttribute('aria-pressed',String(b.dataset.analyticsTab===v))});for(const id of ['overview','exercise','body','export'])$('analytics_'+id).hidden=id!==v;render()}
+ function setTab(v){tab=v;onRoute(v);document.querySelectorAll('[data-analytics-tab]').forEach(b=>{b.classList.toggle('selected',b.dataset.analyticsTab===v);b.setAttribute('aria-pressed',String(b.dataset.analyticsTab===v))});for(const id of ['overview','exercise','body','export'])$('analytics_'+id).hidden=id!==v;render()}
  for(const b of document.querySelectorAll('[data-analytics-tab]'))b.onclick=()=>setTab(b.dataset.analyticsTab);
  for(const id of ['analyticsRange','analyticsGroup','analyticsExercise','analyticsMetric','bodyMetric'])$(id).onchange=render;
  function selectedSports(){return getSports().filter(r=>A.within(r.date,range()))}
@@ -58,5 +58,5 @@ export function createAnalyticsUI({getData,getSports=()=>[],getComposition=()=>[
  $('exportCsvEnergy').onclick=()=>downloadFile(fileBase()+'-calorii-sala.csv',csv(energyRows(rows())),'text/csv;charset=utf-8');
  $('exportExtendedExcel').onclick=()=>{try{const comp=[['Data','Grăsime (%)','Masă musculară (kg)','Metodă'],...getComposition().filter(r=>A.within(r.date,range())).map(r=>[r.date,r.fatPercent,r.muscleKg,r.method])];downloadFile(fileBase()+'-extins.xlsx',xlsx([...A.exportTables(data(),range()),{name:'Sporturi',rows:sportCsv(selectedSports())},{name:'Calorii sală',rows:energyRows(rows())},{name:'Compoziție',rows:comp}]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');notify('Export extins generat.')}catch(e){notify('Export nereușit: '+e.message)}};
  function render(){const r=rows();if(tab==='overview')overview(r);else if(tab==='exercise')exercise(r);else if(tab==='body'){body();renderBodyExtension()}else exportView(r)}
- return {render,open:()=>setTab('overview')};
+ return {render,open:(tab='overview')=>setTab(['overview','exercise','body','export'].includes(tab)?tab:'overview')};
 }
