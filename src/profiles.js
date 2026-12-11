@@ -64,11 +64,17 @@ export async function setSuspended(pool,actor,target,suspended){
  if(suspended)await c.execute('DELETE FROM login_sessions WHERE user_id=?',[target]);await audit(c,actor,suspended?'account.suspend':'account.activate',target)}
  return {id:target,suspended};});
 }
-export async function createInvitation(pool,actor,input){
+async function issueInvitation(pool,actor,input){
  const {email,hours}=validateInvite(input),code=token(),id=randomUUID(),now=Date.now(),expiresAt=now+hours*3600000;
- await transaction(pool,async c=>{await lockAdmin(c,actor);const [existing]=await c.execute('SELECT id FROM users WHERE email=?',[email]);if(existing.length)fail('Contul există deja.',409);await c.execute('INSERT INTO account_invitations (id,token_hash,email,created_by,created_at,expires_at) VALUES (?,?,?,?,?,?)',[id,digest(code),email,actor,now,expiresAt]);await audit(c,actor,'invite.create',id)});
+ await transaction(pool,async c=>{if(actor!==null)await lockAdmin(c,actor);const [existing]=await c.execute('SELECT id FROM users WHERE email=?',[email]);if(existing.length)fail('Contul există deja.',409);await c.execute('INSERT INTO account_invitations (id,token_hash,email,created_by,created_at,expires_at) VALUES (?,?,?,?,?,?)',[id,digest(code),email,actor,now,expiresAt]);await audit(c,actor,'invite.create',id)});
  return {id,email,code,expiresAt};
 }
+export async function createInvitation(pool,actor,input){
+ if(!uuid(actor))fail('Acces administrativ necesar.',403);
+ return issueInvitation(pool,actor,input);
+}
+// Hosting operator only. This function is not exposed by any HTTP route.
+export function createHostingInvitation(pool,email){return issueInvitation(pool,null,{email,hours:48})}
 export async function listInvitations(pool,page=0){
  const [rows]=await pool.execute('SELECT id,email,created_at,expires_at,revoked_at,used_at FROM account_invitations ORDER BY created_at DESC,id DESC LIMIT 51 OFFSET ?',[page*50]);
  return {invitations:rows.slice(0,50).map(r=>({id:r.id,email:r.email,createdAt:Number(r.created_at),expiresAt:Number(r.expires_at),status:inviteStatus(r)})),page,hasMore:rows.length>50};

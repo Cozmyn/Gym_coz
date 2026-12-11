@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import {
   digest,
   token,
-  equal,
   hashPassword,
   verifyPassword,
   passwordNeedsUpgrade,
@@ -21,7 +20,7 @@ import { integrityRoutes } from './integrity-routes.js';
 import { sportRoutes } from './sport-routes.js';
 import { profileRoutes } from './profile-routes.js';
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
-export function createApi(pool, { origin, signupToken = '', secure = origin.startsWith('https:') }) {
+export function createApi(pool, { origin, secure = origin.startsWith('https:') }) {
   async function auth(req) {
     const t = cookie(req);
     if (!t) return null;
@@ -68,17 +67,14 @@ export function createApi(pool, { origin, signupToken = '', secure = origin.star
         const b = await body(req, AUTH_BODY);
         if (typeof b.invite !== 'string' || !b.invite || b.invite.length > 512)
           return json(res, 403, { error: 'Cod de invitație invalid.' });
-        const legacy = !!signupToken && equal(digest(b.invite), digest(signupToken)),
-          inviteHash = legacy ? null : digest(b.invite);
+        const inviteHash = digest(b.invite);
         const { email, password } = validateAccount(b, true);
-        if (!legacy) {
-          const [valid] = await pool.execute(
-            'SELECT id FROM account_invitations WHERE token_hash=? AND email=? AND used_at IS NULL AND revoked_at IS NULL AND expires_at>?',
-            [inviteHash, email, Date.now()],
-          );
-          if (!valid.length)
-            return json(res, 403, { error: 'Cod de invitație invalid, expirat sau utilizat.' });
-        }
+        const [valid] = await pool.execute(
+          'SELECT id FROM account_invitations WHERE token_hash=? AND email=? AND used_at IS NULL AND revoked_at IS NULL AND expires_at>?',
+          [inviteHash, email, Date.now()],
+        );
+        if (!valid.length)
+          return json(res, 403, { error: 'Cod de invitație invalid, expirat sau utilizat.' });
         const user = { id: randomUUID(), email, hash: await hashPassword(password) };
         try {
           await register(pool, user, { inviteHash });
@@ -121,6 +117,8 @@ export function createApi(pool, { origin, signupToken = '', secure = origin.star
       }
       const user = await auth(req);
       if (!user) return json(res, 401, { error: 'Autentificare necesară.' });
+      if (path === '/api/auth/session' && method === 'GET')
+        return json(res, 200, { user: { id: user.id, email: user.email }, role: user.role });
       if (path === '/api/state' && method === 'GET')
         return json(res, 200, {
           user: { id: user.id, email: user.email },
