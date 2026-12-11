@@ -3,6 +3,7 @@ import { estimateSport, weightAt } from './energy.js';
 import { routeMetrics } from './gps.js';
 import { createSportHistoryUI, clock, gpsLabels, renderRoute, localSummary } from './sport-history-ui.js';
 import { createSportTracker } from './sport-tracker.js';
+import { deniedLocation } from './location-permission.js';
 import { closeSportRecord } from './session-timeout.js';
 import { elapsedSeconds, pauseSession, resumeSession, MAX_SECONDS } from './sport-model.js';
 import { localDate } from './journal.js';
@@ -104,6 +105,7 @@ export function createSportUI({
     wakeEnabled,
     message,
     renderLive,
+    onDenied:id=>telemetry?.revoke('sport',id),
   });
   const { gpsEnabled, disableGps, startGps, stopGps, requestWake } = tracker;
   function fillVariants() {
@@ -168,7 +170,7 @@ export function createSportUI({
           ' km/h'
         : '—';
     $('sportGpsState').textContent = s.gpsRequested
-      ? s.gpsPending ? 'Se solicită permisiunea GPS…' : tracker.message || gpsLabels[statusFor(s)]
+      ? s.gpsPending ? 'Se solicită permisiunea GPS…' : s.gpsDenied ? deniedLocation : tracker.message || gpsLabels[statusFor(s)]
       : 'GPS dezactivat · distanță manuală';
     $('sportTogglePause').textContent = s.runningSince == null ? 'Continuă' : 'Pauză';
     $('sportDisableGps').hidden = !gpsEnabled() || !s.gpsRequested;
@@ -387,6 +389,7 @@ export function createSportUI({
       const row = closeSportRecord(session, expiration.at, expiration.reason);
       await store.save(row);
       if (session.stage !== 'review') telemetry?.event('sport', session.id, 'finish', row.finishedAt);
+      telemetry?.revoke('sport',session.id);
       reviewManual = false;
       reviewId = null;
       reviewChoice = null;

@@ -182,7 +182,10 @@ function finish(partial = false, expiration = null) {
   if (!s) return;
   const saved = completeGymRecord(s, {partial, at: expiration?.at, reason: expiration?.reason});
   telemetry?.observeGym(saved);
-  if (expiration) telemetry?.event('gym', saved.id, 'finish', saved.finished);
+  if (expiration) {
+    telemetry?.event('gym', saved.id, 'finish', saved.finished);
+    telemetry?.revoke('gym', saved.id);
+  }
   else telemetry?.endpoint('gym', saved.id, 'finish', saved.finished ?? Date.now(), null, notify);
   if (!data.history.some(x => x.id === saved.id)) data.history.push(saved);
   s = null;
@@ -312,7 +315,7 @@ async function begin(p) {
       s = F.create(p, Date.now(), uid(), data.standard, data.configs, template, data.exerciseSets);
       F.selectWarmup(s, 'bike', Date.now());
       notify('');
-      telemetry?.endpoint('gym', s.id, 'start', s.start, telemetry.ask('gym'), notify);
+      telemetry?.endpoint('gym', s.id, 'start', s.start, telemetry.ask('gym'), alert);
     } catch (e) {
       txt('status', e.message);
       return;
@@ -642,7 +645,7 @@ sportStore = createSportStore({
     if (sportStore?.ready && sportStore.active && timeoutController) void timeoutController.checkSport();
     if (screen === 'home') renderHome();
     else if (screen === 'sports') sportsUI?.render();
-    else if (screen === 'journal') { journal.render(); sportsUI?.renderHistory(); }
+    else if (screen === 'journal') {journal.render();sportsUI?.renderHistory()}
     else if (screen === 'analytics') analyticsUI.render();
   },
   onError: (value) => {
@@ -717,8 +720,6 @@ const renderAccount = accountUI.render;
 bindFocusDialogs({
   getSession: () => s,
   getData: () => data,
-  getSportsUI: () => sportsUI,
-  getTelemetry: () => telemetry,
   account,
   openDialog,
   releaseWake,

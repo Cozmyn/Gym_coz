@@ -31,14 +31,18 @@ export function createTelemetry(account){
   if(!consent(kind,id))return Promise.resolve({status:'declined'});
   const g=generation;
   const fix=decision?.fix??(navigator.onLine&&!document.hidden?requestLocation():Promise.resolve({status:'unavailable'}));
-  const task=(async()=>{
-   const result=await fix;
+  const permission=fix.then(result=>{
    if(g!==generation||!consent(kind,id)||!matches())return {status:'declined'};
    if(result.status!=='granted'){
     if(['denied','blocked'].includes(result.status))grant(kind,id,false);
     if(result.message)onStatus(result.message,true);
     return result;
    }
+   return result;
+  });
+  const task=(async()=>{
+   const result=await permission;
+   if(result.status!=='granted')return result;
    const pos=result.position,c=pos.coords;
    if(navigator.onLine&&!document.hidden&&Number.isFinite(c.accuracy)&&c.accuracy<=1000){
     try{
@@ -53,7 +57,7 @@ export function createTelemetry(account){
    return result;
   })();
   locationTasks.add(task);void task.finally(()=>locationTasks.delete(task));
-  return task;
+  return permission;
  }
  function revoke(kind,id){grant(kind,id,false)}
  async function eraseLocations(){

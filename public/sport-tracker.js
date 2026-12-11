@@ -3,7 +3,7 @@ import { deniedLocation, unavailableLocation } from './location-permission.js';
 import { acceptPoint, positionPoint, MAX_GAP_MS } from './gps.js';
 
 // Browser tracking only; no form rendering, scoring, or saving activity records.
-export function createSportTracker({ store, isShown, wakeEnabled, message, renderLive, onSetting }) {
+export function createSportTracker({ store, isShown, wakeEnabled, message, renderLive, onDenied }) {
   let watch = null,
     wake = null,
     generation = 0,
@@ -137,7 +137,7 @@ export function createSportTracker({ store, isShown, wakeEnabled, message, rende
               if (err.code === 1) n.gpsDenied = true;
             })
             .catch(() => {});
-          if (err.code === 1) stopGps();
+          if (err.code === 1) {stopGps();onDenied?.(s.id)}
           renderLive();
         },
         { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },

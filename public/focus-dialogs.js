@@ -10,8 +10,6 @@ import { $, txt, fmt } from './ui.js';
 export function bindFocusDialogs({
   getSession,
   getData,
-  getSportsUI,
-  getTelemetry,
   account,
   openDialog,
   releaseWake,
