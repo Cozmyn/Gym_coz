@@ -183,7 +183,7 @@ function finish(partial = false, expiration = null) {
   const saved = completeGymRecord(s, {partial, at: expiration?.at, reason: expiration?.reason});
   telemetry?.observeGym(saved);
   if (expiration) telemetry?.event('gym', saved.id, 'finish', saved.finished);
-  else telemetry?.endpoint('gym', saved.id, 'finish', saved.finished ?? Date.now());
+  else telemetry?.endpoint('gym', saved.id, 'finish', saved.finished ?? Date.now(), null, notify);
   if (!data.history.some(x => x.id === saved.id)) data.history.push(saved);
   s = null;
   handoff = false;
@@ -311,8 +311,8 @@ async function begin(p) {
       const template = data.programs.find((x) => x.id === p);
       s = F.create(p, Date.now(), uid(), data.standard, data.configs, template, data.exerciseSets);
       F.selectWarmup(s, 'bike', Date.now());
-      telemetry?.endpoint('gym', s.id, 'start', s.start);
       notify('');
+      telemetry?.endpoint('gym', s.id, 'start', s.start, telemetry.ask('gym'), notify);
     } catch (e) {
       txt('status', e.message);
       return;

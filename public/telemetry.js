@@ -1,12 +1,16 @@
 import {createAccountRequest,isSelectedAccount,SELECTION_KEY} from './account-request.js';
+import {askLocation,requestLocation} from './location-permission.js';
 // Best-effort evidence, never a dependency of the personal workout flow.
 export function createTelemetry(account){
- const user=account.member?account.selection.id:null,key='gym-integrity-v1:'+user,consentKey='gym-integrity-location:'+user;
+ const user=account.member?account.selection.id:null,key='gym-integrity-v1:'+user,consentKey='gym-session-location-v2:'+user;
  let queue=[],running=null,timer=null,seen=null,generation=0,locationTasks=new Set();
  const matches=()=>isSelectedAccount(user);
  try{if(user){const stored=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(stored))queue=stored.filter(e=>e&&Number.isFinite(e.at)&&e.at>Date.now()-7*86400000).slice(-2000)}}catch{}
  function persist(){try{if(matches())localStorage.setItem(key,JSON.stringify(queue))}catch{}}
- const consent=()=>{try{return matches()&&localStorage.getItem(consentKey)==='1'}catch{return false}};
+ const sessionKey=(kind,id)=>kind+':'+id;
+ const grants=()=>{try{return matches()?JSON.parse(localStorage.getItem(consentKey)||'{}'):{} }catch{return {}}};
+ const consent=(kind,id)=>!!grants()[sessionKey(kind,id)];
+ function grant(kind,id,value){try{if(!matches())return;const map=grants(),k=sessionKey(kind,id);if(value)map[k]=true;else delete map[k];localStorage.setItem(consentKey,JSON.stringify(Object.fromEntries(Object.entries(map).slice(-8))))}catch{}};
  function schedule(delay=1200){if(!user||timer!==null||!queue.length)return;timer=setTimeout(()=>{timer=null;void flush()},delay)}
  const request=createAccountRequest(account,{timeout:10000,prefix:'integrity/'});
  function flush(){if(running)return running;if(!matches()||!navigator.onLine||!queue.length)return Promise.resolve(false);
@@ -18,19 +22,46 @@ export function createTelemetry(account){
   if(seen.phase!==w.phase){seen.phase=w.phase;event('gym',w.id,'phase',Date.now(),{phase:w.phase})}
   for(const l of w.logs||[]){if(!seen.sets.has(l.id)){seen.sets.add(l.id);event('gym',w.id,'set',l.confirmedAt??Date.now(),{setId:l.id})}}
  }catch{}}
- function capture(kind,id,endpoint){
-  if(!consent()||!navigator.onLine||document.hidden||!navigator.geolocation||!globalThis.isSecureContext)return;
+ // Requests are initiated directly from the user's choice. A rejected
+ // permission never causes another implicit prompt on the next timer tick.
+ function ask(kind,track=false){return askLocation(kind,track)}
+ function endpoint(kind,id,type,at=Date.now(),decision=null,onStatus=()=>{}){
+  event(kind,id,type,at);void flush();
+  if(type==='start'&&decision)grant(kind,id,decision.allowed);
+  if(!consent(kind,id))return Promise.resolve({status:'declined'});
   const g=generation;
-  try{navigator.geolocation.getCurrentPosition(pos=>{
-   if(g!==generation||!consent()||!navigator.onLine)return;
-   const c=pos.coords;if(!Number.isFinite(c.accuracy)||c.accuracy>1000)return;
-   const task=(async()=>{try{await flush();if(g!==generation||!consent())return;await request('location','POST',{location:{consent:true,kind,activityId:id,endpoint,lat:Math.round(c.latitude*1000)/1000,lon:Math.round(c.longitude*1000)/1000,accuracy:c.accuracy,at:Math.round(pos.timestamp)}})}catch{}})();
-   locationTasks.add(task);void task.finally(()=>locationTasks.delete(task));
-  },()=>{},{enableHighAccuracy:false,maximumAge:0,timeout:10000})}catch{}
+  const fix=decision?.fix??(navigator.onLine&&!document.hidden?requestLocation():Promise.resolve({status:'unavailable'}));
+  const task=(async()=>{
+   const result=await fix;
+   if(g!==generation||!consent(kind,id)||!matches())return {status:'declined'};
+   if(result.status!=='granted'){
+    if(['denied','blocked'].includes(result.status))grant(kind,id,false);
+    if(result.message)onStatus(result.message,true);
+    return result;
+   }
+   const pos=result.position,c=pos.coords;
+   if(navigator.onLine&&!document.hidden&&Number.isFinite(c.accuracy)&&c.accuracy<=1000){
+    try{
+     await flush();
+     if(g===generation&&consent(kind,id))await request('location','POST',{location:{
+      consent:true,kind,activityId:id,endpoint:type,lat:Math.round(c.latitude*1000)/1000,
+      lon:Math.round(c.longitude*1000)/1000,accuracy:c.accuracy,at:Math.round(pos.timestamp)
+     }});
+    }catch{}
+   }
+   if(type==='finish')grant(kind,id,false);
+   return result;
+  })();
+  locationTasks.add(task);void task.finally(()=>locationTasks.delete(task));
+  return task;
  }
- function endpoint(kind,id,type,at=Date.now()){event(kind,id,type,at);void flush();capture(kind,id,type)}
- function setConsent(value){generation++;try{if(matches()){if(value)localStorage.setItem(consentKey,'1');else localStorage.removeItem(consentKey)}}catch{}}
- async function eraseLocations(){setConsent(false);await Promise.allSettled([...locationTasks]);if(!matches())throw Error('Reconectează-te pentru ștergerea localizărilor.');return request('location','DELETE',{})}
+ function revoke(kind,id){grant(kind,id,false)}
+ async function eraseLocations(){
+  generation++;try{if(matches())localStorage.removeItem(consentKey)}catch{}
+  await Promise.allSettled([...locationTasks]);
+  if(!matches())throw Error('Reconectează-te pentru ștergerea localizărilor.');
+  return request('location','DELETE',{});
+ }
  if(user){window.addEventListener('online',()=>void flush());window.addEventListener('storage',e=>{if(e.key===SELECTION_KEY||e.key===consentKey)generation++});schedule(3000)}
- return {event,endpoint,observeGym,flush,consent,setConsent,eraseLocations};
+ return {event,endpoint,observeGym,flush,ask,revoke,eraseLocations};
 }

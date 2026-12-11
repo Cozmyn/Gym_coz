@@ -71,19 +71,9 @@ export function bindFocusDialogs({
               '</label>',
           )
           .join('') +
-        '<label><input id="pref_gps" type="checkbox" ' +
-        (getSportsUI()?.gpsEnabled() ? 'checked' : '') +
-        '> GPS pentru sporturi outdoor (opțional)</label>' +
-        (account.member
-          ? '<label><input id="pref_integrity_location" type="checkbox" ' +
-            (getTelemetry()?.consent() ? 'checked' : '') +
-            '> Partajează localizarea aproximativă pentru verificare</label><p class="menu-caption">Opțional, doar la început și final, vizibilă administratorului, maximum 30 zile. Separată de GPS-ul sportiv. Evenimentele de cronometrare se transmit pentru verificare; antrenamentul funcționează și offline.</p>'
-          : '') +
-        '<p class="menu-caption">GPS funcționează numai cu pagina vizibilă; poți completa datele manual. Sunetul și vibrația nu sunt garantate când browserul este suspendat.</p>',
+        '<p class="menu-caption">Permisiunea GPS se solicită la începutul fiecărui antrenament. Sunetul și vibrația nu sunt garantate când browserul este suspendat.</p>',
       () => {
-        const data = getData(),
-          sportsUI = getSportsUI(),
-          telemetry = getTelemetry();
+        const data = getData();
         const vals = {};
         for (const [k, , min, max] of standardFields) {
           const v = Number($('std_' + k).value);
@@ -94,8 +84,6 @@ export function bindFocusDialogs({
         data.standard = vals;
         for (const k of ['sound', 'voice', 'vibrate', 'wake']) data.prefs[k] = $('pref_' + k).checked;
         if (!data.prefs.wake) releaseWake();
-        sportsUI?.setGpsEnabled($('pref_gps').checked);
-        if ($('pref_integrity_location')) telemetry?.setConsent($('pref_integrity_location').checked);
         unlock();
         persist();
         renderHome();

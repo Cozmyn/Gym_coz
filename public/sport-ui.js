@@ -104,20 +104,8 @@ export function createSportUI({
     wakeEnabled,
     message,
     renderLive,
-    onSetting: (enabled) => {
-      $('sportGps').checked = enabled;
-      locationStatus();
-    },
   });
-  const { gpsEnabled, setGpsEnabled, startGps, stopGps, requestWake } = tracker;
-  function locationStatus() {
-    const consent = telemetry?.consent();
-    $('sportVerificationLocation').checked = !!consent;
-    const capable = ACTIVITY_MAP[$('sportType').value]?.gps;
-    $('sportLocationStatus').textContent =
-      (capable && gpsEnabled() ? 'GPS traseu: activat la Start.' : 'GPS traseu: dezactivat sau indisponibil pentru acest sport.') +
-      (consent ? ' Verificare locație: la început și final, dacă ești online.' : ' Verificare locație: dezactivată din setări.');
-  }
+  const { gpsEnabled, disableGps, startGps, stopGps, requestWake } = tracker;
   function fillVariants() {
     const a = ACTIVITY_MAP[$('sportType').value];
     $('sportVariant').replaceChildren();
@@ -127,9 +115,7 @@ export function createSportUI({
       $('sportVariant').append(o);
     }
     $('sportCustomWrap').hidden = a.id !== 'other';
-    $('sportGpsWrap').hidden = !a.gps;
-    $('sportGps').checked = gpsEnabled();
-    locationStatus();
+
   }
   function fillTypes() {
     const selected = $('sportType').value;
@@ -182,7 +168,7 @@ export function createSportUI({
           ' km/h'
         : '—';
     $('sportGpsState').textContent = s.gpsRequested
-      ? tracker.message || gpsLabels[statusFor(s)]
+      ? s.gpsPending ? 'Se solicită permisiunea GPS…' : tracker.message || gpsLabels[statusFor(s)]
       : 'GPS dezactivat · distanță manuală';
     $('sportTogglePause').textContent = s.runningSince == null ? 'Continuă' : 'Pauză';
     $('sportDisableGps').hidden = !gpsEnabled() || !s.gpsRequested;
@@ -327,7 +313,8 @@ export function createSportUI({
     if (hasGym() || store.active) throw Error('Există deja o sesiune activă.');
     const choice = getChoice(),
       now = Date.now(),
-      gpsRequested = ACTIVITY_MAP[choice.activity].gps && gpsEnabled();
+      decision = telemetry.ask('sport', ACTIVITY_MAP[choice.activity].gps),
+      gpsRequested = !!ACTIVITY_MAP[choice.activity].gps && decision.allowed;
     await store.setActive({
       ...choice,
       id: uid(),
@@ -339,13 +326,22 @@ export function createSportUI({
       route: [],
       breakNext: true,
       gpsRequested,
+      gpsPending: gpsRequested,
       gpsGap: false,
     });
-    telemetry?.endpoint('sport', store.active.id, 'start', now);
+    const id = store.active.id;
+    const permission = telemetry.endpoint('sport', id, 'start', now, decision, message);
     tracker.resetMessage();
     reviewId = null;
     render();
-    startGps();
+    void permission.then(async result => {
+      if(store.active?.id!==id||store.active.stage!=='running')return;
+      await store.patchActive(id,n=>{
+        n.gpsPending=false;
+        if(['denied','blocked','declined'].includes(result.status))n.gpsDenied=true;
+      });
+      startGps();render();
+    }).catch(e=>message(e.message));
     void requestWake();
   }
   async function toggle() {
@@ -379,7 +375,7 @@ export function createSportUI({
       n.finishedAt = now;
       n.stage = 'review';
     });
-    telemetry?.endpoint('sport', s.id, 'finish', now);
+    telemetry?.endpoint('sport', s.id, 'finish', now, null, message);
     fillReview(store.active);
   }
   async function expire(expiration) {
@@ -460,6 +456,7 @@ export function createSportUI({
       if (!confirm('Renunți la activitate și la traseul nesalvat?')) return;
       stopGps();
       telemetry?.event('sport', store.active.id, 'cancel');
+      telemetry?.revoke('sport',store.active.id);
       await store.setActive(null);
     }
     reviewManual = false;
@@ -473,7 +470,6 @@ export function createSportUI({
       $('sportType').value = activity;
       fillVariants();
     }
-    locationStatus();
     show('sports');
     message('');
     void store.initialize.then((ok) => {
@@ -514,11 +510,6 @@ export function createSportUI({
   }
   fillTypes();
   $('sportType').onchange = fillVariants;
-  $('sportGps').onchange = () => setGpsEnabled($('sportGps').checked);
-  $('sportVerificationLocation').onchange = () => {
-    telemetry?.setConsent($('sportVerificationLocation').checked);
-    locationStatus();
-  };
   $('sportStart').onclick = () => void action(start);
   $('sportManual').onclick = () =>
     void action(async () => {
@@ -528,7 +519,10 @@ export function createSportUI({
     });
   $('sportTogglePause').onclick = () => void action(toggle);
   $('sportFinish').onclick = () => void action(finish);
-  $('sportDisableGps').onclick = () => setGpsEnabled(false);
+  $('sportDisableGps').onclick = () => void action(async()=>{
+    if(store.active)telemetry?.revoke('sport',store.active.id);
+    await disableGps();
+  });
   $('sportReviewSave').onclick = () => void action(saveReview);
   $('sportCancel').onclick = () => void action(cancel);
   $('sportReviewCancel').onclick = () => void action(cancel);
@@ -597,9 +591,10 @@ export function createSportUI({
         .patchActive(store.active.id, (n) => {
           n.breakNext = true;
           n.gpsGap = true;
+          if(n.gpsPending){n.gpsPending=false;n.gpsDenied=true}
         })
         .catch(() => {});
     if (ok && store.member && store.pending) void store.flush();
   });
-  return { open, navigate, render, gpsEnabled, setGpsEnabled, stopGps, showDetail, renderHistory, expire, active: () => store.active };
+  return { open, navigate, render, stopGps, showDetail, renderHistory, expire, active: () => store.active };
 }

@@ -1,4 +1,5 @@
 import { ACTIVITY_MAP } from './activity-met.js';
+import { deniedLocation, unavailableLocation } from './location-permission.js';
 import { acceptPoint, positionPoint, MAX_GAP_MS } from './gps.js';
 
 // Browser tracking only; no form rendering, scoring, or saving activity records.
@@ -7,14 +8,7 @@ export function createSportTracker({ store, isShown, wakeEnabled, message, rende
     wake = null,
     generation = 0,
     gpsMessage = '';
-  const settingKey = store.scope ? 'gym-sports-gps:' + store.scope : null;
-  const gpsEnabled = () => {
-    try {
-      return !!settingKey && localStorage.getItem(settingKey) === '1';
-    } catch {
-      return false;
-    }
-  };
+  const gpsEnabled = () => !!store.active?.gpsRequested;
   function stopWake() {
     const w = wake;
     wake = null;
@@ -61,31 +55,11 @@ export function createSportTracker({ store, isShown, wakeEnabled, message, rende
         .catch((e) => message(e.message));
     }
   }
-  function setGpsEnabled(enabled) {
-    if (!settingKey) return;
-    try {
-      if (enabled) localStorage.setItem(settingKey, '1');
-      else localStorage.removeItem(settingKey);
-    } catch {
-      message('Setarea GPS nu poate fi salvată.');
-      enabled = false;
-    }
-    if (!enabled) {
-      stopGps(true);
-      gpsMessage = 'GPS dezactivat. Poți introduce distanța manual.';
-    } else if (store.active?.stage === 'running' && ACTIVITY_MAP[store.active.activity].gps) {
-      const s = store.active;
-      void store
-        .patchActive(s.id, (n) => {
-          if (!n.gpsRequested) n.gpsGap = true;
-          n.gpsRequested = true;
-          n.gpsDenied = false;
-          n.breakNext = true;
-        })
-        .then(() => startGps())
-        .catch((e) => message(e.message));
-    }
-    onSetting(gpsEnabled());
+  async function disableGps() {
+    stopGps(true);
+    const s = store.active;
+    if (s) await store.patchActive(s.id,n=>{n.gpsRequested=false;n.gpsGap=true;n.gpsPending=false});
+    gpsMessage = 'GPS dezactivat. Poți introduce distanța manual.';
     renderLive();
   }
   function canTrack() {
@@ -96,7 +70,7 @@ export function createSportTracker({ store, isShown, wakeEnabled, message, rende
       s.runningSince != null &&
       s.gpsRequested &&
       !s.gpsDenied &&
-      gpsEnabled() &&
+      !s.gpsPending &&
       ACTIVITY_MAP[s.activity].gps &&
       isShown() &&
       !document.hidden &&
@@ -154,8 +128,8 @@ export function createSportTracker({ store, isShown, wakeEnabled, message, rende
           if (g !== generation) return;
           gpsMessage =
             err.code === 1
-              ? 'Permisiune GPS refuzată. Introdu distanța manual.'
-              : 'Semnal GPS indisponibil. Cronometrul continuă.';
+              ? deniedLocation
+              : unavailableLocation;
           void store
             .patchActive(s.id, (n) => {
               n.breakNext = true;
@@ -175,7 +149,7 @@ export function createSportTracker({ store, isShown, wakeEnabled, message, rende
   }
   return {
     gpsEnabled,
-    setGpsEnabled,
+    disableGps,
     startGps,
     stopGps,
     requestWake,
