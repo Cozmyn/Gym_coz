@@ -62,7 +62,9 @@ test('ten participants: private competition, current approvals, caps, consent, t
  const shared=await call(common+'&body=1','GET',undefined,a.cookie);assert.equal(shared.status,200,JSON.stringify(shared.p));
  assert.ok(shared.p.participantCount>=11);assert.equal(shared.p.own.score.recorded.sessions,3);assert.equal(shared.p.own.score.minutes,60);assert.equal(shared.p.own.score.sessions,2);
  const other=shared.p.rows.find(r=>r.alias==='Private name B');assert.equal(other.score.recorded.sessions,2);assert.equal(other.score.sessions,1);assert.ok(!JSON.stringify(shared.p).includes(a.p.user.email));assert.ok(!JSON.stringify(shared.p).includes('weightKg'));
- assert.equal((await call(common+'&discipline=run&metric=minutes','GET',undefined,a.cookie)).p.participantCount,shared.p.participantCount);
+ const filtered=await call(common+'&discipline=run&metric=minutes','GET',undefined,a.cookie);
+ // Other parallel SQL tests may create/delete accounts between requests.
+ assert.ok(filtered.p.rows.some(r=>r.isMe));assert.ok(filtered.p.rows.some(r=>r.alias==='Private name B'));assert.ok(filtered.p.rows.some(r=>r.alias==='Private 3'));
  let live=await call(board+'?body=1','GET',undefined,a.cookie);assert.equal(live.status,200,JSON.stringify(live.p));assert.equal(live.cache,'no-store');assert.equal(live.p.participantCount,10);assert.equal(live.p.rows[0].alias,'P1');assert.equal(live.p.own.score.minutes,60);assert.equal(live.p.own.score.sessions,2);assert.equal(live.p.own.score.duplicates,1);assert.ok(live.p.own.score.estimatedActiveKcal<999);assert.equal(live.p.teams.length,2);assert.equal(live.p.bodyRows.length,2);
  assert.ok(!JSON.stringify(live.p).includes(a.p.user.email));assert.ok(!JSON.stringify(live.p).includes('Private name'));assert.ok(!JSON.stringify(live.p).includes('externalKcal'));assert.ok(!JSON.stringify(live.p).includes('weightKg'));
  const distance=await call(board+'?discipline=run&metric=distanceKm&window=7','GET',undefined,a.cookie);assert.equal(distance.status,200);assert.equal(distance.p.rows[0].alias,'P1');assert.equal(distance.p.rows[0].score.disciplines.run.distanceKm,9);
