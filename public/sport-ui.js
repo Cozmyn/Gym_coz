@@ -2,6 +2,7 @@ import { ACTIVITIES, ACTIVITY_MAP, activityName, variantFor } from './activity-m
 import { estimateSport, weightAt } from './energy.js';
 import { routeMetrics, routePaths } from './gps.js';
 import { createSportTracker } from './sport-tracker.js';
+import { closeSportRecord, closureLabel } from './session-timeout.js';
 import { elapsedSeconds, pauseSession, resumeSession, MAX_SECONDS } from './sport-model.js';
 import { localDate } from './journal.js';
 import { csv, downloadFile } from './export.js';
@@ -126,6 +127,7 @@ export function createSportUI({
   openDialog,
   uid,
   onChange = () => {},
+  onExpired = () => {},
   wakeEnabled = () => true,
 }) {
   let working = false,
@@ -453,6 +455,25 @@ export function createSportUI({
     telemetry?.endpoint('sport', s.id, 'finish', now);
     fillReview(store.active);
   }
+  async function expire(expiration) {
+    if (working || !store.active) return false;
+    working = true;
+    const session = store.active;
+    stopGps();
+    try {
+      const row = closeSportRecord(session, expiration.at, expiration.reason);
+      await store.save(row);
+      if (session.stage !== 'review') telemetry?.event('sport', session.id, 'finish', row.finishedAt);
+      reviewManual = false;
+      reviewId = null;
+      reviewChoice = null;
+      onExpired();
+      return true;
+    } catch (e) {
+      message('Închiderea automată nu a putut salva sesiunea: ' + e.message);
+      return false;
+    } finally { working = false; render(); onChange(); }
+  }
   async function saveReview() {
     const s = store.active,
       choice = reviewChoice,
@@ -544,6 +565,7 @@ export function createSportUI({
       ' · ' +
       (gpsLabels[r.gpsStatus] || '') +
       ' · ' +
+      (r.closedReason ? closureLabel + ' · ' : '') +
       (r.notes || '');
     $('sportDetailEnergy').textContent =
       'MET: ' +
@@ -693,5 +715,5 @@ export function createSportUI({
         .catch(() => {});
     if (ok && store.member && store.pending) void store.flush();
   });
-  return { open, navigate, render, gpsEnabled, setGpsEnabled, stopGps, showDetail, active: () => store.active };
+  return { open, navigate, render, gpsEnabled, setGpsEnabled, stopGps, showDetail, expire, active: () => store.active };
 }

@@ -183,5 +183,5 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
   window.addEventListener('offline',()=>publish('Offline · salvat local'));
   setInterval(()=>{if(!stopped){if(conflict||!canAdopt())void verifySession();if(!running&&!conflict)flush()}},30000);
  }
- return {selection,member,save,start,flush,login,logout,verifySession,inspectConflict,resolve,restore,markHandoffDone,exportLocal:()=>download(getState()),exportGuest:()=>{const legacy=read(guestKey);if(member&&sameSelection(selection,selected())&&hasLocal(legacy))download(legacy,'gym-local-legacy')},get status(){return status},get dirty(){return !!envelope?.dirty},get conflict(){return conflict}};
+ return {selection,member,save,start,flush,login,logout,verifySession,inspectConflict,resolve,restore,markHandoffDone,exportLocal:()=>download(getState()),exportGuest:()=>{const legacy=read(guestKey);if(member&&sameSelection(selection,selected())&&hasLocal(legacy))download(legacy,'gym-local-legacy')},get status(){return status},get dirty(){return !!envelope?.dirty},get conflict(){return conflict},get blocked(){return blocked}};
 }

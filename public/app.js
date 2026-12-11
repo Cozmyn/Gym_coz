@@ -4,6 +4,8 @@ import { restoreAccount, createAccountClient } from './account.js';
 import { createNavigation, observeDialogs } from './navigation.js';
 import { registerPwa } from './pwa.js';
 import { bindQuickActivity } from './quick-activity.js';
+import { createSessionWatchdog, closureLabel } from './session-timeout.js';
+import { completeGymRecord, workoutSummary } from './workout-completion.js';
 import { createProfileUI } from './profile-ui.js';
 import { createTelemetry } from './telemetry.js';
 import { createIntegrityUI } from './integrity-ui.js';
@@ -62,7 +64,7 @@ function loadState(old) {
 }
 data = loadState(initial.state);
 let handoff = initial.handoff,
-  syncStatus = '', navigation = null;
+  syncStatus = '', navigation = null, timeoutController = null;
 let s = F.migrate(data.session, Date.now()),
   screen = initial.selection ? (s && !handoff ? 'live' : 'home') : 'account',
   lastSecond = -1,
@@ -175,57 +177,32 @@ function signal(oldPhase, oldIndex) {
   else if (s.phase === 'prepare') speak('Pregătește următorul exercițiu.');
   else if (s.phase === 'complete') speak('Antrenament terminat.');
 }
-function finish(partial = false) {
+function finish(partial = false, expiration = null) {
   if (!s) return;
-  if (partial) {
-    if (s.phase === 'warmup-ready') F.skipWarmup(s, Date.now());
-    if (s.phase === 'warmup') F.finishWarmup(s, Date.now());
-    if (s.pendingSet?.logId) {
-      const row = s.logs.find((l) => l.id === s.pendingSet.logId);
-      if (row) row.restActual = Math.max(0, Math.round((Date.now() - s.pendingSet.restStartedAt) / 1000));
-    }
-    s.finished = Date.now();
-    s.status = 'partial';
-    s.phase = 'complete';
-    s.clock = null;
-  }
-  const saved = s;
+  const saved = completeGymRecord(s, {partial, at: expiration?.at, reason: expiration?.reason});
   telemetry?.observeGym(saved);
-  telemetry?.endpoint('gym', saved.id, 'finish', saved.finished ?? Date.now());
-  saved.journalDate = saved.journalDate || localDate(saved.start);
-  saved.title = saved.title || 'Workout ' + saved.program;
-  saved.notes = saved.notes || '';
-  saved.archived = !!saved.archived;
-  if (!data.history.some((x) => x.id === s.id)) data.history.push(s);
+  if (expiration) telemetry?.event('gym', saved.id, 'finish', saved.finished);
+  else telemetry?.endpoint('gym', saved.id, 'finish', saved.finished ?? Date.now());
+  if (!data.history.some(x => x.id === saved.id)) data.history.push(saved);
   s = null;
   handoff = false;
   account.markHandoffDone();
   persist();
+  if (storageOk) timeoutController?.forget('gym');
   releaseWake();
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
-  shown('done');
-  const m = E.sessionMetrics(saved);
-  txt(
-    'summary',
-    m.sets +
-      ' serii · ' +
-      m.reps +
-      ' repetări · ' +
-      fmt(m.volume) +
-      ' kg volum · ' +
-      Math.round((saved.finished - saved.start) / 60000) +
-      ' min · ' +
-      (saved.status === 'partial' ? 'Parțial' : 'Completat') +
-      (saved.warmup
-        ? ' · Încălzire: ' +
-          F.warmupMachines[saved.warmup.machine] +
-          ' ' +
-          time((saved.warmup.elapsedSeconds ?? 0) * 1000) +
-          (saved.warmup.distanceKm != null
-            ? ' · ' + Number(saved.warmup.distanceKm.toFixed(3)).toLocaleString('ro-RO') + ' km'
-            : '')
-        : ''),
-  );
+  if (expiration) {
+    shown('home');
+    renderHome();
+    timeoutNotice(storageOk ? closureLabel : 'Salvarea locală a eșuat. Exportă copia înainte de a închide.');
+  } else {
+    shown('done');
+    txt('summary', workoutSummary(saved));
+  }
+}
+function timeoutNotice(value) {
+  $('sessionTimeoutNotice').hidden = !value;
+  txt('sessionTimeoutNotice', value);
 }
 
 function renderHome() {
@@ -285,6 +262,7 @@ function render() {
 }
 function loop() {
   if (!s || handoff) return;
+  if (checkGymTimeout()) return;
   const before = s.phase,
     index = s.index;
   if (F.tick(s, Date.now(), data.history, visible())) {
@@ -304,7 +282,7 @@ function loop() {
   drawClock();
 }
 function act(fn) {
-  if (!s || handoff) return;
+  if (!s || handoff || checkGymTimeout()) return;
   unlock();
   try {
     const old = s.phase,
@@ -339,6 +317,7 @@ async function begin(p) {
       return;
     }
   }
+  timeoutController?.check('gym', s, {force:true});
   shown('live');
   render();
 }
@@ -348,7 +327,7 @@ function returnHome() {
   persist();
 }
 function resumeLive() {
-  if (!s) return;
+  if (!s || checkGymTimeout()) return;
   if (handoff) {
     if (!confirm('Reiei sesiunea pe acest dispozitiv? Oprește antrenamentul pe celălalt dispozitiv.')) return;
     if (s.clock?.end != null) {
@@ -684,6 +663,12 @@ sportsUI = createSportUI({
   onChange: () => {
     if (screen === 'home') renderHome();
   },
+  onExpired: () => {
+    timeoutController?.forget('sport');
+    shown('home');
+    renderHome();
+    timeoutNotice(closureLabel);
+  },
 });
 bindQuickActivity({ sports: sportsUI, hasGym: () => !!s, openGym: resumeLive, openDialog });
 bodyUI = createBodyUI({
@@ -745,16 +730,42 @@ bindFocusDialogs({
   returnHome,
   finish,
 });
+timeoutController = createSessionWatchdog({
+  scope: initial.selection?.id,
+  enabled: () => account.member && !account.blocked,
+});
+function checkGymTimeout(force = false) {
+  if (handoff || account.conflict) return false;
+  const expiration = timeoutController?.check('gym', s, {force});
+  if (!expiration) return false;
+  finish(true, expiration);
+  return true;
+}
+let nextSportCheck = 0;
+async function checkSportTimeout(force = false) {
+  if (!sportStore.ready || sportStore.blocked) return;
+  if (!force && Date.now() < nextSportCheck) return;
+  const expiration = timeoutController.check('sport', sportStore.active, {force});
+  if (expiration) {
+    nextSportCheck = Date.now() + 5000;
+    await sportsUI.expire(expiration);
+  }
+}
+function checkTimeouts(force = false) {
+  checkGymTimeout(force);
+  void checkSportTimeout(force);
+}
 document.addEventListener('visibilitychange', () => {
+  checkTimeouts(true);
   if (document.visibilityState === 'visible') {
     loop();
     requestWake();
     account.flush();
   }
 });
-window.addEventListener('online', persist);
-window.addEventListener('offline', () => showMessage());
-window.addEventListener('pagehide', persist);
+window.addEventListener('online', () => { checkTimeouts(true); persist(); });
+window.addEventListener('offline', () => { checkTimeouts(true); showMessage(); });
+window.addEventListener('pagehide', () => { checkTimeouts(true); persist(); });
 // Browser Back/Forward restores the actual screen, not just its URL.
 navigation = createNavigation({
   member: account.member,
@@ -787,6 +798,10 @@ navigation = createNavigation({
     return route;
   },
 });
+// Recover expired local sessions before a live timer or GPS watch can resume.
+if (account.member) await sportStore.initialize;
+checkGymTimeout(true);
+await checkSportTimeout(true);
 navigation.start({screen});
 observeDialogs(navigation, [$('dialog'), $('photoDialog')]);
 renderAccount();
@@ -797,4 +812,5 @@ renderHome();
 account.start();
 document.documentElement.dataset.gymReady = 'true';
 setInterval(loop, 200);
+setInterval(checkTimeouts, 1000);
 registerPwa(notify);
