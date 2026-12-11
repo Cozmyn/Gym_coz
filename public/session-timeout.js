@@ -1,4 +1,5 @@
 import * as F from './focus-engine.js';
+import { isSelectedAccount } from './account-request.js';
 import { elapsedSeconds, MAX_SECONDS, normalizeSport } from './sport-model.js';
 import { localDate } from './journal.js';
 
@@ -96,4 +97,38 @@ export function closeSportRecord(session, at, reason, now = Date.now()) {
     distanceSource:route.length >= 2 ? 'gps' : 'none', route,
     gpsStatus:session.gpsRequested ? 'partial' : 'off', closedReason:reason,
   });
+}
+
+// Orchestration remains independent of the UI and the storage implementation.
+// Do not auto-close a handed-off workout on the wrong device.
+export function createTimeoutController({account, getGym, canCloseGym, getSport, sportReady, expireGym, expireSport}) {
+  const scope = account.selection?.id;
+  const watchdog = createSessionWatchdog({
+    scope, enabled: () => account.member && !account.blocked && isSelectedAccount(scope),
+  });
+  const options = force => ({force, online: navigator.onLine && !account.unreachable});
+  let pending = null, retryAt = 0;
+  function checkGym(force = false) {
+    if (!canCloseGym()) return false;
+    const expiration = watchdog.check('gym', getGym(), options(force));
+    if (!expiration) return false;
+    expireGym(expiration);
+    return true;
+  }
+  function checkSport(force = false) {
+    if (pending) return pending;
+    if (!sportReady() || Date.now() < retryAt) return Promise.resolve(false);
+    const expiration = watchdog.check('sport', getSport(), options(force));
+    if (!expiration) return Promise.resolve(false);
+    pending = Promise.resolve().then(() => expireSport(expiration)).then(ok => {
+      if (!ok) retryAt = Date.now() + 5000;
+      return ok;
+    }).finally(() => { pending = null; });
+    return pending;
+  }
+  function check(force = false) {
+    checkGym(force);
+    void checkSport(force);
+  }
+  return {check, checkGym, checkSport, forget: watchdog.forget};
 }

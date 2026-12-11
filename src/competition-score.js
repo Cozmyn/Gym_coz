@@ -41,9 +41,9 @@ function gymSeconds(r){
 }
 export function approvedActivity(kind,r,weights){
  const date=activityDate(kind,r);if(!dateOk(date))return null;
- const sport=kind==='sport',discipline=sport?r.activity:'gym',seconds=sport?r.activeSeconds:gymSeconds(r),span=interval(kind,r),w=weightAt(weights,date);
+ const sport=kind==='sport',discipline=sport?r.activity:'gym',seconds=sport?Math.min(r.activeSeconds,r.recordedTiming?.activeSeconds??Infinity):gymSeconds(r),span=interval(kind,r),w=weightAt(weights,date);
  if(!Number.isFinite(seconds)||seconds<=0)return null;
- const e=sport?estimateSport(r,w):estimateGym(r,w);
+ const e=sport?estimateSport({...r,activeSeconds:seconds},w):estimateGym(r,w);
  const distance=sport&&Number.isFinite(r.distanceKm)&&r.distanceKm>=0&&ACTIVITY_MAP[r.activity]?.maxKmh&&r.distanceKm*3600/seconds<=ACTIVITY_MAP[r.activity].maxKmh?r.distanceKm:null;
  return {kind,id:r.id,date,discipline,seconds:Math.floor(seconds),span,manual:sport&&r.source==='manual',distance,kcal:e.active};
 }

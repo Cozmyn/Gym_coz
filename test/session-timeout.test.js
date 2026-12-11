@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {observeSession, createSessionWatchdog, OFFLINE_LIMIT, closeGymPartial, closeSportRecord} from '../public/session-timeout.js';
+import * as F from '../public/focus-engine.js';
+import {emptyState,validateState} from '../public/state-validation.js';
+import {updateWorkout,localDate} from '../public/journal.js';
+import {correctSport,normalizeSport} from '../public/sport-model.js';
+import {approvedActivity} from '../src/competition-score.js';
+const at=Date.UTC(2026,11,1,10),hour=3600000;
+test('continuous offline expires at the two-hour boundary, online resets only before expiry',()=>{
+ let p=observeSession(null,'a',at,false).stamp;
+ p=observeSession(p,'a',at+hour,false).stamp;
+ assert.equal(observeSession(p,'a',at+2*hour-1,false).expired,null);
+ assert.deepEqual(observeSession(p,'a',at+2*hour,true).expired,{at:at+2*hour,reason:'offline_timeout'});
+ const connected=observeSession(p,'a',at+hour+100,true).stamp;
+ assert.equal(connected.offlineSince,null);
+ assert.equal(observeSession(connected,'a',at+hour+200,false).stamp.offlineSince,at+hour+200);
+ assert.equal(observeSession(p,'other',at+3*hour,false).expired,null);
+});
+test('persisted heartbeat recovers a closed tab without crediting its unobserved gap',()=>{
+ const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ const make=scope=>createSessionWatchdog({scope,enabled:()=>true,storage});
+ const m=make('u1'),session={id:'g1'};
+ m.check('gym',session,{now:at,online:true});
+ m.check('gym',session,{now:at+10000,online:false,force:true});
+ assert.equal(make('u2').check('gym',session,{now:at+3*hour,online:true}),null);
+ const expired=make('u1').check('gym',session,{now:at+3*hour,online:true});
+ assert.deepEqual(expired,{at:at+10000,reason:'inactive_timeout'});
+ m.forget('gym');assert.equal(make('u1').check('gym',{id:'g2'},{now:at+3*hour,online:true}),null);
+});
+test('auto close gym preserves confirmed sets, not unconfirmed draft, and stays editable',()=>{
+ const s=F.create('A',at,'gym-timeout',{work:1,rest:90,prepare:0,transition:30});
+ F.start(s,at);F.tick(s,at+1000);F.confirmSet(s,{kg:40,reps:12},at+1000,'set1');
+ const row=closeGymPartial(s,at+10000,'inactive_timeout',at+3*hour);
+ assert.equal(row.finished,at+10000);assert.equal(row.logs.length,1);assert.equal(row.status,'partial');assert.equal(row.clock,null);
+ assert.equal(row.closedReason,'inactive_timeout');
+ const state=emptyState();state.history=[row];validateState(state);
+ updateWorkout(row,{title:'Corrected',date:localDate(at),minutes:15,notes:'Revised'});
+ assert.equal(row.durationSeconds,900);assert.equal(row.logs[0].kg,40);validateState(state);
+});
+test('sport closure preserves original route, pauses, zero-time cases and allows audited duration correction',()=>{
+ const session={id:'sport-timeout',activity:'run',variant:'steady',start:at,runningSince:at,accumulated:0,stage:'running',finishedAt:null,gpsRequested:true,route:[{lat:50,lon:8,t:at,accuracy:5,break:true},{lat:50.00009,lon:8,t:at+5000,accuracy:5,break:false}]};
+ const r=closeSportRecord(session,at+10000,'inactive_timeout',at+3*hour);
+ assert.equal(r.activeSeconds,10);assert.equal(r.totalSeconds,10);assert.equal(r.route.length,2);assert.equal(r.closedReason,'inactive_timeout');
+ const zero=closeSportRecord({...session,route:[],runningSince:null},at,'offline_timeout',at+3*hour);
+ assert.equal(zero.activeSeconds,0);assert.equal(approvedActivity('sport',zero,[]),null);
+ const corrected=correctSport(r,{activeSeconds:120,totalSeconds:180,notes:'Correction'});
+ assert.deepEqual(corrected.route,r.route);assert.equal(corrected.finishedAt,r.finishedAt);
+ assert.deepEqual(corrected.recordedTiming,{activeSeconds:10,totalSeconds:10});
+ assert.equal(approvedActivity('sport',corrected,[]).seconds,10);
+ assert.throws(()=>normalizeSport(corrected));assert.throws(()=>correctSport(r,{startedAt:at+1000}));
+});

@@ -4,7 +4,7 @@ import { restoreAccount, createAccountClient } from './account.js';
 import { createNavigation, observeDialogs } from './navigation.js';
 import { registerPwa } from './pwa.js';
 import { bindQuickActivity } from './quick-activity.js';
-import { createSessionWatchdog, closureLabel } from './session-timeout.js';
+import { createTimeoutController, closureLabel } from './session-timeout.js';
 import { completeGymRecord, workoutSummary } from './workout-completion.js';
 import { createProfileUI } from './profile-ui.js';
 import { createTelemetry } from './telemetry.js';
@@ -262,7 +262,7 @@ function render() {
 }
 function loop() {
   if (!s || handoff) return;
-  if (checkGymTimeout()) return;
+  if (timeoutController?.checkGym()) return;
   const before = s.phase,
     index = s.index;
   if (F.tick(s, Date.now(), data.history, visible())) {
@@ -282,7 +282,7 @@ function loop() {
   drawClock();
 }
 function act(fn) {
-  if (!s || handoff || checkGymTimeout()) return;
+  if (!s || handoff || timeoutController?.checkGym()) return;
   unlock();
   try {
     const old = s.phase,
@@ -317,7 +317,7 @@ async function begin(p) {
       return;
     }
   }
-  timeoutController?.check('gym', s, {force:true});
+  timeoutController?.checkGym(true);
   shown('live');
   render();
 }
@@ -327,7 +327,7 @@ function returnHome() {
   persist();
 }
 function resumeLive() {
-  if (!s || checkGymTimeout()) return;
+  if (!s || timeoutController?.checkGym()) return;
   if (handoff) {
     if (!confirm('Reiei sesiunea pe acest dispozitiv? Oprește antrenamentul pe celălalt dispozitiv.')) return;
     if (s.clock?.end != null) {
@@ -638,7 +638,7 @@ sportStore = createSportStore({
   account,
   getMeasurements: () => data.measurements || [],
   onChange: () => {
-    if (sportStore?.ready && sportStore.active && timeoutController) void checkSportTimeout(true);
+    if (sportStore?.ready && sportStore.active && timeoutController) void timeoutController.checkSport();
     if (screen === 'home') renderHome();
     else if (screen === 'sports') sportsUI?.render();
     else if (screen === 'journal') journal.render();
@@ -731,42 +731,26 @@ bindFocusDialogs({
   returnHome,
   finish,
 });
-timeoutController = createSessionWatchdog({
-  scope: initial.selection?.id,
-  enabled: () => account.member && !account.blocked,
+timeoutController = createTimeoutController({
+  account,
+  getGym: () => s,
+  canCloseGym: () => !handoff && !account.conflict && !account.blocked,
+  getSport: () => sportStore.active,
+  sportReady: () => sportStore.ready && !sportStore.blocked,
+  expireGym: expiration => finish(true, expiration),
+  expireSport: sportsUI.expire,
 });
-function checkGymTimeout(force = false) {
-  if (handoff || account.conflict) return false;
-  const expiration = timeoutController?.check('gym', s, {force});
-  if (!expiration) return false;
-  finish(true, expiration);
-  return true;
-}
-let nextSportCheck = 0;
-async function checkSportTimeout(force = false) {
-  if (!sportStore.ready || sportStore.blocked) return;
-  if (!force && Date.now() < nextSportCheck) return;
-  const expiration = timeoutController.check('sport', sportStore.active, {force});
-  if (expiration && Date.now() >= nextSportCheck) {
-    nextSportCheck = Date.now() + 5000;
-    await sportsUI.expire(expiration);
-  }
-}
-function checkTimeouts(force = false) {
-  checkGymTimeout(force);
-  void checkSportTimeout(force);
-}
 document.addEventListener('visibilitychange', () => {
-  checkTimeouts(true);
+  timeoutController.check(true);
   if (document.visibilityState === 'visible') {
     loop();
     requestWake();
     account.flush();
   }
 });
-window.addEventListener('online', () => { checkTimeouts(true); persist(); });
-window.addEventListener('offline', () => { checkTimeouts(true); showMessage(); });
-window.addEventListener('pagehide', () => { checkTimeouts(true); persist(); });
+window.addEventListener('online', () => { timeoutController.check(true); persist(); });
+window.addEventListener('offline', () => { timeoutController.check(true); showMessage(); });
+window.addEventListener('pagehide', () => { timeoutController.check(true); persist(); });
 // Browser Back/Forward restores the actual screen, not just its URL.
 navigation = createNavigation({
   member: account.member,
@@ -801,8 +785,8 @@ navigation = createNavigation({
 });
 // Recover expired local sessions before a live timer or GPS watch can resume.
 if (account.member) await sportStore.initialize;
-checkGymTimeout(true);
-await checkSportTimeout(true);
+timeoutController.checkGym(true);
+await timeoutController.checkSport(true);
 navigation.start({screen});
 observeDialogs(navigation, [$('dialog'), $('photoDialog')]);
 renderAccount();
@@ -813,5 +797,5 @@ renderHome();
 account.start();
 document.documentElement.dataset.gymReady = 'true';
 setInterval(loop, 200);
-setInterval(checkTimeouts, 1000);
+setInterval(timeoutController.check, 1000);
 registerPwa(notify);

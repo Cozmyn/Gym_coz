@@ -42,7 +42,7 @@ export async function restoreAccount(){
  return initial;
 }
 export function createAccountClient({initial,getState,applyState,report,canAdopt}){
- const selection=initial.selection;let envelope=initial.envelope,serial=initial.state?JSON.stringify(initial.state):null,running=false,runningDone=null,restoring=false,scheduled=null,status='',conflict=!!envelope?.conflict,remote=null,stopped=false,blocked=false,storageOK=true,lastStored=initial.envelope?JSON.stringify(initial.envelope):null,retryAt=0,failures=0,suspended=0,checkingSession=null,loggingOut=false;
+ const selection=initial.selection;let envelope=initial.envelope,serial=initial.state?JSON.stringify(initial.state):null,running=false,runningDone=null,restoring=false,scheduled=null,status='',conflict=!!envelope?.conflict,remote=null,stopped=false,blocked=false,storageOK=true,lastStored=initial.envelope?JSON.stringify(initial.envelope):null,retryAt=0,failures=0,suspended=0,checkingSession=null,loggingOut=false,unreachable=false;
  const member=selection?.kind==='account';
  function publish(text){status=text;report(text)}
  function persistEnvelope(){if(blocked||member&&!sameSelection(selection,selected())){blocked=true;stopped=true;publish('Altă filă activă · exportă copia locală și reîncarcă pagina.');return false}try{if(member){const next=JSON.stringify(envelope);if(next!==lastStored||!storageOK){localStorage.setItem(memberKey(selection.id),next);lastStored=next}}storageOK=true;return true}catch{storageOK=false;publish('Stocare locală indisponibilă — nu închide aplicația.');return false}}
@@ -86,13 +86,13 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
     if(!blocked&&sameSelection(selection,selected())&&!envelope.dirty&&envelope.revision===revision&&canAdopt()&&payload.revision!==revision)adopt(payload);
     else publish(envelope.dirty?'Salvat local · sincronizare în așteptare':'Sincronizat');
    }else publish('Salvat local · cont conectat');
-   failures=0;retryAt=0;suspended=0;return !envelope.dirty;
+   failures=0;retryAt=0;suspended=0;unreachable=false;return !envelope.dirty;
   }catch(e){
    if(blocked||!sameSelection(selection,selected()))return false;
    if(e.status===409){conflict=true;envelope.conflict=true;persistEnvelope();publish('Conflict de sincronizare · nicio dată nu a fost suprascrisă')}
    else if(e.status===401){invalidateSession()}
    else if(e.status===400||e.status===413){suspended=e.status;publish('Datele locale sunt păstrate, dar serverul le-a respins: '+e.message)}
-   else{failures++;retryAt=Date.now()+Math.min(120000,5000*2**Math.min(5,failures-1));publish('Server indisponibil · salvat local')}
+   else{if(!e.status||e.status>=500)unreachable=true;failures++;retryAt=Date.now()+Math.min(120000,5000*2**Math.min(5,failures-1));publish('Server indisponibil · salvat local')}
    return false;
   }finally{running=false;runningDone=null;finishRun();if(envelope?.dirty&&!conflict&&navigator.onLine&&!stopped&&!suspended)schedule(5000)}
  }
@@ -116,7 +116,7 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
  function verifySession(){
   if(!member||stopped||loggingOut||!navigator.onLine)return Promise.resolve(false);
   if(checkingSession)return checkingSession;
-  checkingSession=(async()=>{try{const p=await request('auth/session');if(!sameSelection(selection,selected()))return false;if(p.user?.id!==selection.id){invalidateSession();return false}return true}catch(e){if(e.status===401||e.status===403)invalidateSession();return false}})().finally(()=>{checkingSession=null});
+  checkingSession=(async()=>{try{const p=await request('auth/session');if(!sameSelection(selection,selected()))return false;if(p.user?.id!==selection.id){invalidateSession();return false}unreachable=false;return true}catch(e){if(e.status===401||e.status===403)invalidateSession();else if(!e.status||e.status>=500)unreachable=true;return false}})().finally(()=>{checkingSession=null});
   return checkingSession;
  }
  async function logout(){
@@ -183,5 +183,5 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
   window.addEventListener('offline',()=>publish('Offline · salvat local'));
   setInterval(()=>{if(!stopped){if(conflict||!canAdopt())void verifySession();if(!running&&!conflict)flush()}},30000);
  }
- return {selection,member,save,start,flush,login,logout,verifySession,inspectConflict,resolve,restore,markHandoffDone,exportLocal:()=>download(getState()),exportGuest:()=>{const legacy=read(guestKey);if(member&&sameSelection(selection,selected())&&hasLocal(legacy))download(legacy,'gym-local-legacy')},get status(){return status},get dirty(){return !!envelope?.dirty},get conflict(){return conflict},get blocked(){return blocked}};
+ return {selection,member,save,start,flush,login,logout,verifySession,inspectConflict,resolve,restore,markHandoffDone,exportLocal:()=>download(getState()),exportGuest:()=>{const legacy=read(guestKey);if(member&&sameSelection(selection,selected())&&hasLocal(legacy))download(legacy,'gym-local-legacy')},get status(){return status},get dirty(){return !!envelope?.dirty},get conflict(){return conflict},get blocked(){return blocked},get unreachable(){return unreachable}};
 }

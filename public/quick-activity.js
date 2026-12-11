@@ -1,5 +1,5 @@
 import { ACTIVITIES } from './activity-met.js';
-import { $, element, button } from './ui.js';
+import { $, button } from './ui.js';
 
 const popular = ['run','walk','bike','football','basketball','tennis','padel','swim'];
 export function bindQuickActivity({ sports, hasGym, openGym, openDialog }) {

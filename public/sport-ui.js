@@ -112,6 +112,7 @@ export function createSportUI({
   const { gpsEnabled, setGpsEnabled, startGps, stopGps, requestWake } = tracker;
   function locationStatus() {
     const consent = telemetry?.consent();
+    $('sportVerificationLocation').checked = !!consent;
     const capable = ACTIVITY_MAP[$('sportType').value]?.gps;
     $('sportLocationStatus').textContent =
       (capable && gpsEnabled() ? 'GPS traseu: activat la Start.' : 'GPS traseu: dezactivat sau indisponibil pentru acest sport.') +
@@ -547,6 +548,10 @@ export function createSportUI({
   fillTypes();
   $('sportType').onchange = fillVariants;
   $('sportGps').onchange = () => setGpsEnabled($('sportGps').checked);
+  $('sportVerificationLocation').onchange = () => {
+    telemetry?.setConsent($('sportVerificationLocation').checked);
+    locationStatus();
+  };
   $('sportStart').onclick = () => void action(start);
   $('sportManual').onclick = () =>
     void action(async () => {
