@@ -2,6 +2,7 @@ import {createHostingInvitation} from '../src/profiles.js';
 import test from 'node:test';import assert from 'node:assert/strict';import http from 'node:http';import {randomUUID,scryptSync} from 'node:crypto';
 import {resetPassword} from '../src/reset-password.js';
 import {consumeLimit} from '../src/rate-limit.js';import {createPool,initialize} from '../src/database.js';import {createApi} from '../src/api.js';import * as F from '../public/focus-engine.js';
+import {createSlot} from '../public/programs.js';
 test('real MySQL: auth, isolation, atomic sync, idempotency, conflicts and normalized sets',{skip:process.env.TEST_MYSQL!=='1',timeout:60000},async t=>{
  const pool=createPool();await initialize(pool);
  let api;const server=http.createServer((req,res)=>api(req,res,new URL(req.url,'http://localhost')));
@@ -17,6 +18,9 @@ test('real MySQL: auth, isolation, atomic sync, idempotency, conflicts and norma
  const b=await signup();assert.equal(b.status,201);userIds.push(b.payload.user.id);
  assert.notEqual(a.payload.user.id,b.payload.user.id);assert.equal(a.payload.revision,0);
  const state=a.payload.state,s=F.create('A',Date.now(),'integration-workout',{work:1,rest:0,transition:0});s.items=s.items.slice(0,1);s.items[0].sets=2;F.start(s,s.start);F.tick(s,s.start+1000);F.confirmSet(s,{kg:40,reps:12,pain:'',notes:"Note ' SQL text"},s.start+1000,'set1');F.tick(s,s.start+2000);F.confirmSet(s,{kg:45,reps:10,pain:0},s.start+2000,'set2');state.history.push(s);
+ state.prefs.theme='light';state.standard.rest=117;state.exerciseSets['A:ex0']=8;state.exerciseSets.ex16=6;
+ state.configs['A:ex1']={...state.standard,sets:5,min:7,max:11};
+ state.programs=[{id:'p-private-a',name:'Only A',archived:false,items:[createSlot('ex16','private-slot',state.standard,{sets:6})]}];
  const write={userId:a.payload.user.id,revision:0,state};
  assert.equal((await call('state','PUT',write,a.cookie,'https://evil.example')).status,403);
  assert.equal((await call('state','PUT',write,b.cookie)).status,403);
@@ -24,11 +28,19 @@ test('real MySQL: auth, isolation, atomic sync, idempotency, conflicts and norma
  const repeat=await call('state','PUT',write,a.cookie);assert.equal(repeat.status,200);assert.equal(repeat.payload.revision,1);
  const [sets]=await pool.execute('SELECT COUNT(*) AS n,SUM(weight_kg*reps) AS volume FROM workout_sets WHERE user_id=?',[a.payload.user.id]);assert.equal(Number(sets[0].n),2);assert.equal(Number(sets[0].volume),930);
  const remote=await call('state','GET',undefined,a.cookie);assert.equal(remote.cache,'no-store');assert.deepEqual(remote.payload.state,state);
- assert.equal((await call('state','GET',undefined,b.cookie)).payload.state.history.length,0);
+ const ownB=await call('state?userId='+a.payload.user.id,'GET',undefined,b.cookie);
+ assert.equal(ownB.payload.user.id,b.payload.user.id);assert.equal(ownB.payload.state.history.length,0);
+ assert.deepEqual(ownB.payload.state.programs,[]);assert.deepEqual(ownB.payload.state.exerciseSets,{});assert.deepEqual(ownB.payload.state.configs,{});
+ assert.equal(ownB.payload.state.standard.rest,90);assert.equal(ownB.payload.state.prefs.theme,'dark');
+ ownB.payload.state.exerciseSets['A:ex0']=4;
+ ownB.payload.state.standard.rest=45;
+ assert.equal((await call('state','PUT',{userId:b.payload.user.id,revision:0,state:ownB.payload.state},b.cookie)).status,200);
+ assert.deepEqual((await call('state','GET',undefined,a.cookie)).payload.state,state);
  state.history[0].logs[1].kg=47.5;
  assert.equal((await call('state','PUT',write,a.cookie)).status,409);
  write.revision=1;assert.equal((await call('state','PUT',write,a.cookie)).status,200);
  const [edited]=await pool.execute('SELECT COUNT(*) AS n,SUM(weight_kg*reps) AS volume FROM workout_sets WHERE user_id=?',[a.payload.user.id]);assert.equal(Number(edited[0].n),2);assert.equal(Number(edited[0].volume),955);
+ const invalidTheme=structuredClone(write);invalidTheme.revision=2;invalidTheme.state.prefs.theme='neon';assert.equal((await call('state','PUT',invalidTheme,a.cookie)).status,400);
  const invalid=structuredClone(write);invalid.revision=2;invalid.state.history[0].logs[0].reps=0;assert.equal((await call('state','PUT',invalid,a.cookie)).status,400);assert.equal((await call('state','GET',undefined,a.cookie)).payload.revision,2);
  const salt='1234567890abcdef1234567890abcdef',legacy='scrypt-v1:'+salt+':'+scryptSync(password,salt,64,{N:32768,r:8,p:1,maxmem:64*1024*1024}).toString('hex');await pool.execute('UPDATE users SET password_hash=? WHERE id=?',[legacy,a.payload.user.id]);
  const login=await call('auth/login','POST',{email:a.payload.user.email,password});assert.equal(login.status,200);assert.equal(login.payload.state.history.length,1);const [hashes]=await pool.execute('SELECT password_hash FROM users WHERE id=?',[a.payload.user.id]);assert.match(hashes[0].password_hash,/^scrypt-v2:/);

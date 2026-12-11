@@ -20,13 +20,13 @@ try{
  const email=randomUUID()+'@test.invalid',password='browser-password-2026',invite=await testInvitation(email);
  await page.locator('#signupMode').click();assert.ok(await page.locator('#accountInvite').isVisible());
  await page.locator('#accountEmail').fill(email);await page.locator('#accountPassword').fill(password);await page.locator('#accountInvite').fill(invite);
- assert.equal(await page.locator('#importGuest').isChecked(),false);
+ assert.equal(await page.locator('#importGuest').count(),0);
  await page.locator('#accountSubmit').click();await ready();await view('#/acasa','home');
  await page.locator('#headerAccount').click();await view('#/cont','account');
  assert.equal(await page.locator('#accountEmailLabel').innerText(),email);
  assert.equal(await page.locator('#accountLogin').isVisible(),false);
  assert.ok(await page.locator('#accountLogout').isVisible());
- assert.ok(await page.locator('#accountExportGuest').isVisible());
+ assert.equal(await page.locator('#accountExportGuest,#accountExportLegacySports').count(),0);
  await page.goBack();await view('#/acasa','home');
  await page.locator('#homeSettings').click();await page.locator('#dialog').waitFor({state:'visible'});
  await page.waitForFunction(()=>history.state?.gymOverlay===true);

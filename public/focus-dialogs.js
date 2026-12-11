@@ -5,6 +5,7 @@ import { details } from './catalog.js';
 import { estimateGym, weightAt } from './energy.js';
 import { localDate } from './journal.js';
 import { $, txt, fmt } from './ui.js';
+import { applyTheme, themeValue } from './theme.js';
 
 // Dialogs read current state through getters, never a captured account snapshot.
 export function bindFocusDialogs({
@@ -52,6 +53,7 @@ export function bindFocusDialogs({
           .map(([k, label, min, max, step]) => field('std_' + k, label, data.standard[k], min, max, step))
           .join('') +
         '</div>' +
+        '<label>Aspect<select id="pref_theme"><option value="dark">Întunecat</option><option value="light">Deschis · fundal alb</option></select></label>' +
         [
           ['sound', 'Semnale sonore'],
           ['voice', 'Voce în română'],
@@ -81,12 +83,14 @@ export function bindFocusDialogs({
         }
         data.standard = vals;
         for (const k of ['sound', 'voice', 'vibrate', 'wake']) data.prefs[k] = $('pref_' + k).checked;
+        data.prefs.theme = applyTheme($('pref_theme').value);
         if (!data.prefs.wake) releaseWake();
         unlock();
         persist();
         renderHome();
       },
     );
+    $('pref_theme').value = themeValue(data.prefs.theme);
   }
   function transitionSettings() {
     const active = getSession(),

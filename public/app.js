@@ -1,6 +1,8 @@
 import * as E from './engine.js';
 import * as F from './focus-engine.js';
 import { restoreAccount, createAccountClient } from './account.js';
+import { emptyState } from './state-validation.js';
+import { applyTheme } from './theme.js';
 import { createNavigation, observeDialogs } from './navigation.js';
 import { registerPwa } from './pwa.js';
 import { bindQuickActivity } from './quick-activity.js';
@@ -30,28 +32,10 @@ let storageOk = true,
   bodyUI = null,
   telemetry = null,
   integrityUI = null;
-let data = {
-  session: null,
-  history: [],
-  prefs: { sound: true, voice: false, vibrate: true, wake: true },
-  standard: { ...F.defaults },
-  configs: {},
-  exerciseSets: {},
-  programs: [],
-  measurements: [],
-};
 function loadState(old) {
-  const fresh = {
-    session: null,
-    history: [],
-    prefs: { sound: true, voice: false, vibrate: true, wake: true },
-    standard: { ...F.defaults },
-    configs: {},
-    exerciseSets: {},
-    programs: [],
-    measurements: [],
-  };
+  const fresh = emptyState();
   if (!old) return fresh;
+  old = structuredClone(old);
   return {
     ...fresh,
     ...old,
@@ -62,7 +46,8 @@ function loadState(old) {
     ),
   };
 }
-data = loadState(initial.state);
+let data = loadState(initial.state);
+applyTheme(data.prefs.theme);
 let handoff = initial.handoff,
   syncStatus = '', navigation = null, timeoutController = null;
 let s = F.migrate(data.session, Date.now()),
@@ -538,6 +523,7 @@ const account = createAccountClient({
   getState: () => ({ ...data, session: s }),
   applyState: (remote, opts) => {
     data = loadState(remote);
+    applyTheme(data.prefs.theme);
     s = F.migrate(data.session, Date.now());
     handoff = opts.handoff;
     renderHome();

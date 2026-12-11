@@ -68,16 +68,6 @@ export function createSportStore({account,getMeasurements,onChange=()=>{},onErro
  async function removeComposition(date){if(member)await request('composition','DELETE',{date});await mutate(n=>{n.composition=n.composition.filter(r=>r.date!==date)})}
  async function prepareLogout(){if(!scope||!member)return true;if(!await initialize)return false;if(state.active)return false;return await flush()}
  async function clearCache(){if(!db||!member)return;await mutate(n=>{n.active=null;n.rows=[];n.pending=[];n.routes={};n.composition=[];n.truncated=false})}
- async function legacyBackup(){
-  if(!member||!selectionMatches())return null;
-  const legacyDb=await openDb();
-  try{
-   const legacy=await read(legacyDb,'guest');
-   if(!selectionMatches())return null;
-   if(!legacy.active&&!legacy.rows?.length&&!legacy.pending?.length&&!legacy.composition?.length)return null;
-   return {schemaVersion:1,scope:'guest-legacy',activities:clone(legacy.rows||[]),pending:clone(legacy.pending||[]),localRoutes:clone(legacy.routes||{}),active:clone(legacy.active),composition:clone(legacy.composition||[]),note:'Copie veche locală; nu este sincronizată automat în cont.'};
-  }finally{legacyDb.close()}
- }
  function localExport(){return {schemaVersion:1,scope,activities:clone(state.rows),pending:clone(state.pending),localRoutes:clone(state.routes),active:clone(state.active),composition:clone(state.composition),note:'Traseele deja sincronizate sunt în backupul SQL; exportul local nu le descarcă.'}}
- return {initialize,member,scope,setActive,patchActive,save,remove,flush,refresh,detail,edit,loadComposition,saveComposition,removeComposition,prepareLogout,clearCache,localExport,legacyBackup,get ready(){return ready},get active(){return state.active},get rows(){return state.rows},get composition(){return state.composition},get pending(){return state.pending.length},get truncated(){return state.truncated},get blocked(){return blocked},get error(){return lastError}};
+ return {initialize,member,scope,setActive,patchActive,save,remove,flush,refresh,detail,edit,loadComposition,saveComposition,removeComposition,prepareLogout,clearCache,localExport,get ready(){return ready},get active(){return state.active},get rows(){return state.rows},get composition(){return state.composition},get pending(){return state.pending.length},get truncated(){return state.truncated},get blocked(){return blocked},get error(){return lastError}};
 }

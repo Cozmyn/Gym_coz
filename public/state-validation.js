@@ -47,9 +47,9 @@ function validateWorkout(w,active){
   if(w.draft!=null){const d=w.draft;if(!object(d)||!['kg','reps','rir','rpe','pain','notes'].every(k=>d[k]==null||typeof d[k]==='number'&&Number.isFinite(d[k])||string(d[k],1000)))fail('Valori provizorii invalide.')}
  }
 }
-export function emptyState(){return {session:null,history:[],prefs:{sound:true,voice:false,vibrate:true,wake:true},standard:{...F.defaults},configs:{},exerciseSets:{},programs:[],measurements:[]}}
+export function emptyState(){return {session:null,history:[],prefs:{sound:true,voice:false,vibrate:true,wake:true,theme:'dark'},standard:{...F.defaults},configs:{},exerciseSets:{},programs:[],measurements:[]}}
 export function validateState(s){
- if(!object(s)||!Array.isArray(s.history)||s.history.length>10000||!timerFields(s.standard)||!object(s.prefs)||!['sound','voice','vibrate','wake'].every(k=>typeof s.prefs[k]==='boolean')||!object(s.configs)||Object.keys(s.configs).length>100)fail('Date de sincronizare invalide.');
+ if(!object(s)||!Array.isArray(s.history)||s.history.length>10000||!timerFields(s.standard)||!object(s.prefs)||!['sound','voice','vibrate','wake'].every(k=>typeof s.prefs[k]==='boolean')||!optional(s.prefs.theme,v=>v==='dark'||v==='light')||!object(s.configs)||Object.keys(s.configs).length>100)fail('Date de sincronizare invalide.');
  for(const [k,v] of Object.entries(s.configs))if(!/^[AB]:ex(?:[0-9]|[1-4][0-9])$/.test(k)||!timerFields(v)||!targets(v))fail('Setări exercițiu invalide.');
  if(s.exerciseSets!==undefined){if(!object(s.exerciseSets)||Object.keys(s.exerciseSets).length>100||Object.entries(s.exerciseSets).some(([k,n])=>!validSetKey(k)||!validSetCount(n)))fail('Număr de serii invalid.');}
  if(s.programs!==undefined){if(!Array.isArray(s.programs)||s.programs.length>100)fail('Programe invalide.');const programIds=new Set();for(const p of s.programs){let clean;try{clean=normalizeProgram(p)}catch(e){fail(e.message)}if(programIds.has(clean.id))fail('Program duplicat.');programIds.add(clean.id)}}

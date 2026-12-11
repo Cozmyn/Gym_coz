@@ -11,7 +11,7 @@ try{
  const [existing]=await pool.query('SHOW TABLES');assert.equal(existing.length,0,'Migration test requires an empty database');
  const old=execFileSync('git',['show','afd26715107d0685585782f36a15fde7cff15d7f:db/schema.sql'],{encoding:'utf8'});
  for(const stmt of old.split(';').map(s=>s.trim()).filter(Boolean))await pool.query(stmt);
- const state=emptyState();state.measurements=[{id:'m1',date:'2026-12-01',weight:80,waist:null,chest:null,hips:null,arm:null,thigh:null,notes:''}];
+ const state=emptyState();delete state.prefs.theme;state.measurements=[{id:'m1',date:'2026-12-01',weight:80,waist:null,chest:null,hips:null,arm:null,thigh:null,notes:''}];
  const raw=JSON.stringify(state);
  await pool.execute('INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)',[user,user+'@test.invalid','old-fixture',Date.now()]);
  await pool.execute('INSERT INTO account_state (user_id,revision,snapshot,updated_at) VALUES (?,7,?,?)',[user,raw,Date.now()]);
