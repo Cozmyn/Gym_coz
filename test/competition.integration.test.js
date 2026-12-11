@@ -1,3 +1,4 @@
+import {createHostingInvitation} from '../src/profiles.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -14,9 +15,9 @@ import * as F from '../public/focus-engine.js';
 test('ten participants: private competition, current approvals, caps, consent, team results and final snapshot',{skip:process.env.TEST_MYSQL!=='1',timeout:120000},async t=>{
  const pool=createPool();await initialize(pool);let api;const server=http.createServer((req,res)=>api(req,res,new URL(req.url,'http://localhost')));await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const origin='http://127.0.0.1:'+server.address().port,invite='competition-'+randomUUID(),password='competition-test-password-2026',ids=[],comps=[];api=createApi(pool,{origin,signupToken:invite,secure:false});
- t.after(async()=>{for(const id of comps)await pool.execute('DELETE FROM competitions WHERE id=?',[id]);for(const id of ids){await pool.execute('DELETE FROM admin_audit_log WHERE actor_id=?',[id]);await pool.execute('DELETE FROM users WHERE id=?',[id])}await new Promise(r=>server.close(r));await pool.end()});
+ t.after(async()=>{for(const id of invitations){await pool.execute('DELETE FROM admin_audit_log WHERE subject_id=?',[id]);await pool.execute('DELETE FROM account_invitations WHERE id=?',[id])}for(const id of comps)await pool.execute('DELETE FROM competitions WHERE id=?',[id]);for(const id of ids){await pool.execute('DELETE FROM admin_audit_log WHERE actor_id=?',[id]);await pool.execute('DELETE FROM users WHERE id=?',[id])}await new Promise(r=>server.close(r));await pool.end()});
  async function call(path,method='GET',body,cookie){const r=await fetch(origin+'/api/'+path,{method,headers:{'content-type':'application/json','x-gym-request':'1',origin,...(cookie?{cookie}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,p:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0],cache:r.headers.get('cache-control')}}
- async function signup(){const x=await call('auth/signup','POST',{email:randomUUID()+'@test.invalid',password,invite});assert.equal(x.status,201);ids.push(x.p.user.id);return x}
+ const invitations=[];async function signup(){const email=randomUUID()+'@test.invalid',inv=await createHostingInvitation(pool,email);invitations.push(inv.id);const x=await call('auth/signup','POST',{email,password,invite:inv.code});assert.equal(x.status,201);ids.push(x.p.user.id);return x}
  const admin=await signup(),a=await signup(),b=await signup(),aid=a.p.user.id,bid=b.p.user.id,actor=admin.p.user.id;
  await grantAdmin(pool,admin.p.user.email);const ac=(await call('auth/login','POST',{email:admin.p.user.email,password})).cookie;
  const now=Date.now(),date=utcDate(now),spec={title:'Synthetic 10',from:date,to:date,teams:['A','B']};

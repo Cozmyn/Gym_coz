@@ -4,7 +4,7 @@ import http from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {createPool,initialize} from '../src/database.js';
 import {createApi} from '../src/api.js';
-import {grantAdmin} from '../src/profiles.js';
+import {grantAdmin,createHostingInvitation} from '../src/profiles.js';
 test('competition accounts: three isolated users, invitations, admin authorization and suspension',{skip:process.env.TEST_MYSQL!=='1',timeout:120000},async t=>{
  const pool=createPool();await initialize(pool);
  let api;const server=http.createServer((req,res)=>api(req,res,new URL(req.url,'http://localhost')));
@@ -15,8 +15,14 @@ test('competition accounts: three isolated users, invitations, admin authorizati
  async function call(path,method='GET',body,cookie){const r=await fetch(origin+'/api/'+path,{method,headers:{'content-type':'application/json','x-gym-request':'1',origin,...(cookie?{cookie}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,p:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]}}
  const email=()=>randomUUID()+'@test.invalid';
  async function signup(address,invite){const r=await call('auth/signup','POST',{email:address,password,invite});if(r.status===201)ids.push(r.p.user.id);return r}
- const admin=await signup(email(),legacy);assert.equal(admin.status,201);const aid=admin.p.user.id;
- const b=await signup(email(),legacy);assert.equal(b.status,201);const bid=b.p.user.id;
+ // The old shared token is intentionally passed in createApi options: it
+ // must no longer authorize signup, even if a deployment still sets it.
+ assert.equal((await signup(email(),legacy)).status,403);
+ assert.equal((await call('auth/session')).status,401);
+ async function hostedSignup(){const address=email(),inv=await createHostingInvitation(pool,address);invites.push(inv.id);return signup(address,inv.code)}
+ const admin=await hostedSignup();assert.equal(admin.status,201);const aid=admin.p.user.id;
+ const b=await hostedSignup();assert.equal(b.status,201);const bid=b.p.user.id;
+ assert.equal((await call('auth/session','GET',undefined,b.cookie)).p.user.id,bid);
  assert.equal((await call('admin/users','GET',undefined,b.cookie)).status,403);
  assert.equal((await call('profile','PUT',{userId:aid,profile:{displayName:'Other'}},b.cookie)).status,403);
  assert.equal((await call('profile','PUT',{userId:bid,profile:{role:'admin'}},b.cookie)).status,400);
@@ -29,7 +35,7 @@ test('competition accounts: three isolated users, invitations, admin authorizati
  const cEmail=email();
  const invite=await call('admin/invitations','POST',{userId:aid,email:cEmail,hours:48},ac);assert.equal(invite.status,201);invites.push(invite.p.id);
  assert.equal((await call('admin/invitations','POST',{userId:bid,email:email()},b.cookie)).status,403);
- // Disable the shared bootstrap invitation. Individual invitations remain usable.
+ // Shared bootstrap codes remain invalid; individual invitations are still usable.
  api=createApi(pool,{origin,secure:false});
  assert.equal((await signup(email(),legacy)).status,403);
  assert.equal((await signup(email(),invite.p.code)).status,403);
@@ -46,9 +52,12 @@ test('competition accounts: three isolated users, invitations, admin authorizati
  assert.equal((await call('admin/invitations/'+rev.p.id+'/revoke','POST',{userId:aid},ac)).p.status,'revoked');assert.equal((await signup(rev.p.email,rev.p.code)).status,403);
  assert.equal((await call('admin/users/'+bid+'/status','PUT',{userId:aid,suspended:true},ac)).status,200);
  assert.equal((await call('state','GET',undefined,b.cookie)).status,401);
+ assert.equal((await call('auth/session','GET',undefined,b.cookie)).status,401);
  assert.equal((await call('auth/login','POST',{email:b.p.user.email,password})).status,401);
  assert.equal((await call('admin/users/'+aid+'/status','PUT',{userId:aid,suspended:true},ac)).status,403);
  assert.equal((await call('admin/users/'+bid+'/status','PUT',{userId:aid,suspended:false},ac)).status,200);
  const resumed=await call('auth/login','POST',{email:b.p.user.email,password});assert.equal(resumed.status,200);assert.equal(resumed.p.state.measurements[0].weight,82);
  assert.equal((await call('profile','GET',undefined,resumed.cookie)).p.profile.heightCm,182);
+ const expired=await createHostingInvitation(pool,email());invites.push(expired.id);await pool.execute('UPDATE account_invitations SET expires_at=? WHERE id=?',[Date.now()-1,expired.id]);assert.equal((await signup(expired.email,expired.code)).status,403);
+ assert.equal((await call('auth/logout','POST',{userId:bid},resumed.cookie)).status,200);assert.equal((await call('auth/session','GET',undefined,resumed.cookie)).status,401);
 });

@@ -1,3 +1,4 @@
+import {createHostingInvitation} from '../src/profiles.js';
 import test from 'node:test';import assert from 'node:assert/strict';import http from 'node:http';import {randomUUID,scryptSync} from 'node:crypto';
 import {resetPassword} from '../src/reset-password.js';
 import {consumeLimit} from '../src/rate-limit.js';import {createPool,initialize} from '../src/database.js';import {createApi} from '../src/api.js';import * as F from '../public/focus-engine.js';
@@ -6,13 +7,14 @@ test('real MySQL: auth, isolation, atomic sync, idempotency, conflicts and norma
  let api;const server=http.createServer((req,res)=>api(req,res,new URL(req.url,'http://localhost')));
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin='http://127.0.0.1:'+server.address().port,invite='only-for-integration-test-12345';api=createApi(pool,{origin,signupToken:invite,secure:false});
- const userIds=[];t.after(async()=>{for(const id of userIds)await pool.execute('DELETE FROM users WHERE id=?',[id]);await new Promise(resolve=>server.close(resolve));await pool.end()});
+ const userIds=[],invites=[];t.after(async()=>{for(const id of invites){await pool.execute('DELETE FROM admin_audit_log WHERE subject_id=?',[id]);await pool.execute('DELETE FROM account_invitations WHERE id=?',[id])}for(const id of userIds)await pool.execute('DELETE FROM users WHERE id=?',[id]);await new Promise(resolve=>server.close(resolve));await pool.end()});
  async function call(path,method='GET',body,cookie,overrideOrigin=origin){const r=await fetch(origin+'/api/'+path,{method,headers:{'content-type':'application/json','x-gym-request':'1',origin:overrideOrigin,...(cookie?{cookie}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,payload:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0],cache:r.headers.get('cache-control')}}
  const password='test-password-only-2026';
  assert.equal((await call('state')).status,401);
  const bad=await call('auth/signup','POST',{email:'test@example.com',password,invite:'wrong'});assert.equal(bad.status,403);
- const a=await call('auth/signup','POST',{email:randomUUID()+'@test.invalid',password,invite});assert.equal(a.status,201);userIds.push(a.payload.user.id);
- const b=await call('auth/signup','POST',{email:randomUUID()+'@test.invalid',password,invite});assert.equal(b.status,201);userIds.push(b.payload.user.id);
+ async function signup(){const email=randomUUID()+'@test.invalid',inv=await createHostingInvitation(pool,email);invites.push(inv.id);return call('auth/signup','POST',{email,password,invite:inv.code})}
+ const a=await signup();assert.equal(a.status,201);userIds.push(a.payload.user.id);
+ const b=await signup();assert.equal(b.status,201);userIds.push(b.payload.user.id);
  assert.notEqual(a.payload.user.id,b.payload.user.id);assert.equal(a.payload.revision,0);
  const state=a.payload.state,s=F.create('A',Date.now(),'integration-workout',{work:1,rest:0,transition:0});s.items=s.items.slice(0,1);s.items[0].sets=2;F.start(s,s.start);F.tick(s,s.start+1000);F.confirmSet(s,{kg:40,reps:12,pain:'',notes:"Note ' SQL text"},s.start+1000,'set1');F.tick(s,s.start+2000);F.confirmSet(s,{kg:45,reps:10,pain:0},s.start+2000,'set2');state.history.push(s);
  const write={userId:a.payload.user.id,revision:0,state};
