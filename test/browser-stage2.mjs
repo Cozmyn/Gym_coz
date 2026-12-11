@@ -1,3 +1,4 @@
+import {testInvitation} from './fixture-accounts.mjs';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {createPool} from '../src/database.js';
@@ -11,7 +12,7 @@ try{
  await page.locator('#signupMode').click();
  await page.locator('#accountEmail').fill(email);
  await page.locator('#accountPassword').fill(password);
- await page.locator('#accountInvite').fill(process.env.SIGNUP_TOKEN);
+ await page.locator('#accountInvite').fill(await testInvitation(email));
  await page.locator('#accountSubmit').click();
  await page.locator('#home').waitFor({state:'visible'});
  await page.locator('#homeSettings').click();

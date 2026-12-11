@@ -15,7 +15,7 @@ export function routeHash(route, member = true) {
   let path = paths[screen];
   if (screen === 'competitions' && route.admin) path = 'administrare/competitii';
   if (screen === 'library' && route.picker) path += '/selectare';
-  if (screen === 'analytics' && tabs.has(route.detail)) path += '/' + route.detail;
+  if (screen === 'analytics' && tabs.has(route.detail) && route.detail !== 'overview') path += '/' + route.detail;
   else if (['journal', 'library', 'programEditor', 'competitions'].includes(screen) && safeId(route.detail))
     path += '/' + route.detail;
   return '#/' + path;

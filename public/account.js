@@ -18,6 +18,7 @@ function signedOut(message=''){
 function loginPage(){history.replaceState(null,'',location.pathname+'#/autentificare');location.reload()}
 export function initialAccount(){
  const selection=selected(),envelope=selection?read(memberKey(selection.id)):null;
+ if(read(selectionKey)?.kind==='guest')signedOut();
  let notice='';try{notice=sessionStorage.getItem('gym-auth-notice')||'';sessionStorage.removeItem('gym-auth-notice')}catch{}
  const legacyGuest=hasLocal(read(guestKey));
  if(!selection||!envelope?.state||!Number.isSafeInteger(envelope.revision))return {selection:null,envelope:null,state:null,handoff:false,legacyGuest,notice};

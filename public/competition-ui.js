@@ -200,9 +200,19 @@ export function createCompetitionUI({ account, show, isShown, home, openAccount,
     admin = mode;
     show('competitions', {admin, detail});
     if (detail) {
-      void request((admin?'admin/':'')+'competitions/'+encodeURIComponent(detail)+'/board')
-        .then(p=>openBoard({...p.competition,shareBody:!!p.own?.shareBody}))
-        .catch(e=>{if(isShown()){show('competitions',{admin});void loadList(0);feedback(e.message)}});
+      // A direct link is authorized by the board endpoint, not by the URL.
+      const g = ++generation;
+      setList();
+      $('competitionList').replaceChildren(el('p','Se încarcă…','muted'));
+      void request((admin ? 'admin/' : '') + 'competitions/' + encodeURIComponent(detail) + '/board')
+        .then(p => {
+          if (g === generation && isShown()) void openBoard({...p.competition, shareBody: !!p.own?.shareBody}, p);
+        })
+        .catch(e => {
+          if (g !== generation || !isShown()) return;
+          $('competitionList').replaceChildren();
+          feedback(e.message);
+        });
     } else void loadList(0);
   }
   function create() {
@@ -379,7 +389,7 @@ export function createCompetitionUI({ account, show, isShown, home, openAccount,
       target.append(o);
     }
   }
-  async function openBoard(c) {
+  async function openBoard(c, initialBoard = null) {
     show('competitions',{admin,detail:c.id});
     current = c;
     $('competitionListView').hidden = true;
@@ -390,7 +400,10 @@ export function createCompetitionUI({ account, show, isShown, home, openAccount,
     fillMetrics();
     $('competitionBody').checked = false;
     $('competitionBodyWrap').hidden = admin || !c.shareBody;
-    await loadBoard();
+    if(initialBoard){
+      for(const id of ['competitionRefresh','competitionWindow','competitionDiscipline','competitionMetric','competitionBody']) $(id).disabled=false;
+      renderBoard(initialBoard);
+    } else await loadBoard();
   }
   async function loadBoard() {
     if (!current) return;

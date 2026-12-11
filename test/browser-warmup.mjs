@@ -1,3 +1,4 @@
+import {testInvitation} from './fixture-accounts.mjs';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {createPool} from '../src/database.js';
@@ -15,7 +16,7 @@ const checkFit=async label=>{
  const r=await dimensions();assert.ok(r.h>0&&r.scroll<=r.h+2&&r.scrollW<=r.w+2,label+' '+JSON.stringify(r))
 };
 try{
- await page.clock.install();await page.goto(origin);await page.locator('#signupMode').click();await page.locator('#accountEmail').fill('warmup-'+Date.now()+'@test.invalid');await page.locator('#accountPassword').fill('browser-password-2026');await page.locator('#accountInvite').fill(process.env.SIGNUP_TOKEN);await page.locator('#accountSubmit').click();await page.locator('#home').waitFor({state:'visible'});
+ await page.clock.install();await page.goto(origin);await page.locator('#signupMode').click();const email='warmup-'+Date.now()+'@test.invalid';await page.locator('#accountEmail').fill(email);await page.locator('#accountPassword').fill('browser-password-2026');await page.locator('#accountInvite').fill(await testInvitation(email));await page.locator('#accountSubmit').click();await page.locator('#home').waitFor({state:'visible'});
  const seed=await page.evaluate(async()=>{const F=await import('./focus-engine.js'),P=await import('./programs.js'),A=await import('./analytics.js'),J=await import('./journal.js'),p=await fetch('./api/state').then(r=>r.json()),state=p.state,at=Date.now()-86400000;
   const old=F.create('A',at,'old-workout',{work:1,rest:0,transition:0,prepare:0});old.items=old.items.slice(0,1);old.items[0].sets=1;F.start(old,at);F.tick(old,at+1000);F.confirmSet(old,{kg:40,reps:12},at+1000,'old-set');old.journalDate=J.localDate(at);state.history=[old];A.saveMeasurement(state.measurements,{id:'old-measure',date:J.localDate(at),weight:80,notes:'Existing data'});state.programs=[{id:'p-warmup',name:'Warmup test',archived:false,items:[P.createSlot('ex15','slot1',state.standard,{sets:2}),P.createSlot('ex16','slot2',state.standard,{sets:1})]}];
   const r=await fetch('./api/state',{method:'PUT',headers:{'Content-Type':'application/json','X-Gym-Request':'1'},body:JSON.stringify({userId:p.user.id,revision:p.revision,state})});return {status:r.status,user:p.user.id,old:state.history[0],measurement:state.measurements[0]}});

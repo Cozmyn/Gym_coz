@@ -1,3 +1,6 @@
+import {createTestAccount,loginTestAccount} from './fixture-accounts.mjs';
+import {emptyState} from '../public/state-validation.js';
+import {createSlot} from '../public/programs.js';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
@@ -8,7 +11,7 @@ const context=await browser.newContext({viewport:{width:411,height:960},deviceSc
 const page=await context.newPage(),errors=[],results=[];page.on('pageerror',e=>errors.push(e.message));
 let skippedTracks=0;
 await page.route(/^https:\/\/api\.spotify\.com\/v1\/me\/player(?:\/|$)/,async route=>{const request=route.request(),headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, PUT, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization','Cache-Control':'no-store'};if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});if(request.url().endsWith('/next')&&request.method()==='POST'){skippedTracks++;return route.fulfill({status:204,headers})}if(request.url().endsWith('/me/player')&&request.method()==='GET')return route.fulfill({status:200,headers,json:{is_playing:true}});return route.fulfill({status:400,headers})});
-const session=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('gym-command-v1')).session);
+const session=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('gym-account-v2:'+JSON.parse(localStorage.getItem('gym-selected-v2')).id)).state.session);
 async function fit(label,phase,selectors){
  const state=await session(),r=await page.locator('#live').evaluate((node,selectors)=>{
   const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};
@@ -29,8 +32,12 @@ async function resizeAll(phase,selectors,screenshots=false){
 async function noHorizontal(label){const r=await page.evaluate(()=>({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(r.scroll<=r.w+2,label+' horizontal overflow '+JSON.stringify(r))}
 try{
  await page.clock.install();
- await page.goto(origin);await page.locator('#accountGuest').waitFor({state:'visible'});
- await page.evaluate(async()=>{const V=await import('./state-validation.js'),P=await import('./programs.js'),s=V.emptyState();s.prefs.sound=false;s.prefs.vibrate=false;s.prefs.wake=false;s.standard={work:40,rest:90,transition:30,prepare:0,step:2.5};s.programs=[{id:'p-fold',name:'Program personalizat cu nume foarte lung — GYM FOCUS Samsung Galaxy Fold Ultra',archived:false,items:[P.createSlot('ex46','slot1',s.standard,{sets:2,min:10,max:12}),P.createSlot('ex43','slot2',s.standard,{sets:1,min:8,max:10})]}];localStorage.setItem('gym-command-v1',JSON.stringify(s));localStorage.setItem('gym-selected-v2',JSON.stringify({kind:'guest'}));sessionStorage.setItem('gym-spotify-v2:guest',JSON.stringify({clientId:'0123456789abcdef0123456789abcdef',redirectUri:location.origin+'/',token:'mock-spotify-access',expires:Date.now()+86400000}))});
+ const seed=emptyState();seed.prefs.sound=false;seed.prefs.vibrate=false;seed.prefs.wake=false;
+ seed.standard={work:40,rest:90,transition:30,prepare:0,step:2.5};
+ seed.programs=[{id:'p-fold',name:'Program personalizat cu nume foarte lung — GYM FOCUS Samsung Galaxy Fold Ultra',archived:false,items:[createSlot('ex46','slot1',seed.standard,{sets:2,min:10,max:12}),createSlot('ex43','slot2',seed.standard,{sets:1,min:8,max:10})]}];
+ const user=await createTestAccount(seed);
+ await page.goto(origin);await loginTestAccount(page,user);
+ await page.evaluate(id=>sessionStorage.setItem('gym-spotify-v2:'+id,JSON.stringify({clientId:'0123456789abcdef0123456789abcdef',redirectUri:location.origin+'/',token:'mock-spotify-access',expires:Date.now()+86400000})),user.id);
  await page.reload();await page.locator('#home').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('#spotifyNext').disabled);
  // Check real non-Focus screens on both viewport classes, including scrollable content.
  for(const [label,width,height] of [['cover',411,960],['inner',859,954],['narrow',320,600]]){
@@ -57,7 +64,7 @@ try{
  await page.clock.fastForward(31000);assert.equal((await session()).phase,'wait');await resizeAll('wait',logControls.filter(s=>s!=='#pauseRest').concat('#same'));
  await page.setViewportSize({width:411,height:960});await page.locator('#same').click();assert.equal((await session()).index,1);assert.equal((await session()).phase,'work');assert.equal((await session()).logs.length,2);
  await page.setViewportSize({width:859,height:954});await page.clock.fastForward(41000);await page.locator('#kg').fill('20');await page.locator('#reps').fill('10');await page.locator('#save').click();await page.locator('#done').waitFor({state:'visible'});
- const finished=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-command-v1')));assert.equal(finished.session,null);assert.equal(finished.history.length,1);assert.equal(finished.history[0].logs.length,3);assert.equal(finished.history[0].logs.reduce((n,l)=>n+l.kg*l.reps,0),1160);
+ const finished=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-account-v2:'+JSON.parse(localStorage.getItem('gym-selected-v2')).id)).state);assert.equal(finished.session,null);assert.equal(finished.history.length,1);assert.equal(finished.history[0].logs.length,3);assert.equal(finished.history[0].logs.reduce((n,l)=>n+l.kg*l.reps,0),1160);
  await page.locator('#doneJournal').click();await noHorizontal('finished journal');await page.screenshot({path:'fold-inner-journal.png',scale:'css',fullPage:true});
  assert.deepEqual(errors,[]);
  console.log('Fold responsive checks passed:',results.length,'viewport-phase combinations; 3 sets preserved; total 1160 kg.');

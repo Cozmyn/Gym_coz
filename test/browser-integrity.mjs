@@ -1,3 +1,4 @@
+import {testInvitation} from './fixture-accounts.mjs';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -31,7 +32,7 @@ async function waitForEvidence(userId,activityId){
 }
 await context.addInitScript(()=>{window.__verificationFixes=0;Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(success){window.__verificationFixes++;success({coords:{latitude:50.123456,longitude:8.123456,accuracy:10},timestamp:Date.now()})},watchPosition(){throw Error('Sport GPS must remain disabled')},clearWatch(){}}})});
 try{
- await page.goto(origin);await page.locator('#signupMode').click();await page.locator('#accountEmail').fill(email);await page.locator('#accountPassword').fill(password);await page.locator('#accountInvite').fill(process.env.SIGNUP_TOKEN);await page.locator('#accountSubmit').click();await page.locator('#home').waitFor({state:'visible'});
+ await page.goto(origin);await page.locator('#signupMode').click();await page.locator('#accountEmail').fill(email);await page.locator('#accountPassword').fill(password);await page.locator('#accountInvite').fill(await testInvitation(email));await page.locator('#accountSubmit').click();await page.locator('#home').waitFor({state:'visible'});
  const userId=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-selected-v2')).id);
  await page.locator('#homeAccount').click();await page.locator('#accountProfile').waitFor({state:'visible'});assert.equal(await page.locator('#accountIntegrity').isVisible(),false);await page.locator('#accountBack').click();
  await page.locator('#homeSettings').click();assert.equal(await page.locator('#pref_integrity_location').isChecked(),false);assert.equal(await page.locator('#pref_gps').isChecked(),false);await page.locator('#pref_integrity_location').check();await page.locator('#dialogSave').click();
@@ -47,7 +48,7 @@ try{
  await page.locator('#sportBack').click();await page.locator('#homeAccount').click();await page.locator('#integrityLocationClear').click();await page.waitForFunction(()=>document.querySelector('#accountError').textContent.includes('au fost șterse'));const p=await getApi('integrity?kind=sport&id='+encodeURIComponent(activityId));assert.equal(p.status,200);assert.equal(p.body.userId,userId);assert.equal(p.body.id,activityId);assert.equal(p.body.locations.length,0);
  // A different administrator is required. Test the actual access-controlled UI.
  const adminEmail='integrity-admin-'+randomUUID()+'@test.invalid';
- const signup=await fetch(origin+'/api/auth/signup',{method:'POST',headers:{origin,'content-type':'application/json','x-gym-request':'1'},body:JSON.stringify({email:adminEmail,password,invite:process.env.SIGNUP_TOKEN})});assert.equal(signup.status,201);await grantAdmin(pool,adminEmail);
+ const signup=await fetch(origin+'/api/auth/signup',{method:'POST',headers:{origin,'content-type':'application/json','x-gym-request':'1'},body:JSON.stringify({email:adminEmail,password,invite:await testInvitation(adminEmail)})});assert.equal(signup.status,201);await grantAdmin(pool,adminEmail);
  const adminContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),admin=await adminContext.newPage();admin.on('pageerror',e=>errors.push(e.message));
  await admin.goto(origin);await admin.locator('#accountEmail').fill(adminEmail);await admin.locator('#accountPassword').fill(password);await admin.locator('#accountSubmit').click();await admin.locator('#home').waitFor({state:'visible'});await admin.locator('#homeAccount').click();await admin.locator('#accountIntegrity').waitFor({state:'visible'});await admin.locator('#accountIntegrity').click();await admin.locator('#integrityAdminList').waitFor({state:'visible'});
  const card=()=>admin.locator('#integrityAdminList .panel').filter({hasText:email});

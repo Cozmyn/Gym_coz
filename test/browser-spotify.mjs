@@ -1,3 +1,4 @@
+import {createTestAccount,loginTestAccount} from './fixture-accounts.mjs';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {challenge} from '../public/spotify.js';
@@ -28,20 +29,20 @@ await page.route(/^https:\/\/api\.spotify\.com\/v1\/me\/player(?:\/|$)/,async ro
  return route.fulfill({status:204,headers:cors});
 });
 try{
- // Exercise a failed configuration GET on the guest page, then recover using
+ // Exercise a failed configuration GET on the authenticated page, then recover using
  // the real server endpoint. Do not mock a valid config or bypass authorization.
  await page.route(origin+'/api/spotify-config',async route=>{
-  const selected=await page.evaluate(()=>{try{return JSON.parse(localStorage.getItem('gym-selected-v2'))?.kind==='guest'}catch{return false}}).catch(()=>false);
+  const selected=await page.evaluate(()=>{try{return JSON.parse(localStorage.getItem('gym-selected-v2'))?.kind==='account'}catch{return false}}).catch(()=>false);
   if(selected&&configFailures===0){configFailures++;return route.fulfill({status:503,headers:{'Cache-Control':'no-store'},json:{error:'Temporary test outage'}})}
   await route.continue()
  });
- await page.goto(origin);await page.locator('#accountGuest').click();await page.locator('#home').waitFor({state:'visible'});await page.locator('html[data-gym-ready=true]').waitFor({state:'attached'});
+ const user=await createTestAccount();await page.goto(origin);await loginTestAccount(page,user);
  await page.locator('#homeSpotify').click();
  try{await page.waitForFunction(()=>document.querySelector('#spotifyConnect')&&!document.querySelector('#spotifyConnect').disabled)}catch(e){console.error('Spotify startup:',await page.evaluate(()=>({state:document.querySelector('#spotifyState')?.textContent,feedback:document.querySelector('#spotifyFeedback')?.textContent,ready:document.documentElement.dataset.gymReady,homeVisible:!document.querySelector('#home').hidden})),errors);throw e}
  assert.equal(configFailures,1);assert.equal(await page.locator('#spotifyClientId').count(),0);
  await page.screenshot({path:'spotify-setup.png',scale:'css'});
- await page.locator('#spotifyConnect').click();await page.waitForFunction(()=>document.querySelector('#spotifyFeedback')?.textContent.includes('anulată'));assert.equal(tokenCount,0);assert.equal(await page.locator('#spotifyConnect').isVisible(),true);assert.equal(page.url(),redirect);
- denied=false;await page.locator('#spotifyConnect').click();await page.waitForFunction(()=>document.querySelector('#spotifyState')?.textContent.includes('Conectat'));assert.equal(tokenCount,1);assert.equal(page.url(),redirect);
+ await page.locator('#spotifyConnect').click();await page.waitForFunction(()=>document.querySelector('#spotifyFeedback')?.textContent.includes('anulată'));assert.equal(tokenCount,0);assert.equal(await page.locator('#spotifyConnect').isVisible(),true);assert.equal(page.url(),redirect+'#/acasa');
+ denied=false;await page.locator('#spotifyConnect').click();await page.waitForFunction(()=>document.querySelector('#spotifyState')?.textContent.includes('Conectat'));assert.equal(tokenCount,1);assert.equal(page.url(),redirect+'#/acasa');
  await page.locator('#spotifyToggle').click();await page.waitForFunction(()=>document.querySelector('#spotifyState')?.textContent.includes('Redare'));assert.equal(playing,true);
  await page.locator('#spotifyToggle').click();await page.waitForFunction(()=>document.querySelector('#spotifyState')?.textContent.includes('Pauză'));assert.equal(playing,false);
  await page.locator('#spotifyNextDialog').click();await page.waitForFunction(()=>document.querySelector('#spotifyFeedback')?.textContent.includes('următoarea melodie'));assert.equal(skipCount,1);
