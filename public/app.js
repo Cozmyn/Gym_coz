@@ -688,7 +688,6 @@ const competitionUI = createCompetitionUI({
   openAccount,
   openDialog,
 });
-$('accountCompetitionsAdmin').onclick = () => competitionUI.open(true);
 const profileUI = createProfileUI({
   account,
   openDialog,
@@ -778,7 +777,7 @@ navigation = createNavigation({
         break;
       case 'analytics': analyticsUI.open(route.detail || 'overview'); break;
       case 'sports': sportsUI.open(); break;
-      case 'competitions': competitionUI.open(!!route.admin, route.detail); break;
+      case 'competitions': competitionUI.open(); route={screen:'competitions'}; break;
       case 'live': render(); break;
       case 'home': renderHome(); break;
     }

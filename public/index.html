@@ -24,7 +24,7 @@
 <div id="memberActions" class="panel" hidden><button id="accountLogout" type="button" class="danger full">Deconectare</button>
 <div class="row"><strong>Sincronizare</strong><span class="accent" id="accountSync"></span>
 </div>
-<div class="menu-list"><button id="syncNow">↻ Sincronizează acum</button><button id="resolveConflict" hidden>⚠ Rezolvă conflictul</button><button id="exportLocal">Descarcă o copie de siguranță JSON</button><button id="accountProfile" type="button" hidden>Profilul meu</button><button id="accountAdmin" type="button" hidden>Administrare utilizatori</button><button id="accountCompetitionsAdmin" type="button" hidden>Administrare competiții</button><button id="accountIntegrity" type="button" hidden>Verificare activități · anti-cheat</button><button id="integrityLocationClear" type="button">Șterge localizările de verificare</button>
+<div class="menu-list"><button id="syncNow">↻ Sincronizează acum</button><button id="resolveConflict" hidden>⚠ Rezolvă conflictul</button><button id="exportLocal">Descarcă o copie de siguranță JSON</button><button id="accountProfile" type="button" hidden>Profilul meu</button><button id="accountAdmin" type="button" hidden>Administrare utilizatori</button><button id="accountIntegrity" type="button" hidden>Verificare activități · anti-cheat</button><button id="integrityLocationClear" type="button">Șterge localizările de verificare</button>
 </div><p class="menu-caption">Marcajele de cronometrare ale contului se trimit pentru verificare; locația este opțională, din Setări standard. Datele locale rămân pe dispozitiv până la sincronizare. Dacă sesiunea expiră, conectează-te din nou.</p>
 </div>
 <form id="accountLogin" class="panel auth-form"><label>E-mail<input id="accountEmail" type="email" autocomplete="email" required maxlength="254"></label><label>Parolă<input id="accountPassword" type="password" autocomplete="current-password" maxlength="128" required></label><label id="inviteWrap" hidden>Cod de invitație<input id="accountInvite" type="password" autocomplete="off"></label><label id="importWrap" hidden><input id="importGuest" type="checkbox"> Importă datele locale dacă noul cont este gol</label><button class="primary full" id="accountSubmit" type="submit">Conectează-te</button><button class="link-button full" id="signupMode" type="button">Creează cont cu invitație</button>
@@ -214,18 +214,12 @@
 </section>
 <section id="competitions" hidden>
 <div class="row">
-<div><p id="competitionMode" class="eyebrow accent">COMPETIȚII PRIVATE</p><h1 id="competitionTitle">Competițiile mele</h1>
+<div><p id="competitionMode" class="eyebrow accent">COMUNITATE GYM</p><h1 id="competitionTitle">Competiții și clasamente</h1>
 </div><button id="competitionBack" type="button" class="link-button">← Acasă</button>
 </div><p id="competitionFeedback" role="status" class="accent">
 </p>
-<div id="competitionListView">
-<div class="menu-list"><button id="competitionGuest" type="button" class="primary full" hidden>Conectează-te</button><button id="competitionJoin" class="primary full" type="button">Înscrie-te cu un cod</button><button id="competitionAdminCreate" class="primary full" type="button" hidden>Creează competiție</button>
-</div>
-<div id="competitionList">
-</div>
-</div>
-<div id="competitionBoardView" hidden><button id="competitionBoardBack" class="secondary full" type="button">← Lista competițiilor</button><p id="competitionBoardStatus" class="menu-caption"></p>
-<div class="panel"><label>Perioadă<select id="competitionWindow"><option value="all">Întregul concurs</option><option value="7">Ultimele 7 zile</option><option value="30">Ultimele 30 zile</option></select></label><label>Disciplină<select id="competitionDiscipline"></select></label><label>Clasament<select id="competitionMetric"></select></label><label id="competitionBodyWrap" hidden><input id="competitionBody" type="checkbox"> Afișează comparațiile corporale partajate</label><button id="competitionRefresh" class="secondary full" type="button">↻ Actualizează clasamentul</button><p class="menu-caption">Doar activități cu aprobare valabilă. Punctaj 40% consecvență, 25% activitate, 20% progres propriu, 15% obiectiv. Maximum 60 minute creditate/zi. Kcal declarate și greutatea nu aduc puncte. Distanțele sunt creditate separat pe disciplină.</p>
+<div id="competitionBoardView"><p id="competitionBoardStatus" class="menu-caption"></p>
+<div class="panel"><label>Perioadă<select id="competitionWindow"><option value="all">Tot istoricul</option><option value="7">Ultimele 7 zile</option><option value="30">Ultimele 30 zile</option></select></label><label>Disciplină<select id="competitionDiscipline"></select></label><label>Clasament<select id="competitionMetric"></select></label><label id="competitionBodyWrap" hidden><input id="competitionBody" type="checkbox"> Afișează comparațiile corporale partajate</label><button id="competitionRefresh" class="secondary full" type="button">↻ Actualizează clasamentul</button><p class="menu-caption">Toate conturile active sunt incluse automat. Activitățile din jurnal apar separat de rezultatele aprobate. Punctaj 40% consecvență, 25% activitate, 20% progres propriu, 15% obiectiv. Maximum 60 minute creditate/zi. Kcal declarate și greutatea nu aduc puncte. Distanțele sunt creditate separat pe disciplină.</p>
 </div>
 <div id="competitionOwn" class="panel">
 </div>

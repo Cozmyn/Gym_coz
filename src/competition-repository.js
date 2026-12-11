@@ -321,6 +321,44 @@ async function candidates(c, user, from, to, now) {
     },
   );
 }
+function sharedRanks(rows,metric,discipline){
+  const ranked=rankRows(rows,metric,discipline), ids=new Set(ranked.map(r=>r.memberId));
+  return [...ranked,...rows.filter(r=>!ids.has(r.memberId)).sort((a,b)=>a.alias.localeCompare(b.alias)).map(r=>({...r,rank:null}))];
+}
+async function sharedMembers(c, now) {
+  const [rows] = await c.execute(
+    "SELECT u.id, p.display_name, COALESCE(p.share_body,0) AS profile_body FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id LEFT JOIN user_access a ON a.user_id=u.id WHERE COALESCE(a.is_suspended,0)=0 ORDER BY u.id"
+  );
+  return rows.map(r => ({
+    userId:r.id, alias:r.display_name?.trim() || 'Membru ' + publicId('shared',r.id).slice(0,8),
+    team:null, goalMinutes:120, shareBody:!!Number(r.profile_body), profileBody:!!Number(r.profile_body),
+    joinDate:'1970-01-01', withdrawn:false, shareStats:true, suspended:false,
+  }));
+}
+async function sharedCompetition(c,now,window) {
+  const to=utcDate(now);
+  let from=addDays(to,window==='7'?-6:-29);
+  if(window==='all'){
+    const [gym]=await c.execute("SELECT MIN(started_at) AS first_at FROM workouts WHERE archived=0 AND finished_at IS NOT NULL AND status<>'active'");
+    const [sport]=await c.execute("SELECT MIN(activity_date) AS first_date FROM sport_activities WHERE deleted_at IS NULL");
+    from=[to,gym[0]?.first_at==null?to:utcDate(Number(gym[0].first_at)),sport[0]?.first_date||to].sort()[0];
+  }
+  return {id:'shared',title:'Clasament comun',from,to,teams:[],ruleVersion:SCORE_VERSION,
+    metVersion:MET_VERSION,createdAt:0,finalizedAt:null,shared:true};
+}
+function recordedTotals(items,range) {
+  const days=new Set();let seconds=0,gym=0,sport=0;
+  for(const {kind,record} of items){
+    const date=activityDate(kind,record);
+    if(date<range.from||date>range.to)continue;
+    days.add(date);
+    if(kind==='gym'){
+      gym++;
+      seconds+=Math.max(0,record.durationSeconds??Math.round((record.finished-record.start)/1000));
+    }else{sport++;seconds+=record.activeSeconds}
+  }
+  return {sessions:gym+sport,gym,sport,days:days.size,minutes:Math.round(seconds/60)};
+}
 async function calculate(c, comp, ms, ranges, now) {
   if (comp.ruleVersion !== SCORE_VERSION || comp.metVersion !== MET_VERSION)
     fail('Versiunea regulilor nu mai este disponibilă pentru recalculare.', 409);
@@ -348,7 +386,7 @@ async function calculate(c, comp, ms, ranges, now) {
       }
       if (++checkedCount > MAX_APPROVED)
         fail(
-          'Limita de 2.000 de verificări pentru un concurs a fost depășită. Alege o competiție mai scurtă; rezultatul nu a fost trunchiat.',
+          'Limita de 2.000 de verificări a fost depășită. Alege o perioadă mai scurtă; rezultatul nu a fost trunchiat.',
           409,
         );
       const report = await competitionEvidence(c, m.userId, kind, record, now);
@@ -360,7 +398,10 @@ async function calculate(c, comp, ms, ranges, now) {
       if (activity) valid.push(activity);
       else row.noTiming++;
     }
-    for (const [key, range] of Object.entries(ranges)) row.windows[key] = scoreMember(valid, m, range);
+    for (const [key, range] of Object.entries(ranges)) {
+      row.windows[key] = scoreMember(valid, m, range);
+      if(comp.shared)row.windows[key].recorded=recordedTotals(items,range);
+    }
     results.set(m.userId, row);
   }
   return results;
@@ -419,10 +460,10 @@ export async function competitionBoard(
     fail('Filtru de clasament invalid.');
   return scoring(() =>
     transaction(pool, async (c) => {
-      const comp = await load(c, id),
+      const comp = id==='shared' ? await sharedCompetition(c,now,window) : await load(c,id),
         a = await accessFor(c, user);
       if (a.suspended || (admin && a.role !== 'admin')) fail('Acces nepermis.', 403);
-      const all = await members(c, id),
+      const all = comp.shared ? await sharedMembers(c, now) : await members(c, id),
         mine = all.find((m) => m.userId === user);
       if (!admin && (!mine || !visible(mine)))
         fail('Clasamentul este privat. Înscrierea și distribuirea statisticilor sunt necesare.', 403);
@@ -480,7 +521,7 @@ export async function competitionBoard(
         metVersion: comp.metVersion,
         calculatedAt: comp.finalizedAt ?? now,
         bodyAsOf: includeBody ? now : null,
-        rows: rankRows(rows, metric, discipline),
+        rows: comp.shared ? sharedRanks(rows,metric,discipline) : rankRows(rows, metric, discipline),
         bodyRows: bodyRows.sort((a, b) => a.alias.localeCompare(b.alias)),
         teams: teamRanks(rows, comp.teams),
         participantCount: rows.length,
