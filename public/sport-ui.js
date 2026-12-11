@@ -314,8 +314,8 @@ export function createSportUI({
   async function start() {
     if (hasGym() || store.active) throw Error('Există deja o sesiune activă.');
     const choice = getChoice(),
-      now = Date.now(),
       decision = telemetry.ask('sport', ACTIVITY_MAP[choice.activity].gps),
+      now = Date.now(),
       gpsRequested = !!ACTIVITY_MAP[choice.activity].gps && decision.allowed;
     await store.setActive({
       ...choice,

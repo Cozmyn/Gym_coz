@@ -19,7 +19,7 @@ export function requestLocation(highAccuracy = false) {
 }
 export function askLocation(kind, track = false) {
   const details = track
-    ? 'Traseul rămâne privat. Poziția aproximativă de început/final este vizibilă administratorului până la 30 zile.'
+    ? 'Traseul se înregistrează în timpul activității și rămâne privat. Poziția aproximativă de început/final este vizibilă administratorului până la 30 zile.'
     : 'Se înregistrează doar poziția aproximativă la început și final pentru verificare, vizibilă administratorului până la 30 zile.';
   const allowed = confirm('Permiți accesul la GPS pentru acest antrenament?\n\n'+details+
     '\n\nOK = permite GPS. Anulează = continuă fără GPS.');

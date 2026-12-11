@@ -312,10 +312,11 @@ async function begin(p) {
   if (!s) {
     try {
       const template = data.programs.find((x) => x.id === p);
+      const locationChoice = telemetry.ask('gym');
       s = F.create(p, Date.now(), uid(), data.standard, data.configs, template, data.exerciseSets);
       F.selectWarmup(s, 'bike', Date.now());
       notify('');
-      telemetry?.endpoint('gym', s.id, 'start', s.start, telemetry.ask('gym'), alert);
+      telemetry?.endpoint('gym', s.id, 'start', s.start, locationChoice, alert);
     } catch (e) {
       txt('status', e.message);
       return;
