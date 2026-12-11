@@ -79,6 +79,7 @@ jobs:
           node test/browser-competition.mjs
           node test/browser-navigation.mjs
           node test/browser-shortcuts.mjs
+          node test/browser-timeout.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
