@@ -2,6 +2,7 @@ import {
   insertSport,
   listSports,
   readSport,
+  editSport,
   deleteSport,
   listComposition,
   saveComposition,
@@ -28,6 +29,10 @@ export async function sportRoutes({ pool, req, res, url, user, path, method, lim
   const sportPath = path.match(/^\/api\/sports\/([a-zA-Z0-9_-]{1,80})$/);
   if (sportPath && method === 'GET')
     return json(res, 200, { userId: user.id, record: await readSport(pool, user.id, sportPath[1]) });
+  if (sportPath && method === 'PUT') {
+    const b = await accountBody(req, user, AUTH_BODY);
+    return json(res, 200, {userId:user.id,record:await editSport(pool,user.id,sportPath[1],b.expected,b.patch)});
+  }
   if (sportPath && method === 'DELETE') {
     const b = await accountBody(req, user, AUTH_BODY);
     return json(res, 200, { userId: user.id, ...(await deleteSport(pool, user.id, sportPath[1])) });

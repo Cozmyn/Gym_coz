@@ -1,4 +1,4 @@
-import {normalizeSport} from '../public/sport-model.js';
+import {normalizeSport,correctSport} from '../public/sport-model.js';
 import {estimateSport} from '../public/energy.js';
 import {BadInput} from './validate.js';
 import {digest} from './security.js';
@@ -30,7 +30,23 @@ export async function listSports(pool,id,{page=0,from=null,to=null}={}){
 }
 export async function readSport(pool,id,activityId){
  if(!idOk(activityId))fail('Activitate invalidă.');
- const [rows]=await pool.execute('SELECT payload,route_json,created_at FROM sport_activities WHERE user_id=? AND activity_id=? AND deleted_at IS NULL',[id,activityId]);if(!rows.length)fail('Activitatea nu există.',404);const r=JSON.parse(rows[0].payload);return {...r,route:JSON.parse(rows[0].route_json),energy:estimateSport(r,await weight(pool,id,r.date)),verification:'unverified',createdAt:Number(rows[0].created_at)};
+ const [rows]=await pool.execute('SELECT payload,route_json,created_at,digest FROM sport_activities WHERE user_id=? AND activity_id=? AND deleted_at IS NULL',[id,activityId]);if(!rows.length)fail('Activitatea nu există.',404);const r=JSON.parse(rows[0].payload);return {...r,route:JSON.parse(rows[0].route_json),energy:estimateSport(r,await weight(pool,id,r.date)),verification:'unverified',createdAt:Number(rows[0].created_at),editVersion:rows[0].digest};
+}
+export async function editSport(pool,id,activityId,expected,patch){
+ if(!idOk(activityId)||typeof expected!=='string'||!/^[a-f0-9]{64}$/.test(expected))fail('Versiune de editare invalidă.');
+ return transaction(pool,async c=>{
+  await activeAccount(c,id);
+  const [rows]=await c.execute('SELECT payload,route_json,digest,created_at FROM sport_activities WHERE user_id=? AND activity_id=? AND deleted_at IS NULL FOR UPDATE',[id,activityId]);
+  if(!rows.length)fail('Activitatea nu există.',404);
+  const old=rows[0],previous=JSON.parse(old.payload);
+  if(old.digest!==expected)fail('Activitatea s-a modificat. Redeschide detaliile înainte de editare.',409);
+  let corrected;
+  try{corrected=correctSport({...previous,route:JSON.parse(old.route_json)},patch)}catch(e){fail(e.message)}
+  const {route,...meta}=corrected,hash=digest(JSON.stringify(corrected));
+  await c.execute('UPDATE sport_activities SET activity_date=?,payload=?,digest=? WHERE user_id=? AND activity_id=?',[meta.date,JSON.stringify(meta),hash,id,activityId]);
+  await recordRevision(c,id,'sport',meta,previous);
+  return {...meta,energy:estimateSport(meta,await weight(c,id,meta.date)),verification:'unverified',createdAt:Number(old.created_at),editVersion:hash};
+ });
 }
 export async function deleteSport(pool,id,activityId){
  if(!idOk(activityId))fail('Activitate invalidă.');

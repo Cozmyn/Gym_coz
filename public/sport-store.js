@@ -53,7 +53,15 @@ export function createSportStore({account,getMeasurements,onChange=()=>{},onErro
   if(!await initialize)throw Error('Stocare indisponibilă.');assertScope();const row=state.rows.find(r=>r.id===id);if(!row)throw Error('Activitatea nu există.');
   const pending=state.pending.find(p=>p.kind==='put'&&p.record.id===id);if(pending)return {...row,route:pending.record.route};
   if(!member)return {...row,route:state.routes[id]||[]};
+  if(!navigator.onLine)return {...row,route:[],offlineDetail:true};
   return (await request('sports/'+encodeURIComponent(id))).record;
+ }
+ async function edit(id,expected,patch){
+  if(!navigator.onLine)throw Error('Conectează-te pentru a corecta activitatea.');
+  if(!await flush())throw Error('Sincronizează mai întâi activitățile locale.');
+  const saved=(await request('sports/'+encodeURIComponent(id),'PUT',{expected,patch})).record;
+  await mutate(n=>{if(n.rows.some(r=>r.id===id))n.rows=n.rows.map(r=>r.id===id?saved:r).sort(dateSort)});
+  return saved;
  }
  async function loadComposition(){if(!await initialize)return [];if(member){const p=await request('composition');await mutate(n=>{n.composition=p.rows})}return clone(state.composition)}
  async function saveComposition(row){if(!await initialize)throw Error('Stocare indisponibilă.');const saved=member?(await request('composition','PUT',{record:row})).record:row;await mutate(n=>{n.composition=[saved,...n.composition.filter(r=>r.date!==saved.date)].sort((a,b)=>b.date.localeCompare(a.date))});return saved}
@@ -71,5 +79,5 @@ export function createSportStore({account,getMeasurements,onChange=()=>{},onErro
   }finally{legacyDb.close()}
  }
  function localExport(){return {schemaVersion:1,scope,activities:clone(state.rows),pending:clone(state.pending),localRoutes:clone(state.routes),active:clone(state.active),composition:clone(state.composition),note:'Traseele deja sincronizate sunt în backupul SQL; exportul local nu le descarcă.'}}
- return {initialize,member,scope,setActive,patchActive,save,remove,flush,refresh,detail,loadComposition,saveComposition,removeComposition,prepareLogout,clearCache,localExport,legacyBackup,get ready(){return ready},get active(){return state.active},get rows(){return state.rows},get composition(){return state.composition},get pending(){return state.pending.length},get truncated(){return state.truncated},get blocked(){return blocked},get error(){return lastError}};
+ return {initialize,member,scope,setActive,patchActive,save,remove,flush,refresh,detail,edit,loadComposition,saveComposition,removeComposition,prepareLogout,clearCache,localExport,legacyBackup,get ready(){return ready},get active(){return state.active},get rows(){return state.rows},get composition(){return state.composition},get pending(){return state.pending.length},get truncated(){return state.truncated},get blocked(){return blocked},get error(){return lastError}};
 }

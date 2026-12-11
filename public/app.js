@@ -638,6 +638,7 @@ sportStore = createSportStore({
   account,
   getMeasurements: () => data.measurements || [],
   onChange: () => {
+    if (sportStore?.ready && sportStore.active && timeoutController) void checkSportTimeout(true);
     if (screen === 'home') renderHome();
     else if (screen === 'sports') sportsUI?.render();
     else if (screen === 'journal') journal.render();
@@ -746,7 +747,7 @@ async function checkSportTimeout(force = false) {
   if (!sportStore.ready || sportStore.blocked) return;
   if (!force && Date.now() < nextSportCheck) return;
   const expiration = timeoutController.check('sport', sportStore.active, {force});
-  if (expiration) {
+  if (expiration && Date.now() >= nextSportCheck) {
     nextSportCheck = Date.now() + 5000;
     await sportsUI.expire(expiration);
   }

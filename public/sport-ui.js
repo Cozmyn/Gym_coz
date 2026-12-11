@@ -1,40 +1,14 @@
 import { ACTIVITIES, ACTIVITY_MAP, activityName, variantFor } from './activity-met.js';
 import { estimateSport, weightAt } from './energy.js';
-import { routeMetrics, routePaths } from './gps.js';
+import { routeMetrics } from './gps.js';
+import { createSportHistoryUI, clock, gpsLabels, renderRoute, localSummary } from './sport-history-ui.js';
 import { createSportTracker } from './sport-tracker.js';
-import { closeSportRecord, closureLabel } from './session-timeout.js';
+import { closeSportRecord } from './session-timeout.js';
 import { elapsedSeconds, pauseSession, resumeSession, MAX_SECONDS } from './sport-model.js';
 import { localDate } from './journal.js';
 import { csv, downloadFile } from './export.js';
 import { $, fmt, element as el, button as btn } from './ui.js';
-const clock = (s) =>
-  [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60]
-    .map((n) => String(n).padStart(2, '0'))
-    .join(':');
 const num = (id) => ($(id).value.trim() === '' ? null : Number($(id).value));
-const gpsLabels = {
-  off: 'GPS dezactivat',
-  recorded: 'Traseu înregistrat',
-  partial: 'Traseu parțial',
-  unavailable: 'GPS indisponibil',
-};
-function renderRoute(host, route) {
-  host.replaceChildren();
-  if (!route?.length) return;
-  const ns = 'http://www.w3.org/2000/svg',
-    svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 320 180');
-  svg.setAttribute('width', '100%');
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Schiță a traseului GPS, fără hartă stradală');
-  for (const line of routePaths(route)) {
-    const p = document.createElementNS(ns, 'polyline');
-    p.setAttribute('points', line);
-    p.setAttribute('class', 'sport-route-line');
-    svg.append(p);
-  }
-  host.append(svg, el('small', 'Schiță locală · segmentele întrerupte nu sunt unite.', 'muted'));
-}
 function statusFor(s) {
   if (!s.gpsRequested) return 'off';
   if (s.route.length < 2) return 'unavailable';
@@ -42,21 +16,6 @@ function statusFor(s) {
   return s.gpsGap || m.rejected || m.coveredSeconds < elapsedSeconds(s, s.finishedAt ?? Date.now()) * 0.8
     ? 'partial'
     : 'recorded';
-}
-function localSummary(row) {
-  const e = row.energy;
-  return (
-    (row.activity === 'other' ? row.customName : activityName(row)) +
-    ' · ' +
-    row.date +
-    ' · ' +
-    clock(row.activeSeconds) +
-    (row.distanceKm == null ? '' : ' · ' + fmt(row.distanceKm) + ' km') +
-    (e?.active == null ? '' : ' · ' + fmt(e.active) + ' kcal active est.') +
-    (row.externalKcal == null
-      ? ''
-      : ' · ' + fmt(row.externalKcal) + ' kcal declarate (' + row.externalSource + ')')
-  );
 }
 export function sportCsv(rows) {
   return [
@@ -133,7 +92,6 @@ export function createSportUI({
   let working = false,
     reviewId = null,
     reviewManual = false,
-    detailGeneration = 0,
     liveRouteKey = '',
     liveMetrics = null,
     tickTimer = null;
@@ -541,51 +499,7 @@ export function createSportUI({
     reviewChoice = null;
     render();
   }
-  async function showDetail(id) {
-    const g = ++detailGeneration;
-    openDialog('Activitate sportivă', '<p id="sportDetailLoading">Se încarcă detaliile…</p>');
-    const marker = $('sportDetailLoading');
-    let r;
-    try {
-      r = await store.detail(id);
-    } catch (e) {
-      if (marker?.isConnected) marker.textContent = e.message;
-      return;
-    }
-    if (g !== detailGeneration || !marker?.isConnected || !$('dialog').open) return;
-    openDialog(
-      'Activitate sportivă',
-      '<p id="sportDetailText"></p><p id="sportDetailEnergy" class="menu-caption"></p><div id="sportDetailRoute"></div><button id="sportDetailIntegrity" type="button" class="secondary full">Verificarea activității</button><button id="sportDetailDelete" class="danger full" type="button">Șterge activitatea și traseul</button>',
-    );
-    $('sportDetailText').textContent =
-      localSummary(r) +
-      ' · Pauze: ' +
-      clock(r.totalSeconds - r.activeSeconds) +
-      (r.distanceKm > 0 ? ' · Viteză medie: ' + fmt((r.distanceKm * 3600) / r.activeSeconds) + ' km/h' : '') +
-      ' · ' +
-      (gpsLabels[r.gpsStatus] || '') +
-      ' · ' +
-      (r.closedReason ? closureLabel + ' · ' : '') +
-      (r.notes || '');
-    $('sportDetailEnergy').textContent =
-      'MET: ' +
-      (r.energy?.code || '—') +
-      ' · ' +
-      (r.energy?.gross == null ? 'kcal indisponibile' : fmt(r.energy.gross) + ' kcal totale estimate') +
-      ' · ' +
-      (r.externalKcal == null
-        ? 'Fără kcal declarate'
-        : fmt(r.externalKcal) + ' kcal ' + r.externalKind + ' · ' + r.externalSource);
-    renderRoute($('sportDetailRoute'), r.route);
-    $('sportDetailIntegrity').onclick = () => openIntegrity(id);
-    $('sportDetailDelete').onclick = () =>
-      void action(async () => {
-        if (!confirm('Ștergi această activitate și traseul?')) return;
-        await store.remove(id);
-        $('dialog').close();
-        render();
-      });
-  }
+  const {showDetail} = createSportHistoryUI({store,openDialog,openIntegrity,message,onChange:()=>{render();onChange()}});
   function open(activity = null) {
     if (activity && Object.hasOwn(ACTIVITY_MAP, activity) && !store.active) {
       $('sportType').value = activity;
