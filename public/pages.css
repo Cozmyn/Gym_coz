@@ -18,8 +18,8 @@
 .calendar-week{text-align:center;font-size:11px;color:var(--muted);padding:10px 0 5px}
 .calendar-day{position:relative;min-width:0;min-height:44px;padding:7px 0 12px;background:transparent;border:1px solid transparent;text-align:center;border-radius:9px;font-size:13px;font-variant-numeric:tabular-nums}
 .calendar-day.today{border-color:var(--border)}
-.calendar-day.has-workout{background:#17322a;color:var(--accent)}
-.calendar-day.selected{border-color:var(--accent);background:#235043}
+.calendar-day.has-workout{background:var(--success-tint);color:var(--accent)}
+.calendar-day.selected{border-color:var(--accent);background:var(--success-selected)}
 .calendar-dot,.legend-dot{display:inline-block;width:5px;height:5px;background:var(--accent);border-radius:50%}
 .calendar-dot{position:absolute;bottom:5px;left:calc(50% - 2.5px)}
 .calendar .legend-dot{margin-right:4px}
@@ -61,13 +61,13 @@
 .library-filters select{font-size:12px;min-width:0}
 .library-card{border:1px solid var(--border);background:var(--card);border-radius:13px;overflow:hidden;margin:8px 0}
 .library-open{width:100%;display:flex;align-items:center;text-align:left;gap:12px;padding:10px;background:transparent;border:0;border-radius:12px;min-height:84px}
-.library-thumb{width:86px;height:68px;object-fit:contain;background:#f4f4f4;flex-shrink:0;border-radius:9px}
+.library-thumb{width:86px;height:68px;object-fit:contain;background:var(--photo-bg);flex-shrink:0;border-radius:9px}
 .library-info{display:grid;gap:3px;flex:1;min-width:0}
 .library-info strong{font-size:15px;overflow-wrap:anywhere}
 .library-info small{font-weight:400;font-size:11px}
 .library-add{width:100%;border:0;border-radius:0;color:var(--accent);border-top:1px solid var(--border)}
 .exercise-demo{background:var(--card);border:1px solid var(--border);border-radius:15px;padding:10px;margin:14px 0}
-.exercise-demo img{width:100%;height:clamp(170px,55vw,300px);object-fit:contain;background:#f6f6f6;border-radius:10px;display:block;margin-bottom:8px}
+.exercise-demo img{width:100%;height:clamp(170px,55vw,300px);object-fit:contain;background:var(--photo-bg);border-radius:10px;display:block;margin-bottom:8px}
 .exercise-demo button{min-width:58px}
 .alternative{margin:8px 0;background:var(--card);border:1px solid var(--border)}
 .alternative strong{flex:1}
@@ -91,7 +91,7 @@
 /* Stage 4 — progress dashboard only, no Focus control changes. */.analytics-mark{font-size:30px;font-weight:800;color:var(--accent);padding:5px 12px;border:1px solid var(--border);border-radius:11px;background:var(--card)}
 .analytics-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px 0}
 .analytics-tabs button{font-size:12px;padding:8px 3px}
-.analytics-tabs .selected{color:var(--accent);background:#17322a;border-color:#42765e}
+.analytics-tabs .selected{color:var(--accent);background:var(--success-tint);border-color:var(--success-border)}
 .analytics-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
 .analytics-kpis .journal-kpi{padding:13px 10px}
 .analytics-kpis .journal-kpi strong{font-size:clamp(20px,6vw,29px);line-height:1.15;margin-top:3px}
@@ -108,8 +108,8 @@
 .group-row .row{font-size:12px}
 .group-track{height:7px;background:var(--border);border-radius:8px;margin-top:6px;overflow:hidden}
 .group-fill{height:100%;background:var(--accent);border-radius:8px}
-.progression{border-color:#315244}
-.progression.caution{border-color:#7c5134}
+.progression{border-color:var(--success-border)}
+.progression.caution{border-color:var(--caution-border)}
 .progression.caution h2{color:var(--amber)}
 .progression h2{font-size:17px}
 .progression #progressionKg{font-size:24px;white-space:nowrap}

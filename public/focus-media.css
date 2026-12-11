@@ -72,7 +72,7 @@
 }
 
 .spotify-control{font-size:21px;color:var(--muted)}
-.spotify-control.connected{color:#62e6a5}
+.spotify-control.connected{color:var(--accent)}
 .spotify-home{margin:8px 0}
 #spotifyFeedback{overflow-wrap:anywhere}
 @media(max-width:350px){.focus-top .tools{gap:2px}

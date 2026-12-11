@@ -14,7 +14,7 @@ body.focus-live header,body.focus-live #status,body.focus-live #pwaUpdate,body.f
 .exercise-copy h1{font-size:clamp(17px,5.3vw,26px);line-height:1.1;margin:2px 0 5px;overflow-wrap:anywhere}
 .exercise-copy small{display:block;font-size:11px;line-height:1.25}
 .series{font-size:15px;font-weight:700;color:var(--text);margin-bottom:2px}
-.photo-button{width:100px;height:80px;padding:0;flex-shrink:0;position:relative;overflow:hidden;border:0;background:#f4f4f4;border-radius:10px}
+.photo-button{width:100px;height:80px;padding:0;flex-shrink:0;position:relative;overflow:hidden;border:0;background:var(--photo-bg);border-radius:10px}
 .photo-button img{height:100%;width:100%;object-fit:contain;display:block}
 .photo-button span{position:absolute;bottom:3px;right:3px;background:#090e15d9;color:#fff;padding:1px 5px;border-radius:5px}
 .timer-zone{flex:1;min-height:100px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;color:var(--phase)}
@@ -43,10 +43,10 @@ body.focus-live header,body.focus-live #status,body.focus-live #pwaUpdate,body.f
 .quick-confirm{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 .quick-confirm button{min-height:55px;line-height:1.2;padding:7px 5px;font-size:13px}
 .quick-confirm .primary{font-size:15px}
-.quick-confirm #same{border-color:#3c6b59;color:var(--accent)}
+.quick-confirm #same{border-color:var(--success-border);color:var(--accent)}
 .log-extras{gap:4px}
 .log-extras button{min-height:44px}
-.confirmed{display:grid;gap:4px;justify-items:center;background:var(--card);border:1px solid #264a40;border-radius:13px;padding:12px}
+.confirmed{display:grid;gap:4px;justify-items:center;background:var(--card);border:1px solid var(--success-border);border-radius:13px;padding:12px}
 .confirmed strong{font-size:19px}
 .confirmed span{font-size:22px;font-weight:800}
 .confirmed button{width:100%;margin-top:5px}
@@ -55,7 +55,7 @@ body.focus-live header,body.focus-live #status,body.focus-live #pwaUpdate,body.f
 .focus-footer #next{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
 .focus-footer button{white-space:nowrap;min-height:44px}
 .focus-message{font-size:10px;color:var(--muted);line-height:1.2;min-height:12px}
-.focus-message.error{color:#fca5a5}
+.focus-message.error{color:var(--danger)}
 .menu-caption{font-size:12px;color:var(--muted)}
 @media(max-height:700px){.focus{gap:5px;padding-top:calc(5px + env(safe-area-inset-top));padding-bottom:calc(4px + env(safe-area-inset-bottom))}
 .photo-button{width:85px;height:66px}
