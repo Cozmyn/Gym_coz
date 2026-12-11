@@ -75,18 +75,18 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
    if(envelope.dirty){
     if(!storageOK)return false;
     const sent=serial,body=JSON.parse(sent),base=envelope.revision;
-    const payload=await request('state','PUT',{userId:selection.id,revision:base,state:body});
+    const payload=await request('state','PUT',{userId:selection.id,revision:base,state:body});unreachable=false;
     if(blocked||!sameSelection(selection,selected()))return false;
     envelope={...envelope,revision:payload.revision,dirty:serial!==sent,conflict:false};
     if(!persistEnvelope())return false;
     publish(envelope.dirty?'Salvat local · sincronizare în așteptare':'Sincronizat · '+new Date(payload.updatedAt||Date.now()).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'}));
    }else if(canAdopt()){
-    const revision=envelope.revision,payload=await request('state');
+    const revision=envelope.revision,payload=await request('state');unreachable=false;
     if(payload.user?.id!==selection.id)throw err('Contul serverului diferă. Reconectează-te.',401);
     if(!blocked&&sameSelection(selection,selected())&&!envelope.dirty&&envelope.revision===revision&&canAdopt()&&payload.revision!==revision)adopt(payload);
     else publish(envelope.dirty?'Salvat local · sincronizare în așteptare':'Sincronizat');
-   }else publish('Salvat local · cont conectat');
-   failures=0;retryAt=0;suspended=0;unreachable=false;return !envelope.dirty;
+   }else publish(unreachable?'Server indisponibil · salvat local':'Salvat local · cont conectat');
+   failures=0;retryAt=0;suspended=0;return !envelope.dirty;
   }catch(e){
    if(blocked||!sameSelection(selection,selected()))return false;
    if(e.status===409){conflict=true;envelope.conflict=true;persistEnvelope();publish('Conflict de sincronizare · nicio dată nu a fost suprascrisă')}

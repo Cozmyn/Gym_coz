@@ -11,12 +11,13 @@ const marker=kind=>page.evaluate(k=>{const u=JSON.parse(localStorage.getItem('gy
 async function advance(ms){await page.clock.fastForward(ms)}
 async function api(path){const r=await context.request.get(origin+'/api/'+path);try{assert.equal(r.status(),200,await r.text());return await r.json()}finally{await r.dispose()}}
 try{
- const user=await createTestAccount();await page.goto(origin);await loginTestAccount(page,user);
+ const user=await createTestAccount();
+ // Install before application timers are registered, including after reload.
+ await page.clock.install({time:new Date(Date.now()-3*hour)});
+ await page.goto(origin);await loginTestAccount(page,user);
  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await page.reload();await view('#/acasa','home');
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
- // Use a simulated clock, without waiting two real hours. Start in the past
- // so test data is never in the server's future.
- await page.clock.install({time:new Date(Date.now()-3*hour)});
+ // Use the simulated clock to advance offline time without real waiting.
  await page.locator('#homeSettings').click();await page.locator('#std_work').fill('1');await page.locator('#std_rest').fill('90');await page.locator('#dialogSave').click();
  await page.locator('[data-program=A]').click();await view('#/live','live');await page.locator('#skipWarmup').click();await page.locator('#mainAction').click();await advance(1500);
  await page.locator('#kg').fill('40');await page.locator('#reps').fill('12');await page.locator('#save').click();
@@ -41,7 +42,9 @@ try{
  assert.equal(await page.locator('#sportGps').isChecked(),false);assert.equal(await page.locator('#sportVerificationLocation').isChecked(),false);
  await page.locator('#sportStart').click();await page.locator('#sportLive').waitFor({state:'visible'});
  await advance(10000);const sport=await marker('sport');assert.ok(sport?.id);
- await context.setOffline(true);await advance(2*hour+1000);await view('#/acasa','home');
+ await context.setOffline(true);
+ await page.waitForFunction(()=>{const u=JSON.parse(localStorage.getItem('gym-selected-v2'));return JSON.parse(localStorage.getItem('gym-session-watchdog-v1:'+u.id+':sport'))?.offlineSince!=null});
+ await advance(2*hour+1000);await view('#/acasa','home');
  await page.locator('#openSports').click();await view('#/sporturi','sports');await page.locator('#sportHistoryList').getByRole('button',{name:'Detalii',exact:true}).first().click();
  await page.locator('#sportDetailText').waitFor({state:'visible'});assert.match(await page.locator('#sportDetailText').innerText(),/Închis automat/);
  assert.equal(await page.locator('#sportDetailEdit').isDisabled(),true);
