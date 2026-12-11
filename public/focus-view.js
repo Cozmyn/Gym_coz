@@ -105,8 +105,8 @@ export function createFocusView({ getSession, getHistory, isLive }) {
   function fitFocusPhoto() {
     const live = $('live');
     live.style.removeProperty('--fit-photo-height');
-    if (live.hidden || innerWidth >= 700 || innerHeight < 521) return;
-    const photo = $('warmupChoices').hidden ? $('showPhoto') : $('warmupChoices').querySelector('img');
+    if (live.hidden || live.dataset.phase === 'warmup-ready' || innerWidth >= 700 || innerHeight < 521) return;
+    const photo = $('showPhoto');
     const original = photo.getBoundingClientRect().height;
     if (!original) return;
     const overflow = Math.max(0, live.scrollHeight - live.clientHeight);
@@ -134,7 +134,7 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     txt('position', 'CARDIO ÎNAINTE DE FORȚĂ');
     txt('exercise', F.warmupMachines[machine]);
     txt('series', 'Încălzire');
-    txt('target', ready ? 'Alege aparatul de mai sus.' : 'Distanță introdusă la final');
+    txt('target', ready ? 'Atinge fotografia pentru a alege, apoi Start.' : 'Distanță introdusă la final');
     txt('last', '');
     $('progress').style.width = '0%';
     $('warmupChoices').hidden = !ready;
