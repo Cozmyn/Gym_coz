@@ -10,30 +10,30 @@
 .focus .exercise-copy #target,.focus .exercise-copy #last{line-height:1.2}
 @media(max-width:699px) and (min-height:521px){
  .focus .exercise-row{gap:4px}
- .focus .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(52px,calc(26dvh - 76px),182px))}
- .focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(22dvh - 65px),146px))}
+ .focus .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(64px,calc(31dvh - 73px),228px))}
+ .focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(48px,calc(25dvh - 65px),170px))}
  .focus .exercise-copy #position{font-size:11px;letter-spacing:.07em}
  .focus .exercise-copy h1{font-size:clamp(20px,5.6vw,27px);line-height:1.08}
  .focus .exercise-copy .series{font-size:15px}
  .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:13px}
  .focus .phase{font-size:15px;letter-spacing:.12em}
  .focus .digits small{font-size:11px;margin-top:5px}
- .focus .timer-zone{margin-top:auto}
+ .focus .timer-zone{margin-top:0}
  .focus .focus-actions{margin-top:0}
 }
 @media(max-width:699px) and (min-height:850px){
- .focus .timer-face{width:min(300px,69vw,39dvh)}
- .focus.entry .timer-face{width:min(207px,50vw,25dvh)}
- .focus .digits strong{font-size:clamp(42px,13vw,68px)}
+ .focus .timer-face{width:min(340px,78vw,42dvh)}
+ .focus.entry .timer-face{width:min(225px,55vw,27dvh)}
+ .focus .digits strong{font-size:clamp(48px,15vw,80px)}
  .focus.entry .digits strong{font-size:clamp(36px,10.5vw,55px)}
- .focus .phase{font-size:18px}
- .focus .phase-hint{font-size:12px}
+ .focus .phase{font-size:20px}
+ .focus .phase-hint{font-size:14px}
  .focus .exercise-copy #position{font-size:12px}
  .focus .exercise-copy .series{font-size:17px}
  .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:14px}
 }
 @media(max-width:699px) and (min-height:521px) and (max-height:700px){
- .focus .focus-photos .photo-button,.focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(17dvh - 45px),72px))}
+ .focus .focus-photos .photo-button,.focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(48px,calc(20dvh - 45px),90px))}
  .focus .exercise-copy h1{font-size:clamp(18px,5.3vw,22px)}
  .focus .exercise-copy #position{font-size:10px}
  .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:11px}
@@ -42,13 +42,13 @@
  .focus .digits small{font-size:10px}
 }
 @media(min-width:700px) and (min-height:521px){
- .focus .focus-photos .photo-button{height:clamp(110px,29dvh,245px);min-height:90px}
- .focus.entry .focus-photos .photo-button{height:clamp(100px,24dvh,205px)}
+ .focus .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(130px,35dvh,320px));min-height:44px}
+ .focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(110px,29dvh,265px))}
  .focus .exercise-copy #position{font-size:13px}
  .focus .exercise-copy #target,.focus .exercise-copy #last{font-size:15px}
- .focus .phase{font-size:19px}
- .focus .digits small{font-size:12px}
- .focus .phase-hint{font-size:13px}
+ .focus .phase{font-size:22px}
+ .focus .digits small{font-size:14px}
+ .focus .phase-hint{font-size:15px}
 }
 @media(min-width:600px) and (max-height:520px){
  .focus .focus-photos .photo-button{height:clamp(44px,17dvh,76px)}
@@ -59,8 +59,8 @@
 /* Browser chrome reduces the usable height on the folded display. Reserve room for
    the larger timer, longer exercise labels, set-confirmation controls and music. */
 @media(max-width:699px) and (min-height:701px) and (max-height:849px){
- .focus:has(#confirmed:not([hidden])) .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(100dvh - 715px),90px))}
- .focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(100dvh - 725px),84px))}
+ .focus:has(#confirmed:not([hidden])) .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(100dvh - 695px),115px))}
+ .focus.entry .focus-photos .photo-button{height:min(var(--fit-photo-height,1000px),clamp(44px,calc(100dvh - 705px),105px))}
 }
 @media(max-width:350px) and (min-height:521px) and (max-height:700px){
  .focus .focus-photos .photo-button,.focus.entry .focus-photos .photo-button{height:44px}
@@ -229,4 +229,18 @@
   .warmup-card strong {min-height:28px}
   .focus[data-phase=warmup-ready] .timer-face {width:min(128px,38vw,19dvh)}
   .focus[data-phase=warmup-ready] #warmupStart {min-height:48px}
+}
+
+/* Retain the two original side-by-side, uncropped frames. Use the unused
+   gap above the controls rather than pushing the timer down. */
+@media(max-width:699px) and (min-height:701px) {
+  .focus:not([data-phase=warmup-ready]) .timer-zone {margin-top:2px;gap:4px}
+  .focus:not([data-phase=warmup-ready]) .phase {font-size:clamp(16px,4.7vw,21px)}
+  .focus:not([data-phase=warmup-ready]) .digits small {font-size:12px}
+  .focus:not([data-phase=warmup-ready]) .phase-hint {font-size:13px}
+}
+@media(min-width:700px) and (min-height:521px) {
+  .focus:not([data-phase=warmup-ready]) .timer-zone {justify-content:flex-start;padding-top:clamp(12px,4dvh,36px)}
+  .focus:not([data-phase=warmup-ready]) .timer-face {width:min(365px,86%,40dvh)}
+  .focus.entry:not([data-phase=warmup-ready]) .timer-face {width:min(275px,75%,31dvh)}
 }

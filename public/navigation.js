@@ -4,7 +4,7 @@ const paths = {
   home: 'acasa', account: 'cont', live: 'live', done: 'finalizat',
   journal: 'jurnal', library: 'exercitii', programs: 'programe',
   programEditor: 'programe/editare', analytics: 'progres',
-  sports: 'sporturi', competitions: 'competitii', later: 'in-curand',
+  sports: 'activitate-rapida', competitions: 'competitii', later: 'in-curand',
 };
 const tabs = new Set(['overview', 'exercise', 'body', 'export']);
 const safeId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(value);
@@ -24,6 +24,7 @@ export function routeHash(route, member = true) {
 export function parseRoute(hash, member = true) {
   if (!member) return { screen: 'account' };
   const path = String(hash || '').replace(/^#\/?/, '').replace(/\/$/, '');
+  if (path === 'sporturi') return {screen:'sports'};
   const parts = path.split('/');
   const [first, second, third, fourth] = parts;
   const detail = value => safeId(value) ? value : null;

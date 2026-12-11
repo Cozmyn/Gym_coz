@@ -190,45 +190,13 @@ export function createSportUI({
     const e = estimateSport({ ...s, activeSeconds: sec }, weightAt(getMeasurements(), localDate(s.start)));
     $('sportLiveKcal').textContent = e.active == null ? '—' : fmt(e.active) + ' kcal active est.';
   }
-  function renderHistory() {
-    const host = $('sportHistoryList');
-    host.replaceChildren();
-    const rows = store.rows.slice(0, 100);
-    for (const r of rows) {
-      const p = el('div', null, 'panel');
-      p.append(
-        el('strong', r.activity === 'other' ? r.customName : activityName(r)),
-        el('p', localSummary(r), 'muted'),
-        el(
-          'small',
-          (gpsLabels[r.gpsStatus] || 'GPS') +
-            ' · ' +
-            (r.source === 'manual' ? 'Declarată manual' : 'Cronometru') +
-            ' · Vezi verificarea în detalii',
-          'muted',
-        ),
-        btn('Detalii', () => void showDetail(r.id).catch((e) => message(e.message))),
-      );
-      host.append(p);
-    }
-    if (!rows.length) host.append(el('p', 'Nu există încă activități sportive.', 'muted'));
-    if (store.rows.length > 100 || store.truncated)
-      host.append(
-        el(
-          'p',
-          'Sunt afișate ultimele 100 de activități; exportul include istoricul încărcat (maximum 2.000).',
-          'menu-caption',
-        ),
-      );
-    $('sportSync').textContent = syncText();
-  }
+  function renderHistory() { $('sportSync').textContent = syncText(); }
   function render() {
     if (!isShown()) return;
     const s = store.active;
     $('sportSetup').hidden = !!s || reviewManual;
     $('sportLive').hidden = !s || s.stage !== 'running';
     $('sportReview').hidden = !reviewManual && (!s || s.stage !== 'review');
-    $('sportHistory').hidden = !!s || reviewManual;
     $('sportStart').disabled = hasGym() || !store.ready || store.blocked;
     $('sportManual').disabled = hasGym() || !store.ready || store.blocked;
     if (hasGym() && !s) message('Finalizează antrenamentul de sală înainte de o activitate sportivă.');
@@ -484,9 +452,8 @@ export function createSportUI({
     reviewManual = false;
     reviewId = null;
     reviewChoice = null;
-    message('Activitate salvată.');
-    render();
     if (store.member) void store.flush();
+    home();
   }
   async function cancel() {
     if (store.active) {
@@ -498,7 +465,7 @@ export function createSportUI({
     reviewManual = false;
     reviewId = null;
     reviewChoice = null;
-    render();
+    home();
   }
   const {showDetail} = createSportHistoryUI({store,openDialog,openIntegrity,message,onChange:()=>{render();onChange()}});
   function open(activity = null) {
@@ -634,5 +601,5 @@ export function createSportUI({
         .catch(() => {});
     if (ok && store.member && store.pending) void store.flush();
   });
-  return { open, navigate, render, gpsEnabled, setGpsEnabled, stopGps, showDetail, expire, active: () => store.active };
+  return { open, navigate, render, gpsEnabled, setGpsEnabled, stopGps, showDetail, renderHistory, expire, active: () => store.active };
 }

@@ -99,7 +99,7 @@ function notify(msg, error = false) {
 function shown(name, route = {}) {
   if (!initial.selection) name = 'account';
   if (name === 'live' && (!s || handoff)) name = 'home';
-  navigation?.go({ screen: name, ...route });
+  navigation?.go({ screen: name, ...route }, screen === 'sports' && name === 'home' && !sportStore?.active);
   const previous = screen;
   screen = name;
   document.body.classList.toggle('focus-live', name === 'live');
@@ -150,6 +150,7 @@ function shown(name, route = {}) {
     window.scrollTo(0, 0);
     sportsUI?.navigate(name === 'sports');
   }
+  if (name === 'journal') sportsUI?.renderHistory();
   if ((name === 'analytics' || name === 'journal') && sportStore?.member && !sportStore.active)
     void sportStore.refresh();
 }
@@ -641,7 +642,7 @@ sportStore = createSportStore({
     if (sportStore?.ready && sportStore.active && timeoutController) void timeoutController.checkSport();
     if (screen === 'home') renderHome();
     else if (screen === 'sports') sportsUI?.render();
-    else if (screen === 'journal') journal.render();
+    else if (screen === 'journal') { journal.render(); sportsUI?.renderHistory(); }
     else if (screen === 'analytics') analyticsUI.render();
   },
   onError: (value) => {
@@ -759,6 +760,7 @@ navigation = createNavigation({
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     if (!account.member) route = { screen: 'account' };
     if (route.screen === 'live' && (!s || handoff)) route = { screen: 'home' };
+    if (route.screen === 'sports' && !sportStore.active) route = { screen: 'home' };
     if (route.screen === 'done' && !$('summary').textContent) route = { screen: 'journal' };
     shown(route.screen, route);
     switch (route.screen) {

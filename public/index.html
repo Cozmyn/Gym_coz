@@ -70,7 +70,15 @@
 </div>
 <div id="journalSports" class="panel" hidden><h2>Activități sportive</h2>
 <div id="journalSportsList">
-</div><a id="journalOpenSports" class="route-button secondary full" href="#/sporturi">Vezi activitățile sportive</a>
+</div>
+<div id="sportHistory" class="panel">
+<div class="row"><h2>Istoric sporturi</h2><button id="sportSyncNow" type="button" class="secondary" >↻ Sincronizează</button>
+</div><p id="sportSync" class="journal-sync"></p>
+
+<div class="menu-list"><button id="sportExport" type="button" class="secondary full" >↓ CSV — activități sportive</button><button id="sportBackup" type="button" class="secondary full" >↓ Export local JSON — sporturi</button>
+</div>
+</div>
+
 </div>
 </div>
 <div id="journalDetail" hidden><button class="link-button" id="journalBack">← Jurnal</button>
@@ -162,7 +170,7 @@
 </section>
 <section id="sports" hidden>
 <div class="row">
-<div><p class="eyebrow accent">GYM SPORTS</p><h1 class="journal-title">Activitate sportivă</h1>
+<div><p class="eyebrow accent">GYM FOCUS</p><h1 class="journal-title">Activitate rapidă</h1>
 </div><button id="sportBack" type="button" class="link-button" >← Acasă</button>
 </div><p id="sportFeedback" role="status" class="accent">
 </p>
@@ -203,14 +211,6 @@
 </div>
 <div class="panel"><h2>Calorii din altă aplicație</h2><p class="menu-caption">Opțional: copiază valoarea din ceas, telefon sau altă aplicație. Este declarată, nu verificată. Nu se adună cu estimarea MET.</p><label>Calorii (kcal)<input id="sportReviewKcal" type="number" min="0" max="30000" step="1"></label><label>Tip<select id="sportReviewKind"><option value="active">Active</option><option value="total">Totale</option><option value="unknown">Nu știu</option></select></label><label>Sursă / aplicație<input id="sportReviewApp" maxlength="80" placeholder="Ex. Garmin, Strava, Samsung Health"></label><p id="sportReviewExternal" class="menu-caption"></p><label>Observații<textarea id="sportReviewNotes" maxlength="1000"></textarea></label>
 </div><button id="sportReviewSave" type="button" class="primary full" >Salvează activitatea</button><button id="sportReviewCancel" type="button" class="secondary full" >Renunță</button>
-</div>
-<div id="sportHistory">
-<div class="row"><h2>Istoric sporturi</h2><button id="sportSyncNow" type="button" class="secondary" >↻ Sincronizează</button>
-</div><p id="sportSync" class="journal-sync"></p>
-<div id="sportHistoryList">
-</div>
-<div class="menu-list"><button id="sportExport" type="button" class="secondary full" >↓ CSV — activități sportive</button><button id="sportBackup" type="button" class="secondary full" >↓ Export local JSON — sporturi</button>
-</div>
 </div>
 </section>
 <section id="competitions" hidden>
@@ -303,7 +303,7 @@
 <div id="combinedActivityKpis" class="analytics-kpis">
 </div><p id="combinedActivityNote" class="menu-caption"></p>
 <div id="sportBreakdown">
-</div><a id="analyticsOpenSports" class="route-button secondary full" href="#/sporturi">Activități sportive</a>
+</div>
 </div>
 <div class="panel analytics-panel">
 <div class="row"><h2>Volum în timp</h2><select id="analyticsGroup" aria-label="Grupare volum"><option value="day">Zi</option><option value="week" selected>Săptămână</option><option value="month">Lună</option></select>
@@ -365,7 +365,7 @@
 </section>
 <section id="later" hidden><p class="eyebrow">ÎN DEZVOLTARE</p><h1 id="laterTitle"></h1><p class="muted">Modulul va fi integrat după aprobarea etapei Live Workout.</p>
 </section>
-<nav aria-label="Navigare"><button data-nav="home"><span>⌂</span>Acasă</button><button data-nav="live"><span>▰</span>Live</button><button data-nav="Jurnal"><span>▦</span>Jurnal</button><button data-nav="Progres"><span>↗</span>Progres</button><button data-nav="Exerciții"><span>▤</span>Exerciții</button><a id="openSports" class="nav-link" data-route="sports" href="#/sporturi" aria-label="Activitate sportivă"><span aria-hidden="true">◉</span>Sporturi</a><a id="openCompetitions" class="nav-link" data-route="competitions" href="#/competitii" aria-label="Competiții și clasamente"><span aria-hidden="true">🏆</span>Competiții</a>
+<nav aria-label="Navigare"><button data-nav="home"><span>⌂</span>Acasă</button><button data-nav="live"><span>▰</span>Live</button><button data-nav="Jurnal"><span>▦</span>Jurnal</button><button data-nav="Progres"><span>↗</span>Progres</button><button data-nav="Exerciții"><span>▤</span>Exerciții</button><a id="openCompetitions" class="nav-link" data-route="competitions" href="#/competitii" aria-label="Competiții și clasamente"><span aria-hidden="true">🏆</span>Competiții</a>
 </nav>
 </main>
 <dialog id="photoDialog">

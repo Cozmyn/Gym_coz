@@ -7,7 +7,7 @@ export function bindQuickActivity({ sports, hasGym, openGym, openDialog }) {
     if (hasGym()) { openGym(); return; }
     if (sports.active()) { sports.open(); return; }
     openDialog('Activitate rapidă',
-      '<p class="menu-caption">Alege sportul și pornește cronometrul. Intensitatea și GPS-ul pot fi verificate înainte de Start.</p><div id="quickSportChoices" class="menu-list"></div>');
+      '<p class="menu-caption">Alege sportul și pornește cronometrul. La Start alegi dacă permiți accesul la GPS.</p><div id="quickSportChoices" class="menu-list"></div>');
     const host = $('quickSportChoices');
     for (const id of popular) {
       const sport = ACTIVITIES.find(a => a.id === id);

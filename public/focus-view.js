@@ -105,11 +105,12 @@ export function createFocusView({ getSession, getHistory, isLive }) {
   function fitFocusPhoto() {
     const live = $('live');
     live.style.removeProperty('--fit-photo-height');
-    if (live.hidden || live.dataset.phase === 'warmup-ready' || innerWidth >= 700 || innerHeight < 521) return;
+    if (live.hidden || live.dataset.phase === 'warmup-ready' || innerHeight < 521) return;
     const photo = $('showPhoto');
     const original = photo.getBoundingClientRect().height;
     if (!original) return;
-    const overflow = Math.max(0, live.scrollHeight - live.clientHeight);
+    const row = photo.closest('.exercise-row');
+    const overflow = Math.max(0, live.scrollHeight - live.clientHeight, row.scrollHeight - row.clientHeight);
     if (overflow > 0)
       live.style.setProperty('--fit-photo-height', Math.max(44, Math.floor(original - overflow - 3)) + 'px');
   }
