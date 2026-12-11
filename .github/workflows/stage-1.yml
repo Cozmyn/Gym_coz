@@ -59,7 +59,7 @@ jobs:
       - run: node test/benchmark-competition.mjs
       - run: node --check public/app.js && node --check public/account.js && node --check public/journal.js && node --check public/telemetry.js && node --check public/integrity-ui.js && node --check public/competition-ui.js && node --check src/competition-score.js && node --check src/competition-repository.js && node --check src/integrity.js && node --check src/integrity-repository.js && node --check public/sw.js && node --check public/library-ui.js && node --check public/programs.js && node --check public/analytics.js && node --check public/analytics-ui.js && node --check public/export.js && node --check public/backup.js && node --check public/spotify.js && node --check server.js && node --check app.js
       - run: npm install --no-save --package-lock=false playwright
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - name: Browser focus, offline sync, calendar, programs, analytics and recovery
         run: |
           npm start > /tmp/gym-server.log 2>&1 &
@@ -69,6 +69,7 @@ jobs:
           node test/browser-spotify.mjs
           node test/browser-fold.mjs
           node test/browser-warmup.mjs
+          node test/browser-warmup-picker.mjs
           node test/browser-stage2.mjs
           node test/browser-stage3.mjs
           node test/browser-stage4.mjs
