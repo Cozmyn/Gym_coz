@@ -17,14 +17,19 @@ async function tap(id,hash,screen){
  await view(hash,screen);
  await page.waitForFunction(()=>window.scrollY<=2);
 }
+async function quick(){
+ await page.locator('#quickActivity').click();
+ await page.getByRole('button',{name:'Alergare',exact:true}).click();
+ await view('#/activitate-rapida','sports');
+}
 try{
  const user=await createTestAccount();await page.goto(origin);await loginTestAccount(page,user);
  assert.equal(await page.locator('#home #openSports,#home #openCompetitions').count(),0);
- assert.equal(await page.locator('nav #openSports,nav #openCompetitions').count(),2);
- await page.locator('#quickActivity').click();await page.getByRole('button',{name:'Alergare',exact:true}).click();await view('#/sporturi','sports');assert.equal(await page.locator('#sportType').inputValue(),'run');await page.goBack();await view('#/acasa','home');
+ assert.equal(await page.locator('nav #openSports').count(),0);assert.equal(await page.locator('nav #openCompetitions').count(),1);
+ await quick();assert.equal(await page.locator('#sportType').inputValue(),'run');await page.goBack();await view('#/acasa','home');
  for(const [width,height] of [[320,600],[360,640],[411,960],[859,954],[954,411]]){
   await page.setViewportSize({width,height});
-  await tap('openSports','#/sporturi','sports');
+  await quick();
   await page.goBack();await view('#/acasa','home');
   await tap('openCompetitions','#/competitii','competitions');
   await page.goBack();await view('#/acasa','home');
@@ -32,17 +37,17 @@ try{
  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await page.reload();await view('#/acasa','home');
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  await page.setViewportSize({width:360,height:640});
- await tap('openSports','#/sporturi','sports');
+ await quick();
  await page.waitForFunction(()=>!document.querySelector('#sportStart').disabled);
- await page.reload();await view('#/sporturi','sports');await page.goBack();await view('#/acasa','home');
+ await page.reload();await view('#/acasa','home');
  // An unavailable API must not make the feature entrypoint inert.
- await page.route('**/api/competitions?*',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Server de test indisponibil'})}));
+ await page.route('**/api/competitions/board?*',r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Server de test indisponibil'})}));
  await tap('openCompetitions','#/competitii','competitions');
  await page.waitForFunction(()=>document.querySelector('#competitionFeedback').textContent.includes('Server de test'));
- await page.unroute('**/api/competitions?*');
+ await page.unroute('**/api/competitions/board?*');
  await page.goBack();await view('#/acasa','home');
  await context.setOffline(true);
- await tap('openSports','#/sporturi','sports');await page.waitForFunction(()=>!document.querySelector('#sportManual').disabled);
+ await quick();await page.waitForFunction(()=>!document.querySelector('#sportManual').disabled);
  await page.goBack();await view('#/acasa','home');await tap('openCompetitions','#/competitii','competitions');
  await context.setOffline(false);
  assert.deepEqual(errors,[]);

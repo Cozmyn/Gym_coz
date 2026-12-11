@@ -34,7 +34,7 @@ export function createTelemetry(account){
   const permission=fix.then(result=>{
    if(g!==generation||!consent(kind,id)||!matches())return {status:'declined'};
    if(result.status!=='granted'){
-    if(['denied','blocked'].includes(result.status))grant(kind,id,false);
+    if(type==='finish'||['denied','blocked'].includes(result.status))grant(kind,id,false);
     if(result.message)onStatus(result.message,true);
     return result;
    }
