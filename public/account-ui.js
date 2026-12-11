@@ -20,18 +20,19 @@ export function createAccountUI({
     txt('accountTitle', member ? 'Contul tău' : signup ? 'Creează cont' : 'Bine ai revenit');
     txt('accountEmailLabel', member ? account.selection.email : 'Datele tale, pe serverul tău.');
     $('memberActions').hidden = !member;
-    $('accountGuest').hidden = !!initial.selection;
     $('accountBack').hidden = !initial.selection;
     $('signupMode').hidden = member;
     $('inviteWrap').hidden = !signup;
     $('accountInvite').required = signup;
     $('accountPassword').minLength = signup ? 12 : 1;
     $('accountSubmit').textContent = signup ? 'Creează cont' : 'Conectează-te';
-    $('importWrap').hidden = member;
-    $('accountExportGuest').hidden = member;
+    $('importWrap').hidden = member || !initial.legacyGuest;
+    $('accountExportGuest').hidden = !member || !initial.legacyGuest;
+    $('headerAccount').hidden = !member;
+    $('headerAccount').title = member ? 'Contul meu · ' + account.selection.email : 'Contul meu';
     $('restoreBackup').hidden = !initial.selection;
     txt('signupMode', signup ? 'Ai deja cont? Conectează-te' : 'Creează cont cu invitație');
-    $('accountLogin').hidden = false;
+    $('accountLogin').hidden = member;
     if (member) {
       $('accountEmail').value = account.selection.email;
       $('accountEmail').readOnly = true;
@@ -43,16 +44,11 @@ export function createAccountUI({
     renderAccount();
     shown('account');
     refreshProfile();
+    void sportStore.legacyBackup().then(value=>{if(account.member)$('accountExportLegacySports').hidden=!value}).catch(()=>{});
   }
   $('homeAccount').onclick = openAccount;
+  $('headerAccount').onclick = openAccount;
   $('accountBack').onclick = returnHome;
-  $('accountGuest').onclick = () => {
-    try {
-      account.guest();
-    } catch (e) {
-      txt('accountError', e.message);
-    }
-  };
   $('signupMode').onclick = () => {
     signup = !signup;
     renderAccount();
@@ -60,6 +56,7 @@ export function createAccountUI({
   };
   $('accountLogin').onsubmit = async (ev) => {
     ev.preventDefault();
+    if(account.member)return;
     $('accountSubmit').disabled = true;
     txt('accountError', '');
     try {
@@ -106,7 +103,16 @@ export function createAccountUI({
     }
   };
   $('exportLocal').onclick = () => account.exportLocal();
-  $('accountExportGuest').onclick = () => (account.member ? account.exportLocal() : account.exportGuest());
+  $('accountExportGuest').onclick = () => account.exportGuest();
+  $('accountExportLegacySports').onclick = async () => {
+    try {
+      const value=await sportStore.legacyBackup();
+      if(!value)return;
+      const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));
+      const link=document.createElement('a');link.href=url;link.download='gym-sporturi-legacy.json';link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }catch(e){txt('accountError',e.message)}
+  };
   $('restoreBackup').onclick = () => {
     $('restoreFile').value = '';
     $('restoreFile').click();

@@ -1,6 +1,6 @@
 import * as E from './engine.js';
 import * as F from './focus-engine.js';
-import { initialAccount, createAccountClient } from './account.js';
+import { restoreAccount, createAccountClient } from './account.js';
 import { createProfileUI } from './profile-ui.js';
 import { createTelemetry } from './telemetry.js';
 import { createIntegrityUI } from './integrity-ui.js';
@@ -18,7 +18,7 @@ import { createFocusView } from './focus-view.js';
 import { bindFocusDialogs } from './focus-dialogs.js';
 import { createWorkoutDevice } from './workout-device.js';
 import { $, txt, fmt, clockMs as time } from './ui.js';
-const initial = initialAccount();
+const initial = await restoreAccount();
 let storageOk = true,
   sportStore = null,
   sportsUI = null,
@@ -235,7 +235,7 @@ function renderHome() {
           new Date(history[0].start).toLocaleDateString('ro-RO')
       : 'Niciun antrenament înregistrat încă.',
   );
-  txt('homeAccountLabel', account.member ? account.selection.email : 'Mod local · conectează un cont');
+  txt('homeAccountLabel', account.member ? account.selection.email : 'Conectează-te');
   txt('homeSync', syncStatus || '');
   $('resume').textContent = handoff ? 'Reia sesiunea de pe server aici' : 'Reia antrenamentul';
   libraryUI.renderHome();
@@ -741,7 +741,8 @@ window.addEventListener('online', persist);
 window.addEventListener('offline', () => showMessage());
 window.addEventListener('pagehide', persist);
 shown(screen);
-if (screen === 'account') renderAccount();
+renderAccount();
+if (!account.member && initial.notice) txt('accountError',initial.notice);
 loop();
 render();
 renderHome();
