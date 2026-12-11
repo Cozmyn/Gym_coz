@@ -123,6 +123,7 @@ export function createNavigation({
     }
   }
   function start(fallback) {
+    if ('scrollRestoration' in stack) stack.scrollRestoration = 'manual';
     apply(place.hash ? parseRoute(place.hash, member) : fallback);
     events.addEventListener('popstate', changed);
     events.addEventListener('hashchange', changed);

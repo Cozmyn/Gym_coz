@@ -16,6 +16,7 @@
 </div><div class="tools"><button id="headerAccount" type="button" class="icon" aria-label="Contul meu" title="Contul meu" hidden>👤</button><button id="settings" class="icon" aria-label="Setări">⚙</button></div>
 </header>
 <p id="status" role="status" class="status"></p>
+<p id="pwaUpdate" class="status" role="status" hidden></p>
 <section id="account" hidden>
 <div class="auth-hero">
 <div class="auth-mark">▰</div><p class="eyebrow accent">PERSONAL FITNESS SYSTEM</p><h1 id="accountTitle">Bine ai revenit</h1><p id="accountEmailLabel" class="muted">Datele tale, pe serverul tău.</p>
@@ -41,7 +42,7 @@
 <div class="home-shortcuts"><button id="homeSettings" class="secondary">⚙ Setări standard</button><button id="homeTransition" class="secondary">⏱ Tranziție <span id="homeTransitionValue"></span></button>
 </div><p id="recent" class="panel"></p>
 <div class="home-shortcuts"><button id="openJournal" class="secondary">▦ Jurnalul meu</button><button id="openAnalytics" class="secondary">↗ Progresul meu</button>
-</div><button id="openSports" class="secondary full" type="button">◉ Activitate sportivă</button><button id="openCompetitions" class="secondary full" type="button">🏆 Competiții și clasamente</button><button id="homeSpotify" class="secondary full spotify-home">♫ Conectează Spotify</button><p id="homeSpotifyStatus" class="menu-caption spotify-status" role="status"></p><button id="homeAccount" class="account-card"><span>Cont & sincronizare</span><strong id="homeAccountLabel"></strong><small id="homeSync"></small></button>
+</div><a id="openSports" class="route-button secondary full" href="#/sporturi">◉ Activitate sportivă</a><a id="openCompetitions" class="route-button secondary full" href="#/competitii">🏆 Competiții și clasamente</a><button id="homeSpotify" class="secondary full spotify-home">♫ Conectează Spotify</button><p id="homeSpotifyStatus" class="menu-caption spotify-status" role="status"></p><button id="homeAccount" class="account-card"><span>Cont & sincronizare</span><strong id="homeAccountLabel"></strong><small id="homeSync"></small></button>
 </section>
 <section id="journal" hidden>
 <div id="journalListView">
@@ -67,7 +68,7 @@
 </div>
 <div id="journalSports" class="panel" hidden><h2>Activități sportive</h2>
 <div id="journalSportsList">
-</div><button id="journalOpenSports" type="button" class="secondary full" >Vezi activitățile sportive</button>
+</div><a id="journalOpenSports" class="route-button secondary full" href="#/sporturi">Vezi activitățile sportive</a>
 </div>
 </div>
 <div id="journalDetail" hidden><button class="link-button" id="journalBack">← Jurnal</button>
@@ -296,7 +297,7 @@
 <div id="combinedActivityKpis" class="analytics-kpis">
 </div><p id="combinedActivityNote" class="menu-caption"></p>
 <div id="sportBreakdown">
-</div><button id="analyticsOpenSports" type="button" class="secondary full" >Activități sportive</button>
+</div><a id="analyticsOpenSports" class="route-button secondary full" href="#/sporturi">Activități sportive</a>
 </div>
 <div class="panel analytics-panel">
 <div class="row"><h2>Volum în timp</h2><select id="analyticsGroup" aria-label="Grupare volum"><option value="day">Zi</option><option value="week" selected>Săptămână</option><option value="month">Lună</option></select>

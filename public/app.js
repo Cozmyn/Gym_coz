@@ -2,6 +2,7 @@ import * as E from './engine.js';
 import * as F from './focus-engine.js';
 import { restoreAccount, createAccountClient } from './account.js';
 import { createNavigation, observeDialogs } from './navigation.js';
+import { registerPwa } from './pwa.js';
 import { createProfileUI } from './profile-ui.js';
 import { createTelemetry } from './telemetry.js';
 import { createIntegrityUI } from './integrity-ui.js';
@@ -136,7 +137,10 @@ function shown(name, route = {}) {
     releaseWake();
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   } else requestWake();
-  if (previous !== name) sportsUI?.navigate(name === 'sports');
+  if (previous !== name) {
+    window.scrollTo(0, 0);
+    sportsUI?.navigate(name === 'sports');
+  }
   if ((name === 'analytics' || name === 'journal') && sportStore?.member && !sportStore.active)
     void sportStore.refresh();
 }
@@ -681,8 +685,6 @@ bodyUI = createBodyUI({
   openDialog,
   range: () => rangeFor($('analyticsRange').value),
 });
-for (const id of ['openSports', 'journalOpenSports', 'analyticsOpenSports'])
-  $(id).onclick = () => sportsUI.open();
 const competitionUI = createCompetitionUI({
   account,
   show: shown,
@@ -691,7 +693,6 @@ const competitionUI = createCompetitionUI({
   openAccount,
   openDialog,
 });
-$('openCompetitions').onclick = () => competitionUI.open();
 $('accountCompetitionsAdmin').onclick = () => competitionUI.open(true);
 const profileUI = createProfileUI({
   account,
@@ -788,26 +789,4 @@ renderHome();
 account.start();
 document.documentElement.dataset.gymReady = 'true';
 setInterval(loop, 200);
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker
-    .register('./sw.js')
-    .then((reg) => {
-      const state = () =>
-        txt(
-          'offlineReadiness',
-          reg.waiting
-            ? 'Actualizare disponibilă · încheie antrenamentul, închide toate filele și redeschide online.'
-            : navigator.serviceWorker.controller
-              ? 'Fișiere offline pregătite.'
-              : 'Se pregătesc fișierele offline…',
-        );
-      state();
-      reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', state));
-      navigator.serviceWorker.ready.then(state);
-      navigator.serviceWorker.addEventListener('controllerchange', state);
-    })
-    .catch(() => {
-      txt('offlineReadiness', 'Cache offline indisponibil. Verifică HTTPS și spațiul.');
-      notify('Cache offline indisponibil.');
-    });
-} else txt('offlineReadiness', 'Browserul nu permite instalarea offline.');
+registerPwa(notify);

@@ -1,7 +1,7 @@
 /* Base workout layout and controls. */
 body.focus-live{overflow:hidden;overscroll-behavior:none}
 body.focus-live #app{padding:0;min-height:0}
-body.focus-live header,body.focus-live #status,body.focus-live nav{display:none!important}
+body.focus-live header,body.focus-live #status,body.focus-live #pwaUpdate,body.focus-live nav{display:none!important}
 .focus{position:fixed;inset:0;left:50%;transform:translateX(-50%);width:min(560px,100%);height:100dvh;max-height:100dvh;background:var(--bg);display:flex;flex-direction:column;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px calc(7px + env(safe-area-inset-bottom));overflow:hidden;--phase:var(--accent)}
 .focus[data-phase=rest],.focus[data-phase=transition]{--phase:var(--blue)}
 .focus[data-phase=wait]{--phase:var(--amber)}
