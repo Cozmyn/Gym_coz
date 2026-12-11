@@ -1,7 +1,7 @@
 import * as E from './engine.js';
 import * as F from './focus-engine.js';
 import { restoreAccount, createAccountClient } from './account.js';
-import { createNavigation } from './navigation.js';
+import { createNavigation, observeDialogs } from './navigation.js';
 import { createProfileUI } from './profile-ui.js';
 import { createTelemetry } from './telemetry.js';
 import { createIntegrityUI } from './integrity-ui.js';
@@ -698,9 +698,8 @@ const profileUI = createProfileUI({
   openDialog,
   weight: () => data.measurements || [],
   openMeasurements: () => {
-    shown('analytics');
-    analyticsUI.open();
-    document.querySelector('[data-analytics-tab="body"]')?.click();
+    shown('analytics', { detail: 'body' });
+    analyticsUI.open('body');
   },
 });
 const accountUI = createAccountUI({
@@ -750,6 +749,7 @@ window.addEventListener('pagehide', persist);
 // Browser Back/Forward restores the actual screen, not just its URL.
 navigation = createNavigation({
   member: account.member,
+  dismissOverlay: () => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); },
   restore(route) {
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     if (!account.member) route = { screen: 'account' };
@@ -779,6 +779,7 @@ navigation = createNavigation({
   },
 });
 navigation.start({screen});
+observeDialogs(navigation, [$('dialog'), $('photoDialog')]);
 renderAccount();
 if (!account.member && initial.notice) txt('accountError',initial.notice);
 loop();

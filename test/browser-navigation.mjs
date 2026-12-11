@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {testInvitation} from './fixture-accounts.mjs';
 const origin='http://localhost:3000',browser=await chromium.launch();
 const context=await browser.newContext({viewport:{width:360,height:640},isMobile:true,hasTouch:true,acceptDownloads:true});
-const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
 const ready=()=>page.locator('html[data-gym-ready=true]').waitFor({state:'attached'});
 async function view(hash,id){await page.waitForURL(u=>u.hash===hash);await page.locator('#'+id).waitFor({state:'visible'})}
 try{
@@ -28,6 +28,9 @@ try{
  assert.ok(await page.locator('#accountLogout').isVisible());
  assert.ok(await page.locator('#accountExportGuest').isVisible());
  await page.goBack();await view('#/acasa','home');
+ await page.locator('#homeSettings').click();await page.locator('#dialog').waitFor({state:'visible'});
+ await page.waitForFunction(()=>history.state?.gymOverlay===true);
+ await page.goBack();await view('#/acasa','home');await page.locator('#dialog').waitFor({state:'hidden'});
  await page.locator('#openJournal').click();await view('#/jurnal','journal');
  await page.locator('[data-nav=Exerciții]').click();await view('#/exercitii','library');
  await page.locator('.library-open').first().click();await page.waitForURL(/#\/exercitii\/ex\d+$/);const exerciseUrl=page.url();
@@ -39,6 +42,15 @@ try{
  await page.locator('[data-analytics-tab=body]').click();await view('#/progres/body','analytics');assert.ok(await page.locator('#analytics_body').isVisible());
  await page.goBack();await view('#/progres','analytics');assert.ok(await page.locator('#analytics_overview').isVisible());
  await page.goBack();await view('#/exercitii','library');
+ await page.locator('[data-nav=home]').click();await view('#/acasa','home');
+ await page.locator('[data-program=A]').click();await view('#/live','live');
+ const sessionId=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-account-v2:'+JSON.parse(localStorage.getItem('gym-selected-v2')).id)).state.session.id);
+ await page.goBack();await view('#/acasa','home');assert.ok(await page.locator('#resume').isVisible());
+ await page.goForward();await view('#/live','live');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-account-v2:'+JSON.parse(localStorage.getItem('gym-selected-v2')).id)).state.session.id),sessionId);
+ await page.locator('#menu').click();await page.locator('#mFinish').click();await view('#/finalizat','done');
+ await page.locator('#doneJournal').click();await view('#/jurnal','journal');await page.locator('.journal-card').first().click();await view('#/jurnal/'+sessionId,'journal');
+ await page.goBack();await view('#/jurnal','journal');assert.equal(await page.locator('#journalDetail').isVisible(),false);
  await page.locator('#headerAccount').click();await view('#/cont','account');await page.locator('#accountLogout').click();
  await ready();await view('#/autentificare','account');assert.equal(await page.locator('#memberActions').isVisible(),false);
  await page.goBack();await view('#/autentificare','account');assert.equal(await page.locator('#library').isVisible(),false);

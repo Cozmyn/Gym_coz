@@ -30,11 +30,10 @@ DB_PORT=3306
 DB_NAME=cont_gym
 DB_USER=cont_gymuser
 DB_PASSWORD=INLOCUIESTE_CU_PAROLA_REALĂ
-SIGNUP_TOKEN=INLOCUIESTE_CU_UN_COD_ALEATOR_DE_CEL_PUTIN_32_CARACTERE
 ```
 Nu adăuga cale, utilizator/parolă sau parametri la APP_ORIGIN. Pentru .env: cp .env.example .env, editează-l în File Manager/Terminal și restricționează accesul: chmod 600 .env. Respectă sintaxa dotenv (pentru valori cu # sau spații folosește ghilimele adecvate). Nu trimite valorile secrete în conversații sau capturi.
 
-Generează codul de invitație pe server cu: node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))". Copiază-l local în managerul tău de parole. După crearea contului, elimină SIGNUP_TOKEN din toate sursele de configurare și repornește/redeploy. Înregistrarea va fi dezactivată, dar autentificarea rămâne funcțională. Codul este reutilizabil până la dezactivare, nu este automat de unică folosință.
+După inițializarea DB, generează o invitație privată cu `npm run account:invite -- adresa-ta@example.com`. Codul este asociat adresei, de unică folosință și expiră după 48 ore. Creează contul în browser, apoi rulează `npm run account:admin -- adresa-ta@example.com` și reconectează-te. Invitațiile următoare se emit din interfața administrativă. Vechiul SIGNUP_TOKEN nu mai este acceptat.
 
 DB_SOCKET este calea reală comunicată de provider (opțional). Pentru MySQL caching_sha2_password, folosește socket local sau DB_SSL_CA cu CA de încredere și numele corect de host. Nu activa DB_ALLOW_LOCAL_KEY_RETRIEVAL în producție; opțiunea este strict pentru CI/dezvoltare loopback. HOST implicit este 127.0.0.1 în producție, iar PORT implicit 3000; lasă managerul de aplicații să atribuie portul dacă furnizează PORT. Dacă hostingul cere un alt HOST, setează numai valoarea documentată de provider. Pentru Passenger, ascultarea este gestionată de proxy.
 

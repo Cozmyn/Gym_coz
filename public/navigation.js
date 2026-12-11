@@ -47,31 +47,95 @@ export function parseRoute(hash, member = true) {
   return { screen: 'home' };
 }
 
-export function createNavigation({ member, restore, place = location, stack = history, events = window }) {
-  let restoring = false, current = null;
+export function createNavigation({
+  member, restore, dismissOverlay = () => {},
+  place = location, stack = history, events = window,
+}) {
+  let restoring = false, current = null, overlay = false;
+  let closing = false, deferredRoute = null, deferredOverlay = false;
   const url = hash => place.pathname + place.search + hash;
   function go(route, replace = false) {
-    const hash = routeHash(route, member);
     if (restoring) return;
-    if (place.hash !== hash) stack[replace ? 'replaceState' : 'pushState'](null, '', url(hash));
+    if (closing) { deferredRoute = {route, replace}; return; }
+    const hash = routeHash(route, member);
+    if (place.hash !== hash) {
+      // Navigation out of a dialog replaces that overlay entry, not its
+      // underlying screen; Back can still return to the previous page.
+      stack[replace || overlay ? 'replaceState' : 'pushState'](null, '', url(hash));
+      overlay = false;
+    }
     current = hash;
+  }
+  function openOverlay() {
+    if (restoring || !member || !current) return;
+    if (closing) { deferredOverlay = true; return; }
+    if (overlay) return;
+    stack.pushState({gymOverlay:true}, '', url(current));
+    overlay = true;
+  }
+  function closeOverlay() {
+    deferredOverlay = false;
+    if (restoring || !overlay || closing) return;
+    closing = true;
+    stack.back();
   }
   function apply(route) {
     restoring = true;
     try {
+      overlay = false;
       const actual = restore(route) || route;
       const hash = routeHash(actual, member);
-      if (place.hash !== hash) stack.replaceState(null, '', url(hash));
+      if (place.hash !== hash || stack.state?.gymOverlay)
+        stack.replaceState(null, '', url(hash));
       current = hash;
     } finally { restoring = false; }
   }
   function changed() {
-    if (place.hash !== current) apply(parseRoute(place.hash, member));
+    const targetOverlay = !!stack.state?.gymOverlay;
+    if (closing) {
+      closing = false; overlay = false;
+      if (deferredRoute) {
+        const next = deferredRoute;
+        deferredRoute = null;
+        current = place.hash;
+        go(next.route, next.replace);
+        if (deferredOverlay) { deferredOverlay = false; openOverlay(); }
+        return;
+      }
+      if (deferredOverlay) {
+        deferredOverlay = false;
+        current = place.hash;
+        openOverlay();
+        return;
+      }
+    }
+    if (place.hash !== current) {
+      apply(parseRoute(place.hash, member));
+      return;
+    }
+    if (overlay && !targetOverlay) {
+      overlay = false;
+      dismissOverlay();
+    } else if (!overlay && targetOverlay) {
+      // Dialog content may be stale or contain unsaved inputs. Forward or
+      // reload restores the page, not an old dialog or a destructive action.
+      stack.replaceState(null, '', url(current));
+    }
   }
   function start(fallback) {
     apply(place.hash ? parseRoute(place.hash, member) : fallback);
     events.addEventListener('popstate', changed);
     events.addEventListener('hashchange', changed);
   }
-  return { go, start };
+  return { go, start, openOverlay, closeOverlay };
+}
+
+export function observeDialogs(navigation, dialogs) {
+  const update = () => {
+    if (dialogs.some(dialog => dialog.open)) navigation.openOverlay();
+    else navigation.closeOverlay();
+  };
+  const observer = new MutationObserver(update);
+  for (const dialog of dialogs) observer.observe(dialog, {attributes:true, attributeFilter:['open']});
+  update();
 }

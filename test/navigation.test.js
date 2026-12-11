@@ -39,3 +39,14 @@ test('navigation creates history only for different screens, preserves OAuth que
  assert.deepEqual(restored,['home','journal','analytics']);
  assert.equal(entries.length,3);
 });
+
+test('Back dismisses a dialog without leaving its page and closing can defer navigation',()=>{
+ const place={pathname:'/',search:'',hash:'#/acasa'},listeners={},states=[{hash:'#/acasa',state:null}];let cursor=0,dismissed=0;
+ const set=(state,url,replace)=>{const entry={hash:url.slice(url.indexOf('#')),state};if(replace)states[cursor]=entry;else{states.splice(++cursor);states[cursor]=entry}place.hash=entry.hash};
+ const stack={get state(){return states[cursor].state},pushState(s,t,u){set(s,u,false)},replaceState(s,t,u){set(s,u,true)},back(){cursor--;place.hash=states[cursor].hash}};
+ const nav=createNavigation({member:true,place,stack,events:{addEventListener(k,f){listeners[k]=f}},restore:r=>r,dismissOverlay:()=>dismissed++});
+ nav.start({screen:'home'});nav.openOverlay();assert.equal(cursor,1);assert.equal(stack.state.gymOverlay,true);
+ stack.back();listeners.popstate();assert.equal(dismissed,1);assert.equal(place.hash,'#/acasa');
+ nav.openOverlay();nav.closeOverlay();nav.go({screen:'journal'});listeners.popstate();assert.equal(place.hash,'#/jurnal');assert.equal(cursor,1);
+ stack.back();listeners.popstate();assert.equal(place.hash,'#/acasa');
+});

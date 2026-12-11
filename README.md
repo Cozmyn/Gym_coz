@@ -25,3 +25,7 @@ Teste: npm test; GitHub Actions verifică MySQL/MariaDB, browser și exporturile
 ## Actualizare direct din Git
 
 Clonează ramura main o singură dată. Activează mediul Node.js al hostingului, apoi rulează `bash scripts/update.sh` din directorul aplicației. Vezi [ghidul de actualizare cPanel](docs/DEPLOY-GIT.md). Pentru hosting fără Passenger, `--manual-restart` și Restart/Redeploy în panou. Backup SQL și JSON înaintea actualizărilor.
+
+## Cont obligatoriu și navigare web
+
+Accesul necesită autentificare; înscrierile noi se fac numai cu invitație individuală. Vezi [Conturi și navigare](docs/ACCOUNT-NAVIGATION.md).
