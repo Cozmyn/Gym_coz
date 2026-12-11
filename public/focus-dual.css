@@ -161,8 +161,19 @@
 }
 .warmup-card[aria-pressed=true] .warmup-card-mark {visibility:visible}
 .warmup-card:focus-visible {outline-offset:-3px}
-.focus[data-phase=warmup-ready] .exercise-copy {flex:0 0 auto}
-.focus[data-phase=warmup-ready] .exercise-copy h1 {font-size:clamp(18px,4.6vw,26px)}
+.focus[data-phase=warmup-ready] .exercise-copy {
+  display:flex;
+  flex:0 0 auto;
+  flex-direction:column;
+  gap:2px;
+}
+.focus[data-phase=warmup-ready] .exercise-copy #position,
+.focus[data-phase=warmup-ready] .exercise-copy .series,
+.focus[data-phase=warmup-ready] .phase-hint {display:none}
+.focus[data-phase=warmup-ready] .exercise-copy h1 {
+  margin:0;
+  font-size:clamp(18px,4.6vw,26px);
+}
 .focus[data-phase=warmup-ready] .timer-zone {
   flex:1 0 auto;
   min-height:0;
@@ -189,8 +200,9 @@
     margin:0;
   }
   .focus[data-phase=warmup-ready] .focus-footer {grid-area:4/1/5/3}
-  .warmup-card img {height:clamp(120px,26dvh,250px)}
+  .warmup-card img {height:clamp(100px,calc(34dvh - 70px),250px)}
   .warmup-card strong {min-height:40px;font-size:16px}
+  .focus[data-phase=warmup-ready] .timer-face {width:min(185px,21dvh)}
 }
 @media(min-width:600px) and (max-height:520px) {
   .focus[data-phase=warmup-ready] {
@@ -210,9 +222,11 @@
   .warmup-choice-title {font-size:16px}
   .focus[data-phase=warmup-ready] #warmupStart {min-height:46px}
 }
-@media(max-width:599px) and (max-height:700px) {
+@media(max-width:699px) and (max-height:700px) and (orientation:portrait) {
+  .focus[data-phase=warmup-ready] {gap:4px}
   .focus[data-phase=warmup-ready] .exercise-row {gap:3px}
   .warmup-card img {height:clamp(66px,13dvh,90px)}
   .warmup-card strong {min-height:28px}
-  .focus[data-phase=warmup-ready] .timer-face {width:min(140px,40vw,22dvh)}
+  .focus[data-phase=warmup-ready] .timer-face {width:min(128px,38vw,19dvh)}
+  .focus[data-phase=warmup-ready] #warmupStart {min-height:48px}
 }
