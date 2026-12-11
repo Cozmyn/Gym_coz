@@ -37,26 +37,26 @@ try{
  await context.setOffline(false);await page.waitForFunction(()=>document.querySelector('#journalSync').textContent.startsWith('Sincronizat'),{},{timeout:20000});
  assert.equal((await api('state')).state.history[0].durationSeconds,2700);
  // A suspended tab is a gap, not evidence of additional active sports time.
- await page.locator('[data-nav=home]').click();await page.locator('#quickActivity').click();await page.getByRole('button',{name:'Alergare',exact:true}).click();await view('#/sporturi','sports');
+ await page.locator('[data-nav=home]').click();await page.locator('#quickActivity').click();await page.getByRole('button',{name:'Alergare',exact:true}).click();await view('#/activitate-rapida','sports');
  await page.waitForFunction(()=>!document.querySelector('#sportStart').disabled);
- assert.equal(await page.locator('#sportGps').isChecked(),false);assert.equal(await page.locator('#sportVerificationLocation').isChecked(),false);
+ assert.equal(await page.locator('#sportGps,#sportVerificationLocation').count(),0);
  await page.locator('#sportStart').click();await page.locator('#sportLive').waitFor({state:'visible'});
  await advance(10000);const sport=await marker('sport');assert.ok(sport?.id);
  await context.setOffline(true);
  await page.waitForFunction(()=>{const u=JSON.parse(localStorage.getItem('gym-selected-v2'));return JSON.parse(localStorage.getItem('gym-session-watchdog-v1:'+u.id+':sport'))?.offlineSince!=null});
  await advance(2*hour+1000);await view('#/acasa','home');
- await page.locator('#openSports').click();await view('#/sporturi','sports');await page.locator('#sportHistoryList').getByRole('button',{name:'Detalii',exact:true}).first().click();
+ await page.locator('#openJournal').click();await view('#/jurnal','journal');await page.locator('#journalAll').click();await page.locator('#journalSportsList .journal-card').first().click();
  await page.locator('#sportDetailText').waitFor({state:'visible'});assert.match(await page.locator('#sportDetailText').innerText(),/Închis automat/);
  assert.equal(await page.locator('#sportDetailEdit').isDisabled(),true);
  await page.locator('#dialog').evaluate(d=>d.close());await context.setOffline(false);
  await page.locator('#sportSyncNow').click();await page.waitForFunction(()=>!document.querySelector('#sportSync').textContent.includes('așteptare'));
  const list=await api('sports');assert.equal(list.rows.length,1);const row=list.rows[0];assert.equal(row.id,sport.id);
  assert.equal(row.closedReason,'inactive_timeout');assert.ok(row.activeSeconds<60);
- await page.locator('#sportHistoryList').getByRole('button',{name:'Detalii',exact:true}).first().click();await page.locator('#sportDetailEdit').click();
+ await page.locator('#journalSportsList .journal-card').first().click();await page.locator('#sportDetailEdit').click();
  await page.locator('#sportEditActive').fill('20');await page.locator('#sportEditTotal').fill('25');await page.locator('#sportEditNotes').fill('Durată corectată din jurnal');await page.locator('#sportEditSave').click();
  await page.locator('#dialog').waitFor({state:'hidden'});
  const edited=await api('sports/'+row.id);assert.equal(edited.record.activeSeconds,1200);assert.equal(edited.record.totalSeconds,1500);assert.equal(edited.record.finishedAt,row.finishedAt);assert.equal(edited.record.recordedTiming.activeSeconds,row.activeSeconds);
- await page.reload();await view('#/sporturi','sports');assert.equal(await page.locator('#sportLive').isVisible(),false);assert.equal((await api('sports')).rows.length,1);
+ await page.reload();await view('#/jurnal','journal');assert.equal(await page.locator('#sportLive').isVisible(),false);assert.equal((await api('sports')).rows.length,1);
  assert.deepEqual(errors,[]);
  console.log('Offline cutoff, partial gym recovery, suspended sport closure, durable history and audited edits passed.');
 }finally{await browser.close()}

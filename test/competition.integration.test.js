@@ -9,7 +9,7 @@ import {grantAdmin,saveProfile} from '../src/profiles.js';
 import {register,writeState,readState} from '../src/repository.js';
 import {insertSport,deleteSport} from '../src/sport-repository.js';
 import {ownReport,reviewActivity} from '../src/integrity-repository.js';
-import {joinCompetition,finalizeCompetition} from '../src/competition-repository.js';
+import {createCompetition,rotateCompetitionCode,previewCompetition,joinCompetition,finalizeCompetition} from '../src/competition-repository.js';
 import {utcDate,addDays} from '../src/competition-score.js';
 import * as F from '../public/focus-engine.js';
 test('ten participants: private competition, current approvals, caps, consent, team results and final snapshot',{skip:process.env.TEST_MYSQL!=='1',timeout:120000},async t=>{
@@ -22,18 +22,30 @@ test('ten participants: private competition, current approvals, caps, consent, t
  await grantAdmin(pool,admin.p.user.email);const ac=(await call('auth/login','POST',{email:admin.p.user.email,password})).cookie;
  const now=Date.now(),date=utcDate(now),spec={title:'Synthetic 10',from:date,to:date,teams:['A','B']};
  assert.equal((await call('admin/competitions','POST',{userId:aid,competition:spec},a.cookie)).status,403);
- const created=await call('admin/competitions','POST',{userId:actor,competition:spec},ac);assert.equal(created.status,201);const id=created.p.competition.id;comps.push(id);const old=created.p.code;
- const rotate=await call('admin/competitions/'+id+'/rotate','POST',{userId:actor},ac);assert.equal(rotate.status,200);const code=rotate.p.code;assert.notEqual(code,old);
- assert.equal((await call('competitions/preview','POST',{userId:aid,code:old},a.cookie)).status,404);
- assert.equal((await call('competitions/preview','POST',{userId:aid,code},a.cookie)).p.competition.id,id);
+ // The old private records remain readable, but new enrollments and
+ // competition codes are no longer reachable through HTTP.
+ assert.equal((await call('admin/competitions','POST',{userId:actor,competition:spec},ac)).status,404);
+ const created=await createCompetition(pool,actor,spec,now),id=created.competition.id;comps.push(id);const old=created.code;
+ const rotate=await rotateCompetitionCode(pool,actor,id,now),code=rotate.code;assert.notEqual(code,old);
+ assert.equal((await call('admin/competitions/'+id+'/rotate','POST',{userId:actor},ac)).status,404);
+ assert.equal((await call('competitions/preview','POST',{userId:aid,code},a.cookie)).status,404);
+ await assert.rejects(()=>previewCompetition(pool,aid,old,now),e=>e.status===404);
+ assert.equal((await previewCompetition(pool,aid,code,now)).competition.id,id);
  const board='competitions/'+id+'/board',membership={code,alias:'P1',goalMinutes:120,team:'A',shareBody:true,accept:true};
  assert.equal((await call(board)).status,401);assert.equal((await call(board,'GET',undefined,a.cookie)).status,403);
- assert.equal((await call('competitions/join','POST',{userId:aid,membership},a.cookie)).status,403);
+ assert.equal((await call('competitions/join','POST',{userId:aid,membership},a.cookie)).status,404);
+ await assert.rejects(()=>joinCompetition(pool,aid,membership,now),e=>e.status===403);
+ const common='competitions/board?window=30';
+ assert.equal((await call(common)).status,401);
+ let initial=await call(common,'GET',undefined,a.cookie);assert.equal(initial.status,200);
+ assert.ok(initial.p.rows.some(r=>r.isMe));assert.ok(initial.p.rows.some(r=>!r.isMe));
+ assert.equal(initial.p.own.score.recorded.sessions,0);
+ assert.ok(!JSON.stringify(initial.p).includes(a.p.user.email));
  await saveProfile(pool,aid,{displayName:'Private name A',heightCm:180,shareStats:true,shareBody:true});
  await saveProfile(pool,bid,{displayName:'Private name B',shareStats:true,shareBody:true});
- assert.equal((await call('competitions/join','POST',{userId:aid,membership},a.cookie)).status,200);
- assert.equal((await call('competitions/join','POST',{userId:bid,membership},b.cookie)).status,409);
- assert.equal((await call('competitions/join','POST',{userId:bid,membership:{...membership,alias:'P2',team:'B'}},b.cookie)).status,200);
+ await joinCompetition(pool,aid,membership,now);
+ await assert.rejects(()=>joinCompetition(pool,bid,membership,now),e=>e.status===409);
+ await joinCompetition(pool,bid,{...membership,alias:'P2',team:'B'},now);
  let gymUser=null;
  for(let n=3;n<=10;n++){const user={id:randomUUID(),email:randomUUID()+'@test.invalid',hash:'not-a-login-test'};await register(pool,user);ids.push(user.id);if(n===3)gymUser=user.id;await saveProfile(pool,user.id,{displayName:'Private '+n,shareStats:true});await joinCompetition(pool,user.id,{...membership,alias:'P'+n,team:n%2?'A':'B',shareBody:false},now)}
  const w=await readState(pool,aid);w.state.measurements=[{id:'w1',date,weight:80,waist:null,chest:null,hips:null,arm:null,thigh:null,notes:''}];assert.ok(!(await writeState(pool,aid,w.revision,w.state)).conflict);
@@ -47,6 +59,10 @@ test('ten participants: private competition, current approvals, caps, consent, t
  gym.items=gym.items.slice(0,1);gym.items[0].sets=1;F.start(gym,start);F.tick(gym,start+1000);F.confirmSet(gym,{kg:40,reps:12},start+1000,'gym-set');gym.journalDate=date;
  const gs=await readState(pool,gymUser);gs.state.history=[gym];assert.ok(!(await writeState(pool,gymUser,gs.revision,gs.state)).conflict);
  const gr=await ownReport(pool,gymUser,'gym',gym.id);await reviewActivity(pool,actor,{userId:gymUser,kind:'gym',id:gym.id,decision:'approved',note:'Synthetic gym review',evidenceHash:gr.evidenceHash});
+ const shared=await call(common+'&body=1','GET',undefined,a.cookie);assert.equal(shared.status,200,JSON.stringify(shared.p));
+ assert.ok(shared.p.participantCount>=11);assert.equal(shared.p.own.score.recorded.sessions,3);assert.equal(shared.p.own.score.minutes,60);assert.equal(shared.p.own.score.sessions,2);
+ const other=shared.p.rows.find(r=>r.alias==='Private name B');assert.equal(other.score.recorded.sessions,2);assert.equal(other.score.sessions,1);assert.ok(!JSON.stringify(shared.p).includes(a.p.user.email));assert.ok(!JSON.stringify(shared.p).includes('weightKg'));
+ assert.equal((await call(common+'&discipline=run&metric=minutes','GET',undefined,a.cookie)).p.participantCount,shared.p.participantCount);
  let live=await call(board+'?body=1','GET',undefined,a.cookie);assert.equal(live.status,200,JSON.stringify(live.p));assert.equal(live.cache,'no-store');assert.equal(live.p.participantCount,10);assert.equal(live.p.rows[0].alias,'P1');assert.equal(live.p.own.score.minutes,60);assert.equal(live.p.own.score.sessions,2);assert.equal(live.p.own.score.duplicates,1);assert.ok(live.p.own.score.estimatedActiveKcal<999);assert.equal(live.p.teams.length,2);assert.equal(live.p.bodyRows.length,2);
  assert.ok(!JSON.stringify(live.p).includes(a.p.user.email));assert.ok(!JSON.stringify(live.p).includes('Private name'));assert.ok(!JSON.stringify(live.p).includes('externalKcal'));assert.ok(!JSON.stringify(live.p).includes('weightKg'));
  const distance=await call(board+'?discipline=run&metric=distanceKm&window=7','GET',undefined,a.cookie);assert.equal(distance.status,200);assert.equal(distance.p.rows[0].alias,'P1');assert.equal(distance.p.rows[0].score.disciplines.run.distanceKm,9);
@@ -68,6 +84,6 @@ test('ten participants: private competition, current approvals, caps, consent, t
  const frozen=await call(board,'GET',undefined,a.cookie);assert.equal(frozen.status,200);assert.equal(frozen.p.status,'finalized');assert.equal(frozen.p.own.score.minutes,60);
  await deleteSport(pool,aid,'a2');const unchanged=await call(board,'GET',undefined,a.cookie);assert.deepEqual(unchanged.p.own.score,frozen.p.own.score);
  assert.equal((await call('competitions/'+id+'/leave','POST',{userId:bid},b.cookie)).status,200);assert.equal((await call(board,'GET',undefined,a.cookie)).p.participantCount,9);assert.equal((await call(board,'GET',undefined,b.cookie)).status,403);
- assert.equal((await call('competitions/join','POST',{userId:bid,membership},b.cookie)).status,409);
+ await assert.rejects(()=>joinCompetition(pool,bid,membership,now),e=>e.status===409);
  const [stored]=await pool.execute('SELECT score_json FROM competition_scores WHERE competition_id=?',[id]);assert.equal(stored.length,9);assert.ok(stored.every(x=>!x.score_json.includes('weightKg')));
 });
