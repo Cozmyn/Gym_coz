@@ -3,6 +3,7 @@ import * as F from './focus-engine.js';
 import { restoreAccount, createAccountClient } from './account.js';
 import { createNavigation, observeDialogs } from './navigation.js';
 import { registerPwa } from './pwa.js';
+import { bindQuickActivity } from './quick-activity.js';
 import { createProfileUI } from './profile-ui.js';
 import { createTelemetry } from './telemetry.js';
 import { createIntegrityUI } from './integrity-ui.js';
@@ -133,6 +134,12 @@ function shown(name, route = {}) {
                   : name),
       ),
     );
+  for (const link of document.querySelectorAll('[data-route]')) {
+    const active = link.dataset.route === name;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
   if (name !== 'live') {
     releaseWake();
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
@@ -234,7 +241,7 @@ function renderHome() {
   txt('homeTransitionValue', data.standard.transition + ' s');
   $('resume').hidden = !s;
   document.querySelectorAll('[data-program]').forEach((b) => (b.disabled = !!s || !!sportStore?.active));
-  $('openSports').textContent = sportStore?.active ? '◉ Reia activitatea sportivă' : '◉ Activitate sportivă';
+  $('quickActivity').textContent = sportStore?.active ? '◉ Reia activitatea sportivă' : '＋ Activitate rapidă';
   const history = data.history.filter((w) => !w.archived).sort((a, b) => b.start - a.start);
   txt(
     'recent',
@@ -678,6 +685,7 @@ sportsUI = createSportUI({
     if (screen === 'home') renderHome();
   },
 });
+bindQuickActivity({ sports: sportsUI, hasGym: () => !!s, openGym: resumeLive, openDialog });
 bodyUI = createBodyUI({
   store: sportStore,
   account,

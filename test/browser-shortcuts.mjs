@@ -8,9 +8,7 @@ const view=async (hash,id)=>{await page.waitForURL(u=>u.hash===hash);await page.
 async function tap(id,hash,screen){
  const target=page.locator('#'+id);
  await target.scrollIntoViewIfNeeded();
- // Explicitly position the shortcut above the fixed footer, then use an actual
- // touch coordinate instead of force-click or evaluate(element.click()).
- await target.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+ // Use the actual fixed-footer link hit target without a forced click.
  const box=await target.boundingBox();assert.ok(box,id+' has no layout');
  const x=box.x+box.width/2,y=box.y+box.height/2;
  const hit=await page.evaluate(({x,y,id})=>document.elementFromPoint(x,y)?.closest('#'+id)?.id,{x,y,id});
@@ -21,6 +19,9 @@ async function tap(id,hash,screen){
 }
 try{
  const user=await createTestAccount();await page.goto(origin);await loginTestAccount(page,user);
+ assert.equal(await page.locator('#home #openSports,#home #openCompetitions').count(),0);
+ assert.equal(await page.locator('nav #openSports,nav #openCompetitions').count(),2);
+ await page.locator('#quickActivity').click();await page.getByRole('button',{name:'Alergare',exact:true}).click();await view('#/sporturi','sports');assert.equal(await page.locator('#sportType').inputValue(),'run');await page.goBack();await view('#/acasa','home');
  for(const [width,height] of [[320,600],[360,640],[411,960],[859,954],[954,411]]){
   await page.setViewportSize({width,height});
   await tap('openSports','#/sporturi','sports');

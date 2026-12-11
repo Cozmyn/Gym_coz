@@ -33,6 +33,8 @@
 </div>
 </section>
 <section id="home" hidden><p class="eyebrow">ANTRENAMENTUL TĂU</p><h1>Pregătit să începi?</h1><p class="muted" id="standardDescription"></p>
+<button id="quickActivity" type="button" class="primary full">＋ Activitate rapidă</button>
+<p id="sessionTimeoutNotice" role="status" class="menu-caption" hidden></p>
 <div class="programs"><button data-program="A"><b>Workout A</b><span>6 exerciții · 13 serii</span><em>Deschide →</em></button><button data-program="B"><b>Workout B</b><span>6 exerciții · 12 serii</span><em>Deschide →</em></button>
 <div id="customPrograms" class="custom-programs">
 </div>
@@ -42,7 +44,7 @@
 <div class="home-shortcuts"><button id="homeSettings" class="secondary">⚙ Setări standard</button><button id="homeTransition" class="secondary">⏱ Tranziție <span id="homeTransitionValue"></span></button>
 </div><p id="recent" class="panel"></p>
 <div class="home-shortcuts"><button id="openJournal" class="secondary">▦ Jurnalul meu</button><button id="openAnalytics" class="secondary">↗ Progresul meu</button>
-</div><a id="openSports" class="route-button secondary full" href="#/sporturi">◉ Activitate sportivă</a><a id="openCompetitions" class="route-button secondary full" href="#/competitii">🏆 Competiții și clasamente</a><button id="homeSpotify" class="secondary full spotify-home">♫ Conectează Spotify</button><p id="homeSpotifyStatus" class="menu-caption spotify-status" role="status"></p><button id="homeAccount" class="account-card"><span>Cont & sincronizare</span><strong id="homeAccountLabel"></strong><small id="homeSync"></small></button>
+</div><button id="homeSpotify" class="secondary full spotify-home">♫ Conectează Spotify</button><p id="homeSpotifyStatus" class="menu-caption spotify-status" role="status"></p><button id="homeAccount" class="account-card"><span>Cont & sincronizare</span><strong id="homeAccountLabel"></strong><small id="homeSync"></small></button>
 </section>
 <section id="journal" hidden>
 <div id="journalListView">
@@ -160,7 +162,7 @@
 </div><button id="sportBack" type="button" class="link-button" >← Acasă</button>
 </div><p id="sportFeedback" role="status" class="accent">
 </p>
-<div id="sportSetup" class="panel"><label>Sport<select id="sportType"></select></label><label>Tip / intensitate<select id="sportVariant"></select></label><label id="sportCustomWrap" hidden>Numele sportului<input id="sportCustom" maxlength="80"></label>
+<div id="sportSetup" class="panel"><p id="sportLocationStatus" class="menu-caption" role="status"></p><label>Sport<select id="sportType"></select></label><label>Tip / intensitate<select id="sportVariant"></select></label><label id="sportCustomWrap" hidden>Numele sportului<input id="sportCustom" maxlength="80"></label>
 <div id="sportGpsWrap"><label><input id="sportGps" type="checkbox"> Folosește GPS pentru activități outdoor</label><p class="menu-caption">Opțional. GPS înregistrează coordonate numai în timpul unei sesiuni active, când pagina este vizibilă. Traseul este privat și sincronizat în contul tău. Oprește din Setări standard sau aici. Dacă semnalul lipsește ori ecranul este blocat, introdu distanța manual.</p>
 </div>
 <div class="menu-list"><button id="sportStart" type="button" class="primary full" >Start activitate</button><button id="sportManual" type="button" class="secondary full" >Adaugă manual</button>
@@ -359,7 +361,7 @@
 </section>
 <section id="later" hidden><p class="eyebrow">ÎN DEZVOLTARE</p><h1 id="laterTitle"></h1><p class="muted">Modulul va fi integrat după aprobarea etapei Live Workout.</p>
 </section>
-<nav aria-label="Navigare"><button data-nav="home"><span>⌂</span>Acasă</button><button data-nav="live"><span>▰</span>Live</button><button data-nav="Jurnal"><span>▦</span>Jurnal</button><button data-nav="Progres"><span>↗</span>Progres</button><button data-nav="Exerciții"><span>▤</span>Exerciții</button>
+<nav aria-label="Navigare"><button data-nav="home"><span>⌂</span>Acasă</button><button data-nav="live"><span>▰</span>Live</button><button data-nav="Jurnal"><span>▦</span>Jurnal</button><button data-nav="Progres"><span>↗</span>Progres</button><button data-nav="Exerciții"><span>▤</span>Exerciții</button><a id="openSports" class="nav-link" data-route="sports" href="#/sporturi" aria-label="Activitate sportivă"><span aria-hidden="true">◉</span>Sporturi</a><a id="openCompetitions" class="nav-link" data-route="competitions" href="#/competitii" aria-label="Competiții și clasamente"><span aria-hidden="true">🏆</span>Competiții</a>
 </nav>
 </main>
 <dialog id="photoDialog">

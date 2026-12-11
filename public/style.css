@@ -43,9 +43,12 @@ input[type=checkbox]{display:inline;width:20px;min-height:20px;vertical-align:mi
 .programs span{color:var(--muted)}
 .programs em{color:var(--accent);font-style:normal}
 nav{display:flex;justify-content:space-around;position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(560px,100%);background:var(--bg);border-top:1px solid var(--border);padding:8px 6px calc(8px + env(safe-area-inset-bottom));z-index:5}
-nav button{background:none;border:0;font-size:11px;color:var(--muted);flex:1;padding:4px 1px;display:grid;justify-items:center;gap:1px}
-nav button span{font-size:21px}
+nav button,nav .nav-link{background:none;border:0;font-size:11px;color:var(--muted);flex:1;padding:4px 1px;display:grid;justify-items:center;gap:1px}
+nav button span,nav .nav-link span{font-size:21px}
+nav .nav-link{min-height:46px;min-width:0;text-decoration:none;text-align:center;align-content:center;touch-action:manipulation;cursor:pointer}
+nav .nav-link:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 nav .active{color:var(--accent)}
+@media(max-width:399px){nav button,nav .nav-link{font-size:clamp(8px,2.4vw,10px);gap:0}nav button span,nav .nav-link span{font-size:19px}}
 dialog{width:min(470px,calc(100% - 24px));max-height:88dvh;overflow:auto;border:1px solid var(--border);background:var(--card);border-radius:17px;padding:16px;color:var(--text)}
 dialog::backdrop{background:#000c}
 .menu-list{display:grid;gap:8px;margin:12px 0}

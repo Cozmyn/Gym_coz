@@ -146,9 +146,17 @@ export function createSportUI({
     renderLive,
     onSetting: (enabled) => {
       $('sportGps').checked = enabled;
+      locationStatus();
     },
   });
   const { gpsEnabled, setGpsEnabled, startGps, stopGps, requestWake } = tracker;
+  function locationStatus() {
+    const consent = telemetry?.consent();
+    const capable = ACTIVITY_MAP[$('sportType').value]?.gps;
+    $('sportLocationStatus').textContent =
+      (capable && gpsEnabled() ? 'GPS traseu: activat la Start.' : 'GPS traseu: dezactivat sau indisponibil pentru acest sport.') +
+      (consent ? ' Verificare locație: la început și final, dacă ești online.' : ' Verificare locație: dezactivată din setări.');
+  }
   function fillVariants() {
     const a = ACTIVITY_MAP[$('sportType').value];
     $('sportVariant').replaceChildren();
@@ -160,6 +168,7 @@ export function createSportUI({
     $('sportCustomWrap').hidden = a.id !== 'other';
     $('sportGpsWrap').hidden = !a.gps;
     $('sportGps').checked = gpsEnabled();
+    locationStatus();
   }
   function fillTypes() {
     const selected = $('sportType').value;
@@ -555,7 +564,12 @@ export function createSportUI({
         render();
       });
   }
-  function open() {
+  function open(activity = null) {
+    if (activity && Object.hasOwn(ACTIVITY_MAP, activity) && !store.active) {
+      $('sportType').value = activity;
+      fillVariants();
+    }
+    locationStatus();
     show('sports');
     message('');
     void store.initialize.then((ok) => {
@@ -679,5 +693,5 @@ export function createSportUI({
         .catch(() => {});
     if (ok && store.member && store.pending) void store.flush();
   });
-  return { open, navigate, render, gpsEnabled, setGpsEnabled, stopGps, showDetail };
+  return { open, navigate, render, gpsEnabled, setGpsEnabled, stopGps, showDetail, active: () => store.active };
 }
