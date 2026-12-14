@@ -69,7 +69,8 @@ export function createJournal({getHistory,getEnergyWeight=()=>null,getSports=()=
   $('journalDelete').onclick=()=>{
    if(!confirm('Ștergi definitiv acest antrenament și seriile lui? Nu va mai apărea în progres sau clasament.'))return;
    const history=getHistory(),i=history.findIndex(x=>x.id===w.id);if(i<0)return;
-   history.splice(i,1);onChange();detail=null;onRoute(null);render();notify('Antrenament șters.');
+   history.splice(i,1);if(onChange()===false){history.splice(i,0,w);onChange();notify('Ștergerea locală a eșuat.');return}
+   detail=null;onRoute(null);render();notify('Antrenament șters local.');
   };
   const container=$('journalExerciseList');container.replaceChildren();for(const group of groupSets(w)){const card=el('div','panel journal-exercise');card.append(el('strong','',group.name),el('small','muted',fmt(group.logs.reduce((a,l)=>a+l.kg*l.reps,0))+' kg volum'));const table=el('table','journal-table'),head=el('thead'),hr=el('tr');for(const v of ['Serie','kg','Rep.','Volum',''])hr.append(el('th','',v));head.append(hr);const body=el('tbody');for(const l of group.logs){const tr=el('tr');for(const v of [l.number,fmt(l.kg),l.reps,fmt(l.kg*l.reps)])tr.append(el('td','',String(v)));const td=el('td');td.append(btn('Editează',()=>editSet(w,l),'link-button accent'));tr.append(td);body.append(tr);if(l.notes||l.rir!=null||l.rpe!=null||l.pain!=null){const extra=el('tr'),cell=el('td','set-note',[l.rir!=null?'RIR '+l.rir:'',l.rpe!=null?'RPE '+l.rpe:'',l.pain!=null?'Durere '+l.pain+'/10':'',l.notes].filter(Boolean).join(' · '));cell.colSpan=5;extra.append(cell);body.append(extra)}}table.append(head,body);card.append(table);container.append(card)}if(!w.logs.length)container.append(el('p','muted','Nicio serie confirmată.'));
  }
@@ -87,5 +88,5 @@ export function createJournal({getHistory,getEnergyWeight=()=>null,getSports=()=
   if(!getHistory().some(w=>w.id===id))return false;
   detail=id;render();return true;
  }
- return {render,reset:()=>{detail=null;currentMonth();render()},open,openDay};
+ return {render,reset:()=>{detail=null;archived=false;program='all';currentMonth();render()},open,openDay};
 }

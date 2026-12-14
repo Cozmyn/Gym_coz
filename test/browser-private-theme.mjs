@@ -101,7 +101,7 @@ for(const [engine,browserType,mobile] of [['desktop',chromium,false],['mobile',w
   await page.locator('[data-program=A]').click();await page.locator('#skipWarmup').click();
   await contrast(page,focusColors,engine+' light Focus');
   await page.screenshot({path:'theme-'+engine+'-light-focus.png'});
-  await page.locator('#menu').click();await page.locator('#mFinish').click();
+  await page.locator('#menu').click();await page.locator('#mFinish').click();await page.locator('#finishSave').click();
   await page.locator('#done').waitFor({state:'visible'});await page.locator('#backHome').click();await synced(page);
   await page.locator('#headerAccount').click();
   const download=page.waitForEvent('download');await page.locator('#exportLocal').click();

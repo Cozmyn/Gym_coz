@@ -26,7 +26,7 @@ for(const [engine,browserType,mobile] of [['desktop',chromium,false],['mobile',w
   }
   async function finish(){
    await page.locator('#skipWarmup').click();await page.locator('#mainAction').click();
-   await page.locator('#menu').click();await page.locator('#mFinish').click();
+   await page.locator('#menu').click();await page.locator('#mFinish').click();await page.locator('#finishSave').click();
    await page.locator('#done').waitFor({state:'visible'});await page.locator('#backHome').click();
    await page.locator('#home').waitFor({state:'visible'});
   }

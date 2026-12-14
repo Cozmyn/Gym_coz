@@ -48,7 +48,7 @@ try{
  await page.goBack();await view('#/acasa','home');assert.ok(await page.locator('#resume').isVisible());
  await page.goForward();await view('#/live','live');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-account-v2:'+JSON.parse(localStorage.getItem('gym-selected-v2')).id)).state.session.id),sessionId);
- await page.locator('#menu').click();await page.locator('#mFinish').click();await view('#/finalizat','done');
+ await page.locator('#menu').click();await page.locator('#mFinish').click();await page.locator('#finishSave').click();await view('#/finalizat','done');
  await page.locator('#doneJournal').click();await view('#/jurnal','journal');await page.locator('.journal-card').first().click();await view('#/jurnal/'+sessionId,'journal');
  await page.goBack();await view('#/jurnal','journal');assert.equal(await page.locator('#journalDetail').isVisible(),false);
  await page.locator('#headerAccount').click();await view('#/cont','account');await page.locator('#accountLogout').click();

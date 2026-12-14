@@ -547,7 +547,7 @@ const journal = createJournal({
   getSports: () => sportStore?.rows || [],
   openSport: (id) => sportsUI?.showDetail(id),
   onRoute: (id) => navigation?.go({screen:'journal',detail:id}),
-  onChange: () => persist(),
+  onChange: () => {persist();return storageOk;},
   openDialog,
   closeDialog: () => $('dialog').close(),
   notify: (value) => {

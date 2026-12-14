@@ -42,10 +42,10 @@ try{
  await page.locator('#homeSettings').click();assert.equal(await page.locator('#pref_gps,#pref_integrity_location').count(),0);await page.locator('#dialogSave').click();
  await page.locator('#openAnalytics').click();assert.match(await page.locator('#combinedActivityKpis').innerText(),/350/);
  assert.match(await page.locator('#sportBreakdown').innerText(),/Fotbal/);
- await page.locator('#muscleMetric').selectOption('sportMinutes');await page.locator('#muscleRows [data-muscle=calves]').click();assert.match(await page.locator('#muscleDetail').innerText(),/Gambe/);assert.match(await page.locator('#muscleDetail').innerText(),/min ponderate sport/);
- await page.locator('#muscleMetric').selectOption('sportEffort');assert.match(await page.locator('#muscleScale').innerText(),/MET×min/);
+ await page.locator('#muscleMetric').selectOption('sportMinutes');await page.locator('#muscleRows [data-muscle=calves]').click();assert.match(await page.locator('#muscleDetail').innerText(),/Gambe/);assert.match(await page.locator('#muscleDetail').innerText(),/min estim\./);
+ await page.locator('[data-nav=Jurnal]').click();
  const day=await page.evaluate(async()=>{const J=await import('./journal.js');return J.localDate(Date.now())});
- await page.locator('#consistencyHeat button[data-date="'+day+'"]').click();await page.locator('#journalListView').waitFor({state:'visible'});assert.match(await page.locator('#journalSportsList').innerText(),/Fotbal/);
+ await page.locator('#journalDays button[data-date="'+day+'"]').click();await page.locator('#journalListView').waitFor({state:'visible'});assert.match(await page.locator('#journalSportsList').innerText(),/Fotbal/);
  await page.locator('[data-nav=home]').click();
  await openSport('Alergare');await page.locator('#sportStart').click();await page.locator('#sportLive').waitFor({state:'visible'});
  assert.equal(await page.locator('#sportLiveRoute,#sportGps,#sportVerificationLocation,#sportReviewClearRoute').count(),0);

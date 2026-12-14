@@ -40,7 +40,7 @@ try{
  await page.waitForFunction(()=>document.querySelector('#phase').textContent==='TRANZIȚIE');
  await page.locator('#kg').fill('45');await page.locator('#reps').fill('10');await page.locator('#save').click();
  await page.waitForFunction(()=>document.querySelector('#exercise').textContent==='Chest Supported Row');
- await page.locator('#menu').click();page.once('dialog',d=>d.accept());await page.locator('#mFinish').click();
+ await page.locator('#menu').click();await page.locator('#mFinish').click();await page.locator('#finishSave').click();
  await page.locator('#done').waitFor({state:'visible'});await page.locator('#doneJournal').click();
  assert.match(await page.locator('#journalList').innerText(),/930 kg/);
  await page.screenshot({path:'journal.png',fullPage:true});
