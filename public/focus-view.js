@@ -107,14 +107,27 @@ export function createFocusView({ getSession, getHistory, isLive }) {
   function fitFocusPhoto() {
     const live = $('live');
     live.style.removeProperty('--fit-photo-height');
+    live.style.removeProperty('--fit-timer-width');
+    delete live.dataset.fitTimer;
     if (live.hidden || live.dataset.phase === 'warmup-ready' || innerHeight < 521) return;
     const photo = $('showPhoto');
     const original = photo.getBoundingClientRect().height;
     if (!original) return;
     const row = photo.closest('.exercise-row');
-    const overflow = Math.max(0, live.scrollHeight - live.clientHeight, row.scrollHeight - row.clientHeight);
-    if (overflow > 0)
-      live.style.setProperty('--fit-photo-height', Math.max(44, Math.floor(original - overflow - 3)) + 'px');
+    // Reserve room for the action grid without sacrificing touch targets.
+    const overflow = () => Math.max(0, live.scrollHeight - live.clientHeight);
+    const timer = live.querySelector('.timer-face');
+    if (overflow() > 2 && innerWidth < 700) {
+      const width = timer.getBoundingClientRect().width;
+      const reduction = Math.min(64, overflow() + 3, Math.max(0, width - 105));
+      if (reduction > 0) {
+        live.style.setProperty('--fit-timer-width', Math.floor(width - reduction) + 'px');
+        live.dataset.fitTimer = 'true';
+      }
+    }
+    const extra = Math.max(overflow(), row.scrollHeight - row.clientHeight);
+    if (extra > 0)
+      live.style.setProperty('--fit-photo-height', Math.max(44, Math.floor(original - extra - 3)) + 'px');
   }
   // Refit on the final box size, without touching Focus styles or controls.
   window.addEventListener('resize', fitFocusPhoto);
@@ -175,7 +188,10 @@ export function createFocusView({ getSession, getHistory, isLive }) {
       renderWarmup(s);
       return;
     }
-    $('quickExerciseActions').hidden = !F.canChangeExercise(s);
+    $('quickExerciseActions').hidden = false;
+    $('quickDefer').hidden = s.phase === 'review';
+    $('quickReplace').hidden = s.phase === 'review';
+    $('quickAppend').disabled = s.items.length >= 60;
     $('warmupChoices').hidden = true;
     $('focusPhotos').hidden = false;
     $('focusPhotos').classList.remove('single-photo');
@@ -248,7 +264,7 @@ export function createFocusView({ getSession, getHistory, isLive }) {
       txt(
         'savedHint',
         s.phase === 'review'
-          ? 'Poți adăuga exerciții din meniu înainte de finalizare.'
+          ? 'Poți adăuga exerciții înainte de finalizare.'
           : p.lastOfExercise
             ? 'Următorul exercițiu pornește automat.'
             : 'Următoarea serie pornește automat.',
@@ -359,7 +375,7 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     txt(
       'phaseHint',
       s.phase === 'review'
-        ? 'Adaugă exerciții din meniu sau finalizează.'
+        ? 'Adaugă exerciții sau finalizează.'
         : s.phase === 'wait'
         ? 'Pauza a expirat. Salvează seria ca să continui.'
         : s.phase === 'ready'

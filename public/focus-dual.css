@@ -4,8 +4,6 @@
 .focus .focus-photos.single-photo{grid-template-columns:minmax(0,1fr)}
 .focus .focus-photos .photo-button{width:100%;min-width:0;min-height:44px;flex-shrink:0}
 .focus[data-phase=warmup-transition]{--phase:var(--blue)}
-.focus .work-secondary #startAfterWarmup{flex:1;min-width:0;white-space:nowrap}
-.focus[data-phase=warmup-transition] #pauseWork{flex:0 0 34%}
 .focus .exercise-copy #position{color:var(--muted)}
 .focus .exercise-copy #target,.focus .exercise-copy #last{line-height:1.2}
 @media(max-width:699px) and (min-height:521px){
@@ -274,4 +272,121 @@
 @media(min-width:700px) and (min-height:521px) {
   .focus {--pair-height:clamp(130px,35dvh,320px)}
   .focus.entry {--pair-height:clamp(110px,29dvh,265px)}
+}
+
+/* One action system across every Focus phase. Grid tracks are equal, and
+   hidden controls do not leave empty columns. The music toolbar is separate. */
+.focus {
+  --action-gap:6px;
+  --action-h:48px;
+  --pause-bg:#3b2b15;--pause-fg:#ffe0a6;--pause-border:#bc8e3f;
+  --replace-bg:#142f49;--replace-fg:#b4dbff;--replace-border:#619ed1;
+  --append-bg:#31264f;--append-fg:#e1d3ff;--append-border:#a38ad6;
+  --music-bg:#123824;--music-fg:#a0f4ba;--music-border:#478c62;
+}
+html[data-theme=light] .focus {
+  --pause-bg:#fff1d2;--pause-fg:#784200;--pause-border:#b7791e;
+  --replace-bg:#e4f0ff;--replace-fg:#17457f;--replace-border:#3675b5;
+  --append-bg:#f1e8ff;--append-fg:#5f3690;--append-border:#9566cc;
+  --music-bg:#def5e5;--music-fg:#166737;--music-border:#43825a;
+}
+.focus .focus-actions{display:grid;gap:var(--action-gap);min-width:0}
+.focus .focus-quick-actions,.focus .work-secondary,.focus .next-actions,
+.focus .quick-confirm,.focus .log-extras {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--action-gap);align-items:stretch;width:100%;margin:0;
+}
+.focus .focus-quick-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.focus .focus-quick-actions button,.focus .work-secondary button,
+.focus .next-actions button,.focus .quick-confirm button,.focus .log-extras button {
+  min-width:0;width:100%;min-height:var(--action-h);height:var(--action-h);
+  margin:0;padding:4px;font-size:clamp(11px,3.3vw,15px);line-height:1.15;
+  border-radius:10px;white-space:nowrap;display:grid;place-items:center;
+}
+.focus .quick-confirm #same,.focus .quick-confirm #save {
+  font-size:clamp(10px,3.15vw,14px);
+}
+.focus .log-extras #details {font-size:clamp(10px,3.2vw,13px)}
+.focus .work-secondary:not(:has(>button:not([hidden]))) {display:none}
+.focus :is(.focus-quick-actions,.work-secondary,.next-actions,.quick-confirm):not(:has(>button:not([hidden])~button:not([hidden])))>button:not([hidden]) {
+  grid-column:1/-1;
+}
+.focus :is(#pauseWork,#pauseWarmup,#pauseRest,#pauseConfirmed,#quickDefer) {
+  background:var(--pause-bg);color:var(--pause-fg);border:1px solid var(--pause-border);
+}
+.focus #quickReplace {
+  background:var(--replace-bg);color:var(--replace-fg);border-color:var(--replace-border);
+}
+.focus #quickAppend {
+  background:var(--append-bg);color:var(--append-fg);border-color:var(--append-border);
+}
+.focus :is(#endWork,#endWarmup,#nextSeries,#startAfterWarmup) {
+  background:var(--accent);color:var(--accent-on);border-color:var(--success-border);
+}
+.focus #details{background:var(--card);border:1px solid var(--border);color:var(--muted)}
+.focus #mainAction,.focus #warmupStart,.focus #warmupSave {
+  min-height:var(--action-h);border-radius:10px;
+}
+.focus .quick-confirm{margin-top:4px}
+.focus .log-extras{margin-top:4px}
+.focus .work-secondary{margin-top:0}
+.focus .confirmed {
+  grid-template-columns:minmax(0,1fr);justify-items:stretch;align-items:stretch;
+  gap:var(--action-gap);padding:6px;
+}
+.focus .confirmed.transition-controls{background:transparent;border:0;padding:0}
+.focus #savedInfo {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;
+  align-items:center;width:100%;text-align:left;
+}
+.focus #savedInfo strong{justify-self:start;font-size:14px}
+.focus #savedInfo span{justify-self:end;font-size:16px}
+.focus #savedInfo small{grid-column:1/-1;font-size:10px;justify-self:start}
+.focus-footer{padding-top:4px}
+.focus .focus-bottom-controls {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);
+  align-items:stretch;gap:var(--action-gap);
+}
+.focus .focus-bottom-controls #setsButton {
+  width:100%;height:var(--action-h);min-height:44px;padding:4px;
+  border-radius:10px;font-size:13px;
+}
+.focus .spotify-pair {
+  display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(44px,1fr));
+  gap:4px;align-items:center;min-width:0;
+  background:var(--music-bg);color:var(--music-fg);
+  border-radius:10px;padding-inline:4px;
+}
+.focus .spotify-label {
+  font-weight:700;font-size:clamp(10px,3.2vw,13px);text-align:center;white-space:nowrap;
+}
+.focus .spotify-pair .spotify-control {
+  display:grid;place-items:center;width:100%;min-width:44px;min-height:44px;
+  height:var(--action-h);padding:0;background:var(--music-bg);color:var(--music-fg);
+  border:1px solid var(--music-border);border-radius:9px;font-size:21px;
+}
+.focus .spotify-pair .spotify-control:disabled{opacity:.42}
+.focus-footer #next {
+  font-size:12px;font-weight:650;line-height:1.2;margin:0 0 3px;
+  display:block;overflow-wrap:anywhere;
+}
+.focus .timer-face{max-width:var(--fit-timer-width,100%)}
+.focus[data-fit-timer=true] .digits strong {
+  font-size:clamp(25px,calc(var(--fit-timer-width) * .25),76px);
+}
+.focus[data-fit-timer=true] .digits small{font-size:9px}
+.append-cards{max-height:min(51dvh,460px);overscroll-behavior:contain}
+.alternative-card[aria-pressed=true] {
+  border:2px solid var(--accent);background:var(--success-tint);color:var(--accent);
+}
+#appendSettings label{margin:6px 0}
+#appendSets{max-width:140px}
+@media(max-height:700px){
+  .focus{--action-h:44px;--action-gap:4px}
+  .focus-footer{padding-top:2px}
+  .focus .quick-confirm,.focus .log-extras{margin-top:2px}
+}
+@media(max-width:350px){
+  .focus .focus-quick-actions button,.focus .work-secondary button,.focus .next-actions button{font-size:11px}
+  .focus .spotify-pair{gap:3px;padding-inline:3px}
 }

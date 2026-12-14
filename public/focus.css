@@ -89,19 +89,6 @@ body.focus-live header,body.focus-live #status,body.focus-live #pwaUpdate,body.f
 @media(prefers-reduced-motion:reduce){*{transition:none!important}
 }
 
-/* Compact bottom row: Spotify stays together even when the preview disappears. */
-#savedInfo{display:grid;justify-items:center;gap:4px;text-align:center;width:100%}
-.confirmed.transition-controls{background:transparent;border:0;padding:0}
-.confirmed.transition-controls button{margin-top:0}
-.focus-bottom-controls{display:flex;align-items:center;justify-content:space-between;gap:4px}
-.focus-quick-actions,.spotify-pair{display:flex;align-items:center;gap:4px;min-width:0}
-.focus-quick-actions{flex:1}
-.focus-quick-actions button{flex:1;min-width:0;font-size:12px;padding:4px}
-.spotify-pair{flex:none}
-.focus-footer .spotify-pair button{width:44px;min-width:44px;padding:0}
-.focus-footer #setsButton{flex:none;padding:4px;font-size:11px}
-.focus-footer #next{display:block;font-size:12px;font-weight:650;line-height:1.25;margin:3px 0}
-@media(max-width:350px){.focus-quick-actions button{font-size:11px;padding:2px}.focus-footer #setsButton{padding:2px}}
 .alternative-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overflow:auto;max-height:min(65dvh,520px);padding:3px}
 .alternative-card{display:flex;flex-direction:column;justify-content:flex-start;align-items:center;white-space:normal;min-width:0;gap:6px;padding:6px;font-size:13px;text-align:center}
 .alternative-card img{width:100%;height:clamp(82px,18dvh,145px);object-fit:contain;background:var(--photo-bg);border-radius:8px}
