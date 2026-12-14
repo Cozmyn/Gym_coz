@@ -13,7 +13,7 @@ export function createIntegrityUI({account,openDialog,telemetry}){
   const e=r.evidence;host.append(el('p','Evenimente: '+e.eventCount+' · Start online: '+(e.liveStart?'da':'nu')+' · Final online: '+(e.liveFinish?'da':'nu'),'muted'));
   for(const f of r.flags){const p=el('div',null,'panel');p.append(el('strong',f.severity==='review'?'De analizat':'Informativ'),el('p',f.message+(f.count>1?' (×'+f.count+')':'')));host.append(p)}
   if(!r.flags.length)host.append(el('p','Nu s-au găsit semnale neobișnuite în datele disponibile.'));
-  if(r.review)host.append(el('p','Ultima decizie: '+labels[r.review.decision]+(r.review.stale?' · dovezi schimbate; nu mai este valabilă':'')+' · '+r.review.note,'menu-caption'));
+  if(r.review)host.append(el('p','Ultima decizie: '+labels[r.review.decision]+(r.review.stale&&r.review.decision!=='excluded'?' · dovezi schimbate':'')+' · '+r.review.note,'menu-caption'));
   host.append(el('p',r.eligibleForCompetition?'Eligibilă automat după sincronizare și validarea timpului.':'Exclusă explicit din clasament.','menu-caption'));
   if(admin){
    if(r.userId===me()){host.append(el('p','Propriile activități nu pot fi moderate de tine.','menu-caption'));return}

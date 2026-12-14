@@ -30,7 +30,7 @@ export function normalizeSport(r,{allowEdited=false}={}){
 export function activeMillis(s,now){return Math.max(0,(s.runningSince==null?0:Math.max(0,now-s.runningSince))+(s.accumulated??0))}
 export function elapsedSeconds(s,now){return Math.min(MAX_SECONDS,Math.floor(activeMillis(s,now)/1000))}
 export function pauseSession(s,now){if(s.runningSince!=null){s.accumulated=activeMillis(s,now);s.runningSince=null}return s}
-export function resumeSession(s,now){if(s.runningSince==null){s.runningSince=now;s.breakNext=true}return s}
+export function resumeSession(s,now){if(s.runningSince==null){s.runningSince=now}return s}
 export function sportSummary(rows){return rows.reduce((a,r)=>{a.sessions++;a.activeSeconds+=r.activeSeconds;a.totalSeconds+=r.totalSeconds;if(r.energy?.active!=null){a.estimatedActive+=r.energy.active;a.estimatedCount++}if(r.externalKind==='active'&&r.externalKcal!=null){a.declaredActive+=r.externalKcal;a.declaredCount++}return a},{sessions:0,activeSeconds:0,totalSeconds:0,estimatedActive:0,estimatedCount:0,declaredActive:0,declaredCount:0})}
 
 // Only the server constructs original timing metadata for a correction.
