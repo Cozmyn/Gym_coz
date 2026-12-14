@@ -84,6 +84,7 @@ export function createCompetitionUI({ account, show, isShown, home }) {
     $('competitionTeamList').replaceChildren();
     $('competitionBodyList').replaceChildren();
     $('competitionOwn').replaceChildren();
+    $('competitionCharts').replaceChildren(el('p','Se încarcă graficele pe 30 de zile…','muted'));
     feedback('');
     try {
       const q = new URLSearchParams({
@@ -95,14 +96,52 @@ export function createCompetitionUI({ account, show, isShown, home }) {
         p = await request('competitions/board?' + q);
       if (g !== generation || !isShown()) return;
       renderBoard(p);
+      if(window==='30')renderCharts(p);
+      else {
+        try{const monthly=await request('competitions/board?window=30&metric=points');if(g===generation&&isShown())renderCharts(monthly)}
+        catch(e){if(g===generation&&isShown())$('competitionCharts').replaceChildren(el('p','Graficele pe 30 de zile nu sunt disponibile: '+e.message,'muted'))}
+      }
     } catch (e) {
       if (g === generation && isShown()) {
         host.replaceChildren();
+        $('competitionCharts').replaceChildren();
         feedback(e.message);
       }
     } finally {
       if (g === generation) for (const id of controls) $(id).disabled = false;
     }
+  }
+  function renderCharts(p){
+    const host=$('competitionCharts');
+    host.replaceChildren(el('h2','Comparație · ultimele 30 de zile'),
+      el('p',p.range.from+' – '+p.range.to,'muted'));
+    const groups=[
+      {id:'points',title:'Puncte',unit:'pct.',get:r=>r.score.points},
+      {id:'time',title:'Timp de activitate',unit:'min',get:r=>r.score.recorded?.minutes},
+      {id:'kcal',title:'Calorii totale estimate',unit:'kcal',get:r=>r.score.recorded?.estimatedGrossKcal}
+    ];
+    for(const group of groups){
+      const section=el('section',null,'panel competition-chart');section.dataset.chart=group.id;
+      section.append(el('h3',group.title));
+      const rows=[...p.rows].sort((a,b)=>(group.get(b)??-1)-(group.get(a)??-1)||a.alias.localeCompare(b.alias));
+      const max=Math.max(1,...rows.map(r=>group.get(r)??0));
+      for(const row of rows){
+        const value=group.get(row),b=el('div',null,'competition-bar-row'),label=el('div',null,'competition-bar-label');
+        label.append(el('span',row.alias+(row.isMe?' (eu)':'')),el('strong',value==null?'—':fmt(value)+' '+group.unit));
+        const track=el('div',null,'competition-bar-track'),fill=el('div',null,'competition-bar-fill');
+        if(row.isMe)b.classList.add('competition-me');
+        if(value!=null){fill.style.width=100*value/max+'%';track.append(fill)}
+        b.append(label,track);
+        if(group.id==='kcal'){
+          const r=row.score.recorded;
+          if(r?.sessions&&r.estimatedCount<r.sessions)b.append(el('small',r.estimatedCount+' / '+r.sessions+' activități cu estimare','muted'));
+        }
+        section.append(b);
+      }
+      if(!rows.length)section.append(el('p','Niciun participant.','muted'));
+      host.append(section);
+    }
+    host.append(el('p','Timp și calorii: totaluri din jurnal, înainte de plafonul de punctare. Kcal totale estimate, fără a aduna valorile declarate; — înseamnă date insuficiente.','menu-caption'));
   }
   function renderBoard(p) {
     $('competitionBoardStatus').textContent =

@@ -26,7 +26,8 @@ try{
  assert.equal(await page.locator('#competitionJoin,#competitionAdminCreate,#competitionInviteCode').count(),0);
  const initial=await api(context,'competitions/board');assert.ok(initial.participantCount>=3);
  assert.equal(initial.own.score.recorded.sessions,0);assert.ok(initial.rows.some(r=>!r.isMe));
- assert.ok(!JSON.stringify(initial).includes(other.email));
+ assert.ok(!JSON.stringify(initial).includes(other.email));assert.ok(initial.rows.some(r=>r.alias.includes('•••@')));
+ assert.equal(await page.locator('#competitionCharts .competition-chart').count(),3);
  await page.locator('#competitionBack').click();
  await page.locator('#quickActivity').click();await page.getByRole('button',{name:'Fotbal',exact:true}).click();
  await page.waitForFunction(()=>!document.querySelector('#sportManual').disabled);await page.locator('#sportManual').click();
@@ -38,7 +39,7 @@ try{
  await page.locator('#openCompetitions').click();await page.locator('#competitionRankList .panel').first().waitFor({state:'visible'});
  board=await api(context,'competitions/board');assert.equal(board.own.score.minutes,30);assert.equal(board.own.score.sessions,1);
  await page.locator('#competitionDiscipline').selectOption('football');await page.waitForFunction(()=>!document.querySelector('#competitionMetric').disabled);
- assert.match(await page.locator('#competitionRankList').innerText(),/30 min/);
+ assert.match(await page.locator('#competitionRankList').innerText(),/30 min/);assert.match(await page.locator('#competitionCharts [data-chart=time]').innerText(),/30 min/);
  await page.locator('#competitionWindow').selectOption('7');await page.waitForFunction(()=>!document.querySelector('#competitionMetric').disabled);
  assert.match(await page.locator('#competitionRankList').innerText(),/Participant browser/);
  await page.screenshot({path:'competition-ranking.png',fullPage:true});
