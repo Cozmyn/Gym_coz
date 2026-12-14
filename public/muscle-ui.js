@@ -1,5 +1,5 @@
 import {$,fmt,element as el,button,svgElement as svg} from './ui.js';
-import {muscles,muscleReport,muscleLevel,activityCalendar} from './muscle-model.js';
+import {muscles,muscleReport,muscleLevel,activityMonths} from './muscle-model.js';
 const outline='M80 5 C65 5 61 16 62 29 Q62 43 70 49 L70 59 Q60 60 49 65 Q38 69 34 82 L29 110 Q28 122 24 134 L19 155 Q16 167 15 181 L14 190 Q14 199 21 199 Q26 205 31 196 L33 179 34 168 41 142 47 119 51 98 Q53 120 56 140 Q51 151 48 169 L48 187 Q49 213 57 239 Q56 248 53 260 Q50 278 56 293 L53 305 Q49 315 58 315 L72 315 Q77 315 74 305 L70 291 Q74 275 74 259 L76 241 79 207 80 192 81 207 84 241 86 259 Q86 275 90 291 L86 305 Q83 315 88 315 L102 315 Q111 315 107 305 L104 293 Q110 278 107 260 Q104 248 103 239 Q111 213 112 187 L112 169 Q109 151 104 140 Q107 120 109 98 L113 119 119 142 126 168 127 179 129 196 Q134 205 139 199 Q146 199 146 190 L145 181 Q144 167 141 155 L136 134 Q132 122 131 110 L126 82 Q122 69 111 65 Q100 60 90 59 L90 49 Q98 43 98 29 C99 16 95 5 80 5Z';
 const shoulder='M49 66 Q40 70 36 83 L34 92 Q39 97 46 94 L50 84 54 75Z';
 const forearm='M30 121 Q35 119 42 122 L39 142 33 166 Q29 172 23 166 L25 147Z';
@@ -63,30 +63,40 @@ export function createMuscleInsights({openDay}){
  const metric=()=>$('muscleMetric').value;
  const calendar=$('consistencyHeat'),detail=$('muscleDetail');
  function drawCalendar(){
-  const days=activityCalendar(history,sports,Date.now(),offset);
-  $('heatRange').textContent=days[0].date+' — '+days.at(-1).date;
+  const months=activityMonths(history,sports,Date.now(),offset);
+  const monthLabel=key=>new Date(key+'-01T12:00:00').toLocaleDateString('ro-RO',{month:'long',year:'numeric'});
+  const minutes=seconds=>seconds>0&&seconds<60?'sub 1 min':Math.floor(seconds/60)+' min';
+  $('heatRange').textContent=monthLabel(months.at(-1).key)+' – '+monthLabel(months[0].key);
   $('heatNext').disabled=offset===0;
-  $('heatMonths').replaceChildren();
-  for(let week=0;week<12;week++){
-   const day=days[week*7],prev=days[(week-1)*7],label=week===0||day.date.slice(0,7)!==prev.date.slice(0,7)?new Date(day.date+'T12:00:00').toLocaleDateString('ro-RO',{month:'short'}):'';
-   $('heatMonths').append(el('span',label));
-  }
+  $('heatToday').disabled=offset===0;
   calendar.replaceChildren();
-  for(const d of days){
-   const label=dateLabel(d.date)+' · '+d.count+' activități · '+Math.round(d.seconds/60)+' min';
-   const node=d.count&&!d.future?button('',()=>openDay(d.date),'heat-cell'):el('span',null,'heat-cell');
-   node.dataset.date=d.date;node.dataset.level=String(d.level);node.title=label;node.setAttribute('aria-label',label);
-   if(d.future)node.classList.add('heat-future');calendar.append(node);
+  for(const m of months){
+   const section=el('section',null,'heat-month');section.dataset.month=m.key;
+   const head=el('div',null,'heat-month-head'),title=el('h3',monthLabel(m.key));
+   head.append(title,el('span',m.activeDays+' zile active · '+minutes(m.seconds),'heat-month-total'));section.append(head);
+   const grid=el('div',null,'heat-month-grid');
+   for(const name of ['Lu','Ma','Mi','Jo','Vi','Sâ','Du'])grid.append(el('span',name,'heat-weekday'));
+   for(const d of m.cells){
+    if(!d){const empty=el('span',null,'heat-empty');empty.setAttribute('aria-hidden','true');grid.append(empty);continue}
+    const day=String(Number(d.date.slice(8))),label=dateLabel(d.date)+' · '+d.count+' activități · '+minutes(d.seconds);
+    const node=d.count&&!d.future?button(day,()=>openDay(d.date),'heat-cell'):el('span',day,'heat-cell');
+    node.dataset.date=d.date;node.dataset.level=String(d.level);node.title=label;node.setAttribute('aria-label',label);
+    if(d.future)node.classList.add('heat-future');
+    if(d.date===new Date().toLocaleDateString('sv-SE')){node.classList.add('heat-today');node.setAttribute('aria-current','date')}
+    grid.append(node);
+   }
+   section.append(grid);calendar.append(section);
   }
-  legend($('heatLegend'),heatColors,['Fără','sub 20 min','20–39','40–59','60+']);
-  const active=days.filter(d=>d.count&&!d.future),count=active.reduce((a,d)=>a+d.count,0);
-  $('heatSummary').textContent=active.length+' zile active · '+count+' activități · '+Math.round(active.reduce((a,d)=>a+d.seconds,0)/60)+' min';
+  legend($('heatLegend'),heatColors,['0 min · fără activitate','Sub 20 min · activitate','20–39 min','40–59 min','60+ min']);
+  const active=months.flatMap(m=>m.cells.filter(d=>d&&d.count&&!d.future)),count=active.reduce((a,d)=>a+d.count,0);
+  $('heatSummary').textContent=active.length+' zile active · '+count+' activități · '+minutes(active.reduce((a,d)=>a+d.seconds,0));
   const list=$('heatDayList');list.replaceChildren();
-  for(const d of [...active].reverse())list.append(button(dateLabel(d.date)+' · '+d.count+' activități · '+Math.round(d.seconds/60)+' min',()=>openDay(d.date),'heat-day-link'));
+  for(const d of [...active].sort((a,b)=>b.date.localeCompare(a.date)))list.append(button(dateLabel(d.date)+' · '+d.count+' activități · '+minutes(d.seconds),()=>openDay(d.date),'heat-day-link'));
   if(!active.length)list.append(el('small','Nicio activitate în acest interval.'));
  }
  $('heatPrev').onclick=()=>{offset++;drawCalendar()};
  $('heatNext').onclick=()=>{offset=Math.max(0,offset-1);drawCalendar()};
+ $('heatToday').onclick=()=>{offset=0;drawCalendar()};
  $('muscleMetric').onchange=drawMuscles;
  function select(id){
   selected=id;

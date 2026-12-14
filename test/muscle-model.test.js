@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../public/engine.js';
 import {ACTIVITIES} from '../public/activity-met.js';
-import {muscles,exerciseMuscles,sportMuscles,activityMuscles,muscleReport,activityCalendar,muscleLevel} from '../public/muscle-model.js';
+import {muscles,exerciseMuscles,sportMuscles,activityMuscles,muscleReport,activityCalendar,activityMonths,muscleLevel} from '../public/muscle-model.js';
 const at=Date.UTC(2026,11,14,12),date='2026-12-14';
 const workout=(logs,extra={})=>({id:'m',start:at,finished:at+3000000,journalDate:date,logs,...extra});
 const set=(exercise,kg,reps)=>({exercise,kg,reps,name:E.library.find(e=>e.id===exercise)?.name});
@@ -49,4 +49,19 @@ test('running and walking at the same duration differ in the MET effort index, n
  assert.equal(walk.sportMinutes,run.sportMinutes);assert.ok(run.sportEffort>walk.sportEffort);
  assert.equal(padel.rows.find(r=>r.id==='quads').sportMinutes,30);assert.equal(padel.rows.find(r=>r.id==='quads').sportEffort,0);
  assert.equal(padel.metCoveredMinutes,0);
+});
+
+test('complete monthly calendars align weekdays, include leap days and navigate without overlap',()=>{
+ const h=[workout([],{}),workout([],{archived:true})];
+ const months=activityMonths(h,[{date,activeSeconds:1200}],at);
+ assert.deepEqual(months.map(m=>m.key),['2026-12','2026-11','2026-10']);
+ assert.equal(months[0].cells.filter(Boolean).length,31);
+ assert.equal(months[0].cells[0],null);assert.equal(months[0].cells[1].date,'2026-12-01');
+ assert.equal(months[0].activeDays,1);assert.equal(months[0].count,2);assert.equal(months[0].seconds,4200);
+ assert.equal(months[0].cells.find(d=>d?.date===date).level,4);
+ assert.ok(months[0].cells.find(d=>d?.date==='2026-12-31').future);
+ assert.deepEqual(activityMonths(h,[],at,1).map(m=>m.key),['2026-09','2026-08','2026-07']);
+ const leap=activityMonths([],[],Date.UTC(2024,1,15,12));assert.equal(leap[0].cells.filter(Boolean).length,29);
+ const january=activityMonths([],[],Date.UTC(2026,0,15,12));assert.deepEqual(january.map(m=>m.key),['2026-01','2025-12','2025-11']);
+ for(const m of months){assert.equal(m.cells.length%7,0);assert.ok(m.cells.filter(Boolean).every(d=>d.date.startsWith(m.key)))}
 });

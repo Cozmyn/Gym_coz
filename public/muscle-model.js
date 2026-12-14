@@ -142,15 +142,39 @@ export function muscleReport(history,sports,range={}){
 }
 export const sportLabels=Object.freeze({walk:'Mers',run:'Alergare',hike:'Drumeție',nordic:'Nordic walking',bike:'Ciclism',treadmillwalk:'Bandă de mers',treadmill:'Bandă de alergare',stationary:'Bicicletă staționară',elliptical:'Eliptică',swim:'Înot',football:'Fotbal',basketball:'Baschet',tennis:'Tenis',padel:'Padel',futnet:'Tenis de picior',pingpong:'Ping-pong',badminton:'Badminton',volleyball:'Volei',handball:'Handbal',squash:'Squash',boxing:'Box',dance:'Dans aerobic',yoga:'Yoga',rowing:'Canotaj',other:'Alt sport'});
 const shift=(date,n)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
-export function activityCalendar(history,sports,now=Date.now(),offset=0){
- const today=localDate(now),endWeek=new Date(today+'T00:00:00Z');endWeek.setUTCDate(endWeek.getUTCDate()-(endWeek.getUTCDay()+6)%7);
- const first=shift(endWeek.toISOString().slice(0,10),-77-84*Math.max(0,offset)),days=new Map();
+// All date keys are local calendar dates; UTC is used only for date arithmetic.
+function activityDays(history,sports){
+ const days=new Map();
  function add(date,seconds){const d=days.get(date)||{count:0,seconds:0};d.count++;d.seconds+=Math.max(0,Number(seconds)||0);days.set(date,d)}
  for(const w of history)if(!w.archived)add(workoutDate(w),duration(w));
  for(const s of sports)add(s.date,s.activeSeconds);
- return Array.from({length:84},(_,i)=>{const date=shift(first,i),d=days.get(date)||{count:0,seconds:0},future=date>today;
-  const level=future||!d.count?0:d.seconds<1200?1:d.seconds<2400?2:d.seconds<3600?3:4;
-  return {date,...d,future,level};
+ return days;
+}
+function calendarDay(date,days,today){
+ const d=days.get(date)||{count:0,seconds:0},future=date>today;
+ const level=future||!d.count?0:d.seconds<1200?1:d.seconds<2400?2:d.seconds<3600?3:4;
+ return {date,...d,future,level};
+}
+// Retain the rolling-week helper for existing consumers.
+export function activityCalendar(history,sports,now=Date.now(),offset=0){
+ const today=localDate(now),endWeek=new Date(today+'T00:00:00Z');endWeek.setUTCDate(endWeek.getUTCDate()-(endWeek.getUTCDay()+6)%7);
+ const first=shift(endWeek.toISOString().slice(0,10),-77-84*Math.max(0,offset)),days=activityDays(history,sports);
+ return Array.from({length:84},(_,i)=>calendarDay(shift(first,i),days,today));
+}
+// Three complete months, newest first. Align day 1 to its weekday and never
+// duplicate dates from adjacent months. A page is exactly three calendar months.
+export function activityMonths(history,sports,now=Date.now(),offset=0){
+ const today=localDate(now),[year,month]=today.split('-').map(Number),days=activityDays(history,sports);
+ const page=Math.max(0,Math.floor(Number(offset)||0));
+ return Array.from({length:3},(_,i)=>{
+  const start=new Date(Date.UTC(year,month-1-page*3-i,1));
+  const next=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+1,1));
+  const key=start.toISOString().slice(0,7),count=Math.round((next-start)/86400000);
+  const cells=Array((start.getUTCDay()+6)%7).fill(null);
+  for(let n=1;n<=count;n++)cells.push(calendarDay(key+'-'+String(n).padStart(2,'0'),days,today));
+  while(cells.length%7)cells.push(null);
+  const active=cells.filter(d=>d&&d.count&&!d.future);
+  return {key,cells,activeDays:active.length,count:active.reduce((a,d)=>a+d.count,0),seconds:active.reduce((a,d)=>a+d.seconds,0)};
  });
 }
 export function muscleLevel(value,max){return value<=0||max<=0?0:Math.min(4,Math.max(1,Math.ceil(value/max*4)))}
