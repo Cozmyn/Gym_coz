@@ -23,8 +23,8 @@ function groupSets(w){const m=new Map();for(const l of w.logs){if(!m.has(l.slot)
 export function createJournal({getHistory,getEnergyWeight=()=>null,getSports=()=>[],openSport=()=>{},openIntegrity=()=>{},onRoute=()=>{},onChange,openDialog,closeDialog,notify}){
  const today=new Date();let year=today.getFullYear(),month=today.getMonth(),date=null,archived=false,all=false,program='all',detail=null;
  const nodes={month:$('journalMonth'),days:$('journalDays'),summary:$('journalSummary'),list:$('journalList'),filter:$('journalFilter'),archive:$('journalArchive'),all:$('journalAll'),detail:$('journalDetail'),listView:$('journalListView')};
- function monthMove(n){const d=new Date(year,month+n,1);year=d.getFullYear();month=d.getMonth();date=null;all=false;render()}
- $('journalPrev').onclick=()=>monthMove(-1);$('journalNext').onclick=()=>monthMove(1);$('journalToday').onclick=()=>{const d=new Date();year=d.getFullYear();month=d.getMonth();date=null;all=false;render()};
+ function currentMonth(){const d=new Date();year=d.getFullYear();month=d.getMonth();date=null;all=false}
+ $('journalToday').onclick=()=>{currentMonth();onRoute(null);render()};
  nodes.filter.onchange=()=>{program=nodes.filter.value;date=null;render()};
  nodes.archive.onclick=()=>{archived=!archived;date=null;all=archived;render()};
  nodes.all.onclick=()=>{all=!all;date=null;render()};
@@ -32,9 +32,28 @@ export function createJournal({getHistory,getEnergyWeight=()=>null,getSports=()=
  function render(){
   const history=getHistory();if(detail){const w=history.find(x=>x.id===detail);if(w){renderDetail(w);return}detail=null}
   nodes.listView.hidden=false;nodes.detail.hidden=true;nodes.month.textContent=new Date(year,month,1).toLocaleDateString('ro-RO',{month:'long',year:'numeric'});nodes.archive.textContent=archived?'← Jurnal':'Arhivate';nodes.all.textContent=all?'Doar luna':'Toate sesiunile';const choices=new Map([['all','Toate programele'],['A','Workout A'],['B','Workout B']]);for(const w of history)if(!choices.has(w.program))choices.set(w.program,w.programName||workoutTitle(w));nodes.filter.replaceChildren();for(const [id,name] of choices){const option=el('option','',name);option.value=id;nodes.filter.append(option)}if(!choices.has(program))program='all';nodes.filter.value=program;
-  const monthly=journalRows(history,{year,month,archived,program}),dayMap=new Map();for(const w of monthly){const k=workoutDate(w);dayMap.set(k,(dayMap.get(k)||0)+1)}
-  const sportRows=archived||program!=='all'?[]:getSports(),prefix=year+'-'+String(month+1).padStart(2,'0');for(const r of sportRows.filter(r=>r.date.startsWith(prefix)))dayMap.set(r.date,(dayMap.get(r.date)||0)+1);
-  nodes.days.replaceChildren();for(const cell of calendarCells(year,month)){if(!cell){nodes.days.append(el('div','calendar-empty'));continue}const b=btn(String(cell.day),()=>{date=date===cell.date?null:cell.date;all=false;render()},'calendar-day');b.classList.toggle('has-workout',dayMap.has(cell.date));b.classList.toggle('selected',cell.date===date);b.classList.toggle('today',cell.date===localDate(Date.now()));b.setAttribute('aria-label',dateLabel(cell.date)+(dayMap.has(cell.date)?' · '+dayMap.get(cell.date)+' antrenamente':''));b.setAttribute('aria-pressed',String(cell.date===date));if(dayMap.has(cell.date))b.append(el('span','calendar-dot'));nodes.days.append(b)}
+  const monthly=journalRows(history,{year,month,archived,program}),dayMap=new Map();
+  const addDay=(key,seconds)=>{const d=dayMap.get(key)||{count:0,seconds:0};d.count++;d.seconds+=Math.max(0,Number(seconds)||0);dayMap.set(key,d)};
+  for(const w of monthly)addDay(workoutDate(w),duration(w));
+  const sportRows=archived||program!=='all'?[]:getSports(),prefix=year+'-'+String(month+1).padStart(2,'0');for(const r of sportRows.filter(r=>r.date.startsWith(prefix)))addDay(r.date,r.activeSeconds);
+  $('journalToday').hidden=prefix===localDate(Date.now()).slice(0,7)&&!date&&!all;
+  $('journalMonthTotal').textContent=dayMap.size+' zile active · '+Math.floor([...dayMap.values()].reduce((sum,d)=>sum+d.seconds,0)/60)+' min';
+  nodes.days.replaceChildren();
+  for(const cell of calendarCells(year,month)){
+   if(!cell){nodes.days.append(el('div','heat-empty'));continue}
+   const d=dayMap.get(cell.date),future=cell.date>localDate(Date.now());
+   const level=!d||future?0:d.seconds<1200?1:d.seconds<2400?2:d.seconds<3600?3:4;
+   const b=btn(String(cell.day),()=>{
+    if(!archived&&program==='all'&&d){openDay(cell.date);onRoute(detail||'day-'+cell.date);return}
+    date=date===cell.date?null:cell.date;all=false;render();
+   },'calendar-day heat-cell');
+   b.dataset.date=cell.date;b.dataset.level=String(level);b.disabled=future;
+   b.classList.toggle('selected',cell.date===date);b.classList.toggle('heat-today',cell.date===localDate(Date.now()));
+   b.classList.toggle('heat-future',future);
+   b.setAttribute('aria-label',dateLabel(cell.date)+' · '+(d?d.count+' activități · '+minText(d.seconds):'Fără activitate'));
+   b.setAttribute('aria-pressed',String(cell.date===date));
+   nodes.days.append(b);
+  }
   const rows=journalRows(history,{year,month,date,archived,all,program}),m=journalSummary(rows);
   nodes.summary.replaceChildren();for(const [label,value] of [['Sesiuni',m.workouts],['Serii',m.sets],['Volum',fmt(m.volume)+' kg']]){const d=el('div','journal-kpi');d.append(el('small','',label),el('strong','',String(value)));nodes.summary.append(d)}
   $('journalListTitle').textContent=archived?'Sesiuni arhivate':date?dateLabel(date):all?'Toate antrenamentele':'Antrenamentele lunii';
@@ -47,6 +66,11 @@ export function createJournal({getHistory,getEnergyWeight=()=>null,getSports=()=
   $('journalIntegrity').hidden=!!w.archived;$('journalIntegrity').onclick=()=>openIntegrity(w.id);
   const m=E.sessionMetrics(w);$('journalDetailTotals').textContent=m.sets+' serii · '+m.reps+' rep. · '+fmt(m.volume)+' kg volum · '+energyDescription(estimateGymSession(w,getEnergyWeight(w)));
   $('journalNotes').textContent=(w.closedReason?'Închis automat după 2 ore offline sau fără aplicația activă.\n':'')+(w.notes||'Fără observații.');const warm=w.warmup;$('journalWarmup').hidden=!warm;if(warm){$('journalWarmupSummary').textContent=(F.warmupMachines[warm.machine]||warm.machine)+' · '+Math.floor((warm.elapsedSeconds??0)/60)+' min '+((warm.elapsedSeconds??0)%60)+' s · '+(warm.distanceKm==null?'Distanță nespecificată':Number(warm.distanceKm.toFixed(3)).toLocaleString('ro-RO')+' km')+(warm.confirmedAt==null?' · neconfirmată':'')};$('journalEdit').onclick=()=>editWorkout(w);$('journalArchiveOne').textContent=w.archived?'Restaurează':'Arhivează sesiunea';$('journalArchiveOne').onclick=()=>{if(!w.archived&&!confirm('Arhivezi sesiunea? Nu va fi inclusă în statistici sau progresie. O poți restaura oricând.'))return;w.archived=!w.archived;onChange();detail=null;onRoute(null);render();notify(w.archived?'Sesiune arhivată.':'Sesiune restaurată.')};
+  $('journalDelete').onclick=()=>{
+   if(!confirm('Ștergi definitiv acest antrenament și seriile lui? Nu va mai apărea în progres sau clasament.'))return;
+   const history=getHistory(),i=history.findIndex(x=>x.id===w.id);if(i<0)return;
+   history.splice(i,1);onChange();detail=null;onRoute(null);render();notify('Antrenament șters.');
+  };
   const container=$('journalExerciseList');container.replaceChildren();for(const group of groupSets(w)){const card=el('div','panel journal-exercise');card.append(el('strong','',group.name),el('small','muted',fmt(group.logs.reduce((a,l)=>a+l.kg*l.reps,0))+' kg volum'));const table=el('table','journal-table'),head=el('thead'),hr=el('tr');for(const v of ['Serie','kg','Rep.','Volum',''])hr.append(el('th','',v));head.append(hr);const body=el('tbody');for(const l of group.logs){const tr=el('tr');for(const v of [l.number,fmt(l.kg),l.reps,fmt(l.kg*l.reps)])tr.append(el('td','',String(v)));const td=el('td');td.append(btn('Editează',()=>editSet(w,l),'link-button accent'));tr.append(td);body.append(tr);if(l.notes||l.rir!=null||l.rpe!=null||l.pain!=null){const extra=el('tr'),cell=el('td','set-note',[l.rir!=null?'RIR '+l.rir:'',l.rpe!=null?'RPE '+l.rpe:'',l.pain!=null?'Durere '+l.pain+'/10':'',l.notes].filter(Boolean).join(' · '));cell.colSpan=5;extra.append(cell);body.append(extra)}}table.append(head,body);card.append(table);container.append(card)}if(!w.logs.length)container.append(el('p','muted','Nicio serie confirmată.'));
  }
  function editWorkout(w){openDialog('Editează antrenamentul','<label>Nume<input id="jwTitle" maxlength="120"></label><div class="fields"><label>Dată<input id="jwDate" type="date" required></label><label>Durată (minute)<input id="jwMinutes" type="number" step="any" min="0" max="525600" required></label></div><label>Observații<textarea id="jwNotes" maxlength="3000"></textarea></label>',()=>{updateWorkout(w,{title:$('jwTitle').value,date:$('jwDate').value,minutes:$('jwMinutes').value,notes:$('jwNotes').value});onChange();render();notify('Antrenament actualizat.')});$('jwTitle').value=workoutTitle(w);$('jwDate').value=workoutDate(w);$('jwMinutes').value=Number((duration(w)/60).toFixed(3));$('jwNotes').value=w.notes||''}
@@ -63,5 +87,5 @@ export function createJournal({getHistory,getEnergyWeight=()=>null,getSports=()=
   if(!getHistory().some(w=>w.id===id))return false;
   detail=id;render();return true;
  }
- return {render,reset:()=>{detail=null;date=null;render()},open,openDay};
+ return {render,reset:()=>{detail=null;currentMonth();render()},open,openDay};
 }
