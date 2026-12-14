@@ -27,6 +27,7 @@ test('account overrides and copies preserve user settings and optimized exercise
  const copy=P.templateFromBuiltin('A','p-copy',(()=>{let n=0;return()=>String(++n)})(),{}, {},{},true);
  assert.deepEqual(copy.items.map(e=>e.exerciseId),P.recommendedPlans.A.map(e=>e.id));
  assert.equal(copy.items.find(e=>e.exerciseId==='ex9').max,20);
+ assert.equal(P.recommendedTimers(P.exerciseById('ex43'),{}).work,40);
 });
 test('live estimate includes cardio, first setup and exact timer without changing state',()=>{
  const s=create();F.selectWarmup(s,'bike',1000);

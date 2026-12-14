@@ -49,7 +49,9 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     photoImage('exercisePhotoEnd', src(1), alt(1));
     photoImage('largePhoto', src(photoFrame), alt(photoFrame));
     txt('photoTitle', e.name);
-    txt('photoCaption', details[e.id]?.note || photoNames[e.id] || e.name);
+    txt('photoCaption', e.id === 'ex9'
+      ? 'Ridicări controlate; începe fără greutate sau cu sarcină ușoară.'
+      : details[e.id]?.note || photoNames[e.id] || e.name);
     $('prevPhoto').disabled = photoFrame === 0;
     $('nextPhoto').disabled = photoFrame === 1;
   }
@@ -216,8 +218,12 @@ export function createFocusView({ getSession, getHistory, isLive }) {
         ' s pauză',
     );
     txt('last', displayPrevious ? 'Ultima: ' + fmt(displayPrevious.kg) + ' kg × ' + displayPrevious.reps : 'Prima înregistrare');
-    if (e.id === 'ex9') $('last').title = 'Ridicări controlate; începe fără greutate sau cu sarcină ușoară.';
-    else $('last').title = '';
+    const suggestion = E.suggestion(getHistory(), e);
+    $('last').title = e.id === 'ex9'
+      ? 'Ridicări controlate; începe fără greutate sau cu sarcină ușoară.'
+      : suggestion.reason;
+    if (!p && !n && e.id !== 'ex9' && suggestion.last && suggestion.kg > suggestion.last.kg)
+      txt('last', 'Progres opțional: ' + fmt(suggestion.kg) + ' kg · fără durere, tehnică bună');
     drawPhoto(e);
     $('live').dataset.phase = s.phase;
     $('live').classList.toggle('entry', need);

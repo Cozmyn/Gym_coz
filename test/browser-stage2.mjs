@@ -15,7 +15,10 @@ try{
  await page.locator('#accountInvite').fill(await testInvitation(email));
  await page.locator('#accountSubmit').click();
  await page.locator('#home').waitFor({state:'visible'});
+ await page.waitForFunction(()=>document.querySelector('[data-program=A] span').textContent.includes('46 min'));
+ assert.match(await page.locator('[data-program=B] span').innerText(),/15 serii.*43 min/);
  await page.locator('#homeSettings').click();
+ assert.equal(await page.locator('#pref_workoutMinutes').inputValue(),'50');
  await page.locator('#std_work').fill('2');
  await page.locator('#std_rest').fill('3');
  await page.locator('#std_transition').fill('2');
@@ -25,6 +28,8 @@ try{
  await page.reload();await page.locator('#home').waitFor({state:'visible'});
  await context.setOffline(true);
  await page.locator('[data-program=A]').click();await page.locator('#skipWarmup').click();
+ assert.equal(await page.locator('#exercise').innerText(),'Romanian Deadlift');
+ assert.match(await page.locator('#workoutBudget').innerText(),/\/50 min/);
  await page.locator('#mainAction').click();
  await page.waitForFunction(()=>document.querySelector('#phase').textContent==='PAUZĂ');
  await page.waitForFunction(()=>document.querySelector('#phase').textContent==='CONFIRMĂ SERIA');

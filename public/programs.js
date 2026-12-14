@@ -39,7 +39,7 @@ export function recommendedTimers(e,standard={}){
  const body=/saltea|greutatea corpului/.test(equipment);
  const rest=heavy||barbell&&!isolation?180:core||body?90:isolation?90:120;
  const transition=heavy?150:barbell?120:dumbbell?75:core||body?45:60;
- const work=standard.work==null||standard.work===timerDefaults.work?(e.perSide?60:e.id==='ex9'?50:timerDefaults.work):standard.work;
+ const work=standard.work==null||standard.work===timerDefaults.work?(['ex5','ex10'].includes(e.id)?60:e.id==='ex9'?50:timerDefaults.work):standard.work;
  return {...timerDefaults,...standard,work,
   rest:standard.rest==null||standard.rest===timerDefaults.rest?rest:standard.rest,
   transition:standard.transition==null||standard.transition===timerDefaults.transition?transition:standard.transition};
