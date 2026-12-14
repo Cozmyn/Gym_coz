@@ -1,7 +1,7 @@
 import * as E from './engine.js';
 import * as F from './focus-engine.js';
 import { restoreAccount, createAccountClient } from './account.js';
-import { emptyState } from './state-validation.js';
+import { emptyState, loadState } from './state-validation.js';
 import { applyTheme } from './theme.js';
 import { createNavigation, observeDialogs } from './navigation.js';
 import { registerPwa } from './pwa.js';
@@ -32,30 +32,11 @@ let storageOk = true,
   bodyUI = null,
   telemetry = null,
   integrityUI = null;
-function loadState(old) {
-  const fresh = emptyState();
-  if (!old) return fresh;
-  old = structuredClone(old);
-  return {
-    ...fresh,
-    ...old,
-    prefs: { ...fresh.prefs, ...old.prefs },
-    standard: { ...F.defaults, ...old.standard },
-    configs: Object.fromEntries(
-      Object.entries(old.configs || {}).map(([k, v]) => [k, { ...F.defaults, ...v }]),
-    ),
-  };
-}
 let data = loadState(initial.state);
 applyTheme(data.prefs.theme);
 let handoff = initial.handoff,
   syncStatus = '', navigation = null, timeoutController = null;
-function restoreFocus(session) {
-  const restored = F.migrate(session, Date.now());
-  if (restored?.status === 'active') restored.manualFinish = true;
-  return restored;
-}
-let s = restoreFocus(data.session),
+let s = F.restoreFocus(data.session, data.prefs.workoutMinutes),
   screen = initial.selection ? (s && !handoff ? 'live' : 'home') : 'account',
   lastSecond = -1,
   dialogHandler = null,
@@ -303,7 +284,9 @@ async function begin(p) {
     try {
       const template = data.programs.find((x) => x.id === p);
       const locationChoice = telemetry.ask('gym');
-      s = F.create(p, Date.now(), uid(), data.standard, data.configs, template, data.exerciseSets, {smartTimers:true, manualFinish:true});
+      s = F.create(p, Date.now(), uid(), data.standard, data.configs, template, data.exerciseSets, {
+        smartTimers: true, manualFinish: true, optimized: true, targetMinutes: data.prefs.workoutMinutes ?? 50,
+      });
       F.selectWarmup(s, 'bike', Date.now());
       notify('');
       telemetry?.endpoint('gym', s.id, 'start', s.start, locationChoice, alert);
@@ -530,7 +513,7 @@ const account = createAccountClient({
   applyState: (remote, opts) => {
     data = loadState(remote);
     applyTheme(data.prefs.theme);
-    s = restoreFocus(data.session);
+    s = F.restoreFocus(data.session, data.prefs.workoutMinutes);
     handoff = opts.handoff;
     renderHome();
     if (screen === 'journal') journal.render();

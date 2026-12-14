@@ -55,6 +55,8 @@ export function bindFocusDialogs({
           .map(([k, label, min, max, step]) => field('std_' + k, label, data.standard[k], min, max, step))
           .join('') +
         '</div>' +
+        field('pref_workoutMinutes', 'Durată țintă totală (min.)', data.prefs.workoutMinutes ?? 50, 30, 120) +
+        '<p class="menu-caption">Include 10 min încălzire. Estimarea avertizează, dar nu scurtează pauzele.</p>' +
         '<label>Aspect<select id="pref_theme"><option value="dark">Întunecat</option><option value="light">Deschis · fundal alb</option></select></label>' +
         [
           ['sound', 'Semnale sonore'],
@@ -83,7 +85,12 @@ export function bindFocusDialogs({
             throw Error('Verifică valorile.');
           vals[k] = v;
         }
+        const minutes = Number($('pref_workoutMinutes').value);
+        if (!P.validWorkoutMinutes(minutes)) throw Error('Durată țintă între 30 și 120 minute.');
         data.standard = vals;
+        data.prefs.workoutMinutes = minutes;
+        const active = getSession();
+        if (active) active.targetMinutes = minutes;
         for (const k of ['sound', 'voice', 'vibrate', 'wake']) data.prefs[k] = $('pref_' + k).checked;
         data.prefs.theme = applyTheme($('pref_theme').value);
         if (!data.prefs.wake) releaseWake();

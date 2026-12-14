@@ -49,7 +49,9 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     photoImage('exercisePhotoEnd', src(1), alt(1));
     photoImage('largePhoto', src(photoFrame), alt(photoFrame));
     txt('photoTitle', e.name);
-    txt('photoCaption', details[e.id]?.note || photoNames[e.id] || e.name);
+    txt('photoCaption', e.id === 'ex9'
+      ? 'Ridicări controlate; începe fără greutate sau cu sarcină ușoară.'
+      : details[e.id]?.note || photoNames[e.id] || e.name);
     $('prevPhoto').disabled = photoFrame === 0;
     $('nextPhoto').disabled = photoFrame === 1;
   }
@@ -135,7 +137,7 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     txt('position', 'CARDIO ÎNAINTE DE FORȚĂ');
     txt('exercise', F.warmupMachines[machine]);
     txt('series', 'Încălzire');
-    txt('target', ready ? 'Atinge fotografia pentru a alege, apoi Start.' : 'Distanță introdusă la final');
+    txt('target', ready ? '10 min în ritm moderat. Alege aparatul, apoi Start.' : 'Distanță introdusă la final');
     txt('last', '');
     $('progress').style.width = '0%';
     $('warmupChoices').hidden = !ready;
@@ -216,6 +218,12 @@ export function createFocusView({ getSession, getHistory, isLive }) {
         ' s pauză',
     );
     txt('last', displayPrevious ? 'Ultima: ' + fmt(displayPrevious.kg) + ' kg × ' + displayPrevious.reps : 'Prima înregistrare');
+    const suggestion = E.suggestion(getHistory(), e);
+    $('last').title = e.id === 'ex9'
+      ? 'Ridicări controlate; începe fără greutate sau cu sarcină ușoară.'
+      : suggestion.reason;
+    if (!p && !n && e.id !== 'ex9' && suggestion.last && suggestion.kg > suggestion.last.kg)
+      txt('last', 'Progres opțional: ' + fmt(suggestion.kg) + ' kg · fără durere, tehnică bună');
     drawPhoto(e);
     $('live').dataset.phase = s.phase;
     $('live').classList.toggle('entry', need);
@@ -253,9 +261,22 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     $('next').hidden = !next;
     $('next').title = $('next').textContent;
   }
+  function drawBudget(s, now) {
+    const budget = F.timeBudget(s, now);
+    const finish = new Date(budget.finishAt).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+    const text = '~' + Math.ceil(budget.total / 60) + '/' + budget.target / 60 + ' min · ~' + finish +
+      (budget.over ? ' ⚠' : '');
+    const node = $('workoutBudget');
+    if (node.textContent !== text) node.textContent = text;
+    node.classList.toggle('danger', budget.over);
+    node.title = budget.over
+      ? 'Durata estimată depășește ținta. Nu scurta pauzele necesare.'
+      : 'Final estimat, inclusiv încălzirea.';
+  }
   function drawClock() {
     const s = getSession();
     if (!s || s.phase === 'complete') return;
+    drawBudget(s, Date.now());
     if (['warmup-ready', 'warmup', 'warmup-log'].includes(s.phase)) {
       const t = s.clock,
         w = s.warmup,
