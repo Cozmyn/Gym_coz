@@ -44,3 +44,25 @@ export function correctSport(record,patch){
  if(Object.hasOwn(patch,'distanceKm')&&patch.distanceKm!==record.distanceKm)r.distanceSource=patch.distanceKm==null?'none':'manual';
  return normalizeSport(r,{allowEdited:true});
 }
+
+// Legacy compatibility: normalize old submissions, then drop every coordinate.
+export function withoutLocation(r){
+ if(!r)return r;
+ const {route,gpsStatus,gpsMetrics,gpsRequested,gpsPending,gpsDenied,gpsGap,breakNext,...clean}=r;
+ if(clean.distanceSource==='gps')clean.distanceSource=clean.distanceKm==null?'none':'manual';
+ return clean;
+}
+export function normalizeSportPrivate(r,options={}){return withoutLocation(normalizeSport(r,options))}
+export function privateActive(s){
+ if(!s)return s;
+ const clean=withoutLocation(s);
+ if(clean.distanceKm==null&&Array.isArray(s.route)&&s.route.length>=2&&ACTIVITY_MAP[s.activity]){
+  const km=routeMetrics(s.route,ACTIVITY_MAP[s.activity].maxKmh).distanceKm;
+  if(km>0)clean.distanceKm=km;
+ }
+ return clean;
+}
+export function privateSportCache(state){
+ return {...state,active:privateActive(state.active),rows:(state.rows||[]).map(withoutLocation),
+  pending:(state.pending||[]).map(p=>p.kind==='put'?{...p,record:withoutLocation(p.record),summary:withoutLocation(p.summary)}:p),routes:{}};
+}

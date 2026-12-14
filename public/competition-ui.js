@@ -46,11 +46,11 @@ export function createCompetitionUI({ account, show, isShown, home }) {
     const options = discipline
       ? [
           ['minutes', 'Minute creditate'],
-          ['sessions', 'Activități aprobate'],
+          ['sessions', 'Activități creditate'],
         ]
       : [
           ['points', 'Punctaj general'],
-          ['sessions', 'Activități aprobate'],
+          ['sessions', 'Activități creditate'],
           ['activeDays', 'Zile active'],
           ['minutes', 'Minute creditate'],
           ['estimatedActiveKcal', 'Kcal active estimate'],
@@ -183,7 +183,7 @@ export function createCompetitionUI({ account, show, isShown, home }) {
           'p',
           'În perioada selectată: ' +
             p.own.unapproved +
-            ' activități fără aprobare valabilă · ' +
+            ' activități excluse explicit · ' +
             p.own.noTiming +
             ' fără timp eligibil. În interval: ' +
             s.duplicates +

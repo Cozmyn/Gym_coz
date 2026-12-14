@@ -1,6 +1,5 @@
 import {digest} from './security.js';
 import {ACTIVITY_MAP} from '../public/activity-met.js';
-import {metres} from '../public/gps.js';
 export const RULE_VERSION='integrity-v1';
 export const LOCATION_TTL=30*86400000,EVENT_TTL=90*86400000;
 export const KINDS=new Set(['gym','sport']);
@@ -29,7 +28,7 @@ const overlapSeconds=(a,b)=>a&&b?Math.max(0,Math.min(a.end,b.end)-Math.max(a.sta
 export function assess({kind,record:r,events=[],locations=[],others=[],revision=null,now=Date.now()}){
  const flags=new Map(),add=(code,severity,message,count=1)=>{const prev=flags.get(code);flags.set(code,{code,severity,message,count:count+(prev?.count||0)})};
  const span=interval(kind,r),elapsed=span?(span.end-span.start)/1000:null,active=kind==='sport'?r.activeSeconds:null;
- if(r.recordedTiming)add('corrected_sport_time','review','Durata sportivă a fost corectată în jurnal; intervalul GPS și marcajele originale rămân neschimbate.');
+ if(r.recordedTiming)add('corrected_sport_time','review','Durata sportivă a fost corectată în jurnal; marcajele originale rămân neschimbate.');
  if(r.closedReason)add('auto_closed','review','Sesiune închisă automat după două ore offline sau fără activitate a aplicației. Verifică durata.');
  if(kind==='gym'&&elapsed!=null&&finite(r.durationSeconds)&&Math.abs(r.durationSeconds-elapsed)>Math.max(60,elapsed*.2))add('journal_duration','review','Durata editată în jurnal diferă de intervalul cronologic.');
  if(!span&&!(kind==='sport'&&r.source==='manual'))add('missing_interval','info','Intervalul real de timp lipsește.');
@@ -72,11 +71,8 @@ export function assess({kind,record:r,events=[],locations=[],others=[],revision=
   if(!logs.length&&!r.warmup)add('empty_workout','info','Sesiune fără serii și fără încălzire.');
  }else{
   if(r.externalKcal!=null)add('external_kcal','info','Caloriile provin dintr-o valoare declarată; nu sunt măsurate de GYM.');
-  if(r.gpsStatus==='partial'||r.gpsStatus==='unavailable')add('gps_partial','info','GPS parțial sau indisponibil; distanța poate fi completată manual.');
   const limit=ACTIVITY_MAP[r.activity]?.maxKmh;
   if(r.distanceKm!=null&&active>0&&limit&&r.distanceKm*3600/active>limit)add('speed','review','Viteza medie este neobișnuită pentru disciplina aleasă.');
-  if(r.gpsMetrics?.rejected>0)add('gps_jump','review','Există segmente GPS cu salturi neobișnuite.');
-  if(r.distanceSource==='gps'&&r.gpsMetrics?.coveredSeconds<active*.8)add('gps_coverage','info','GPS acoperă sub 80% din durata activă.');
   if(r.externalKcal!=null&&active>0&&r.externalKcal/(active/3600)>2500)add('kcal_rate','review','Valoare calorică declarată neobișnuit de mare pe oră.');
   if(r.source==='timer'&&matchingStart&&matchingFinish){
    let last=matchingStart.at,running=true,total=0;
@@ -89,9 +85,7 @@ export function assess({kind,record:r,events=[],locations=[],others=[],revision=
    if(Math.abs(total/1000-active)>Math.max(15,active*.1))add('timer_mismatch','review','Durata activă nu corespunde evenimentelor de pauză/reluare disponibile.');
   }
  }
- const loc=locations.filter(l=>now-l.receivedAt<LOCATION_TTL),ls=loc.find(l=>l.endpoint==='start'),lf=loc.find(l=>l.endpoint==='finish');
- if(ls&&lf&&kind==='gym'&&metres(ls,lf)>Math.max(1000,ls.accuracy+lf.accuracy+400))add('gym_location_change','review','Pozițiile aproximative de la început și final diferă semnificativ.');
- if(ls&&lf&&kind==='sport'&&span&&ACTIVITY_MAP[r.activity]?.gps&&metres(ls,lf)/1000*3600/(elapsed||1)>ACTIVITY_MAP[r.activity].maxKmh*1.3)add('endpoint_speed','review','Deplasarea minimă dintre punctele de început/final este neobișnuită.');
+ const loc=[];
  const reasons=[...flags.values()],live=!!(matchingStart&&matchingFinish),needsReview=reasons.some(f=>f.severity==='review'),coverage=kind==='gym'?(r.logs||[]).every(l=>events.some(e=>e.type==='set'&&e.data?.setId===l.id&&timely(e))):true;
  // Never call a browser event proof of physical effort. Human approval is separate.
  return {version:RULE_VERSION,status:needsReview?'needs_review':live&&coverage?'recorded':'unverified',flags:reasons,evidence:{eventCount:events.length,liveStart:!!matchingStart,liveFinish:!!matchingFinish,locationCount:loc.length,sessionCount:new Set(events.map(e=>e.sessionTag)).size},elapsedSeconds:elapsed};

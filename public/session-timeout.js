@@ -1,6 +1,6 @@
 import * as F from './focus-engine.js';
 import { isSelectedAccount } from './account-request.js';
-import { elapsedSeconds, MAX_SECONDS, normalizeSport } from './sport-model.js';
+import { elapsedSeconds, MAX_SECONDS, normalizeSportPrivate, privateActive } from './sport-model.js';
 import { localDate } from './journal.js';
 
 export const OFFLINE_LIMIT = 2 * 60 * 60 * 1000;
@@ -85,17 +85,16 @@ export function closeGymPartial(session, at, reason = null, now = Date.now()) {
 export function closeSportRecord(session, at, reason, now = Date.now()) {
   const end = Math.min(session.start + MAX_SECONDS * 1000,
     session.finishedAt ?? observedEnd(at, session.start,
-      [session.runningSince, session.route?.at(-1)?.t], now));
-  const route = (session.route || []).filter(p => p.t <= end + 1000);
+      [session.runningSince], now));
+  const clean = privateActive({...session,route:(session.route||[]).filter(p=>p.t<=end+1000)});
   const seconds = elapsedSeconds(session, end);
   // A paused or just-started session can have zero active seconds. Preserve
   // it as an interrupted record, not a fictional second of exercise.
-  return normalizeSport({
+  return normalizeSportPrivate({
     id:session.id, activity:session.activity, variant:session.variant, customName:session.customName,
     source:'timer', date:localDate(session.start), startedAt:session.start, finishedAt:end,
     activeSeconds:seconds, totalSeconds:Math.max(seconds,Math.round((end-session.start)/1000)),
-    distanceSource:route.length >= 2 ? 'gps' : 'none', route,
-    gpsStatus:session.gpsRequested ? 'partial' : 'off', closedReason:reason,
+    distanceKm:clean.distanceKm??null,distanceSource:clean.distanceKm==null?'none':'manual',closedReason:reason,
   });
 }
 

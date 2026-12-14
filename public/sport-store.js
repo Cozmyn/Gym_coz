@@ -1,5 +1,5 @@
 import {createAccountRequest,isSelectedAccount} from './account-request.js';
-import {normalizeSport} from './sport-model.js';
+import {normalizeSportPrivate,privateSportCache,privateActive} from './sport-model.js';
 import {estimateSport,weightAt} from './energy.js';
 const DB='gym-sports-v1',TABLE='scopes',MAX_HISTORY=2000,MAX_PENDING=300;
 const fresh=()=>({revision:0,active:null,rows:[],pending:[],routes:{},composition:[],truncated:false});
@@ -16,7 +16,7 @@ export function createSportStore({account,getMeasurements,onChange=()=>{},onErro
  const error=e=>{lastError=e?.message||String(e);onError(lastError);return e};
  const selectionMatches=()=>member&&isSelectedAccount(userId);
  const assertScope=()=>{if(!scope||!selectionMatches()||blocked)throw Error('Contul sau fila activă s-a schimbat. Reîncarcă pagina.')};
- const initialize=(async()=>{if(!scope)return false;try{db=await openDb();state=await read(db,scope);ready=true;notify();return true}catch(e){error(e);return false}})();
+ const initialize=(async()=>{if(!scope)return false;try{db=await openDb();state=await read(db,scope);const cleaned=privateSportCache(state);if(JSON.stringify(cleaned)!==JSON.stringify(state)){cleaned.revision=state.revision+1;await write(db,scope,state.revision,cleaned);state=cleaned}ready=true;notify();return true}catch(e){error(e);return false}})();
  async function mutate(fn){
   const task=chain.then(async()=>{if(!await initialize||!db)throw Error('Stocarea locală a activităților nu este disponibilă.');assertScope();const next=clone(state);fn(next);next.revision=state.revision+1;try{await write(db,scope,state.revision,next)}catch(e){if(String(e.message).includes('altă filă'))blocked=true;throw e}state=next;lastError='';notify();return next});
   chain=task.catch(()=>{});return task.catch(e=>{throw error(e)});
@@ -24,11 +24,11 @@ export function createSportStore({account,getMeasurements,onChange=()=>{},onErro
  const transport=createAccountRequest(account,{timeout:15000});
  async function request(path,method='GET',body){assertScope();return transport(path,method,body)}
  function summary(record){const {route,...rest}=record;return {...rest,energy:estimateSport(record,weightAt(getMeasurements(),record.date)),verification:'unverified'}}
- async function setActive(value){await mutate(n=>{n.active=clone(value)})}
+ async function setActive(value){await mutate(n=>{n.active=clone(privateActive(value))})}
  async function patchActive(id,fn){await mutate(n=>{if(n.active?.id===id)fn(n.active)})}
  async function save(record){
-  const clean=normalizeSport(record),row=summary(clean);
-  await mutate(n=>{if(n.rows.some(r=>r.id===row.id)||n.pending.some(p=>p.record?.id===row.id))throw Error('Activitatea este deja salvată.');if(member&&n.pending.length>=MAX_PENDING)throw Error('Prea multe activități nesincronizate. Conectează-te și sincronizează.');if(!member&&n.rows.length>=MAX_HISTORY)throw Error('Limita istoricului local. Exportă și șterge activități vechi.');n.rows=[row,...n.rows].sort(dateSort);if(member){n.pending.push({kind:'put',record:clean,summary:row})}else n.routes[row.id]=clean.route;if(n.active?.id===clean.id)n.active=null});
+  const clean=normalizeSportPrivate(record),row=summary(clean);
+  await mutate(n=>{if(n.rows.some(r=>r.id===row.id)||n.pending.some(p=>p.record?.id===row.id))throw Error('Activitatea este deja salvată.');if(member&&n.pending.length>=MAX_PENDING)throw Error('Prea multe activități nesincronizate. Conectează-te și sincronizează.');if(!member&&n.rows.length>=MAX_HISTORY)throw Error('Limita istoricului local. Exportă și șterge activități vechi.');n.rows=[row,...n.rows].sort(dateSort);if(member){n.pending.push({kind:'put',record:clean,summary:row})}if(n.active?.id===clean.id)n.active=null});
   if(member)void flush();return row;
  }
  async function remove(id){
@@ -51,9 +51,9 @@ export function createSportStore({account,getMeasurements,onChange=()=>{},onErro
  }
  async function detail(id){
   if(!await initialize)throw Error('Stocare indisponibilă.');assertScope();const row=state.rows.find(r=>r.id===id);if(!row)throw Error('Activitatea nu există.');
-  const pending=state.pending.find(p=>p.kind==='put'&&p.record.id===id);if(pending)return {...row,route:pending.record.route};
-  if(!member)return {...row,route:state.routes[id]||[]};
-  if(!navigator.onLine)return {...row,route:[],offlineDetail:true};
+  const pending=state.pending.find(p=>p.kind==='put'&&p.record.id===id);if(pending)return {...row};
+  if(!member)return {...row};
+  if(!navigator.onLine)return {...row,offlineDetail:true};
   return (await request('sports/'+encodeURIComponent(id))).record;
  }
  async function edit(id,expected,patch){
@@ -68,6 +68,6 @@ export function createSportStore({account,getMeasurements,onChange=()=>{},onErro
  async function removeComposition(date){if(member)await request('composition','DELETE',{date});await mutate(n=>{n.composition=n.composition.filter(r=>r.date!==date)})}
  async function prepareLogout(){if(!scope||!member)return true;if(!await initialize)return false;if(state.active)return false;return await flush()}
  async function clearCache(){if(!db||!member)return;await mutate(n=>{n.active=null;n.rows=[];n.pending=[];n.routes={};n.composition=[];n.truncated=false})}
- function localExport(){return {schemaVersion:1,scope,activities:clone(state.rows),pending:clone(state.pending),localRoutes:clone(state.routes),active:clone(state.active),composition:clone(state.composition),note:'Traseele deja sincronizate sunt în backupul SQL; exportul local nu le descarcă.'}}
+ function localExport(){return {schemaVersion:1,scope,activities:clone(state.rows),pending:clone(state.pending),active:clone(state.active),composition:clone(state.composition),note:'Export fără coordonate; distanțele numerice sunt păstrate.'}}
  return {initialize,member,scope,setActive,patchActive,save,remove,flush,refresh,detail,edit,loadComposition,saveComposition,removeComposition,prepareLogout,clearCache,localExport,get ready(){return ready},get active(){return state.active},get rows(){return state.rows},get composition(){return state.composition},get pending(){return state.pending.length},get truncated(){return state.truncated},get blocked(){return blocked},get error(){return lastError}};
 }
