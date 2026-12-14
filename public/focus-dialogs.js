@@ -1,7 +1,8 @@
 import * as E from './engine.js';
 import * as F from './focus-engine.js';
 import * as P from './programs.js';
-import { details } from './catalog.js';
+import { details, photoPath } from './catalog.js';
+import { exerciseMuscles } from './muscle-model.js';
 import { estimateGymSession, weightForEstimate, energyDescription } from './energy.js';
 import { localDate } from './journal.js';
 import { $, txt, fmt } from './ui.js';
@@ -24,6 +25,7 @@ export function bindFocusDialogs({
   spotifySettings,
   returnHome,
   finish,
+  discard,
 }) {
   const field = (id, label, v, min, max, step = 1) =>
     '<label>' +
@@ -270,17 +272,58 @@ export function bindFocusDialogs({
     const s = getSession();
     if (!F.canChangeExercise(s)) return;
     const original = s.items[F.displayIndex(s)], slot = original.key, session = s.id;
-    openDialog(
-      'Înlocuiește exercițiul',
-      '<p class="menu-caption">Alternativele recomandate sunt primele. Seriile confirmate rămân; greutatea vine din istoricul exercițiului ales.</p><label>Alternativă<select id="alternative">' +
-        exerciseOptions(original) + '</select></label>',
-      () => {
-        const s = getSession(), data = getData();
-        if (!s || s.id !== session || s.items[F.displayIndex(s)].key !== slot) throw Error('Exercițiul s-a schimbat.');
-        F.replace(s, E.library.find(e => e.id === $('alternative').value), Date.now(), data.standard, data.history);
-        persist();
-      },
-    );
+    const listed = details[original.id]?.alternatives || [];
+    const primary = exerciseMuscles[original.id]?.primary || [];
+    const overlap = e => (exerciseMuscles[e.id]?.primary || []).filter(m => primary.includes(m)).length;
+    const different = e => details[e.id]?.equipment !== details[original.id]?.equipment;
+    const options = E.library.filter(e => e.id !== original.id && (listed.includes(e.id) || overlap(e)))
+      .sort((a,b) => Number(listed.includes(b.id))-Number(listed.includes(a.id)) ||
+        Number(different(b))-Number(different(a)) || overlap(b)-overlap(a));
+    openDialog('Înlocuiește exercițiul','<div id="alternativeCards" class="alternative-cards" role="group" aria-label="Alternative recomandate"></div>');
+    const cards = $('alternativeCards');
+    for (const e of options) {
+      const card = document.createElement('button'), image = document.createElement('img'), title = document.createElement('strong');
+      card.type='button';card.className='alternative-card';card.dataset.exercise=e.id;
+      image.src=photoPath(e.id,0);image.alt='';image.loading='lazy';title.textContent=e.name;
+      card.append(image,title);
+      card.onclick=()=>{
+        const active=getSession();
+        if (!active || active.id!==session || !F.canChangeExercise(active) || active.items[F.displayIndex(active)].key!==slot) {
+          txt('dialogError','Exercițiul s-a schimbat. Închide și redeschide alternativele.');return;
+        }
+        $('dialog').close();
+        act(()=>F.replace(active,e,Date.now(),getData().standard,getData().history));
+      };
+      cards.append(card);
+    }
+    if (!options.length) cards.textContent='Nu există o alternativă potrivită în bibliotecă.';
+  }
+  function deferCurrent(){
+    const active=getSession();
+    if (!F.canDefer(active)) return;
+    if (!confirm('Muți exercițiul la final? Seriile confirmate rămân.')) return;
+    if ($('dialog').open) $('dialog').close();
+    act(()=>{F.deferExercise(active,Date.now());getTelemetry()?.event('gym',active.id,'skip');notify('Exercițiu mutat la final.');});
+  }
+  function askFinish(){
+    const s=getSession();if(!s)return;const id=s.id;
+    openDialog('Închei antrenamentul?',
+      '<p class="menu-caption">'+(F.needsConfirmation(s)?'Seria neconfirmată nu va fi salvată. ':'')+
+      'Poți salva seriile confirmate sau renunța la această sesiune.</p><div class="menu-list">'+
+      '<button id="finishSave" type="button" class="primary">Încheie și salvează</button>'+
+      '<button id="finishContinue" type="button" class="secondary">Continuă antrenamentul</button>'+
+      '<button id="finishDiscard" type="button" class="danger">Încheie fără salvare</button></div>');
+    $('finishSave').onclick=()=>{
+      const active=getSession();if(!active||active.id!==id)return;
+      $('dialog').close();
+      if(active.phase==='review')act(()=>F.startNextNow(active,Date.now(),getData().history));
+      else finish(true);
+    };
+    $('finishContinue').onclick=()=>$('dialog').close();
+    $('finishDiscard').onclick=()=>{
+      if(getSession()?.id!==id||!confirm('Ștergi această sesiune nesalvată? Seriile din ea se vor pierde.'))return;
+      $('dialog').close();discard();
+    };
   }
   function appendExercise() {
     const s = getSession(); if (!s) return;
@@ -313,11 +356,7 @@ export function bindFocusDialogs({
     $('mAppend').onclick = appendExercise;
     $('mAppend').disabled = s.items.length >= 60;
     $('mDefer').disabled = !F.canDefer(s);
-    $('mDefer').onclick = () => {
-      if (!confirm('Muți exercițiul la final? Seriile confirmate rămân.')) return;
-      $('dialog').close();
-      act(() => {const active = getSession(); F.deferExercise(active, Date.now()); getTelemetry()?.event('gym', active.id, 'skip'); notify('Exercițiu mutat la final.');});
-    };
+    $('mDefer').onclick = deferCurrent;
     for (const [id, n] of [
       ['mMinus', -15],
       ['mPlus', 15],
@@ -366,21 +405,10 @@ export function bindFocusDialogs({
       $('dialog').close();
       returnHome();
     };
-    $('mFinish').onclick = () => {
-      const s = getSession();
-      if (!s) return;
-      if (s.phase === 'review') { $('dialog').close(); act(() => F.startNextNow(getSession(), Date.now(), getData().history)); return; }
-      if (
-        confirm(
-          F.needsConfirmation(s)
-            ? 'Seria neconfirmată nu va fi salvată. Închei sesiunea parțial?'
-            : 'Închei sesiunea ca parțială?',
-        )
-      ) {
-        $('dialog').close();
-        finish(true);
-      }
-    };
+    $('mFinish').onclick = askFinish;
   }
   $('menu').onclick = showMenu;
+  $('quickDefer').onclick = deferCurrent;
+  $('quickReplace').onclick = replaceExercise;
+  return {askFinish};
 }

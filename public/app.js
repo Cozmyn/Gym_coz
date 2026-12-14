@@ -362,7 +362,7 @@ document.querySelectorAll('[data-nav]').forEach(
 $('mainAction').onclick = () =>
   act(() => {
     notify('');
-    if (s.phase === 'review') F.startNextNow(s, Date.now(), data.history);
+    if (s.phase === 'review') finishDialog.askFinish();
     else F.start(s, Date.now(), data.history);
   });
 $('warmupStart').onclick = () =>
@@ -405,11 +405,13 @@ $('warmupLog').onsubmit = (ev) => {
     notify('✓ Încălzire salvată');
   });
 };
-$('nextSeries').onclick = () =>
+$('nextSeries').onclick = () => {
+  if (s?.phase === 'review') return finishDialog.askFinish();
   act(() => {
     F.startNextNow(s, Date.now(), data.history);
     notify('');
   });
+};
 $('startAfterWarmup').onclick = () => act(() => F.startNextNow(s, Date.now(), data.history));
 $('endWork').onclick = () =>
   act(() => {
@@ -573,7 +575,6 @@ $('openPrograms').onclick = () => libraryUI.openPrograms();
 $('openLibrary').onclick = () => libraryUI.showLibrary();
 const analyticsUI = createAnalyticsUI({
   onRoute: (tab) => navigation?.go({screen:'analytics',detail:tab}),
-  openDay: d => { shown('journal', {detail:'day-'+d}); journal.openDay(d); },
   getData: () => data,
   getSports: () => sportStore?.rows || [],
   getComposition: () => sportStore?.composition || [],
@@ -694,7 +695,7 @@ function openAccount() {
   accountUI.open();
 }
 const renderAccount = accountUI.render;
-bindFocusDialogs({
+const finishDialog = bindFocusDialogs({
   getSession: () => s,
   getTelemetry: () => telemetry,
   uid,
@@ -710,6 +711,18 @@ bindFocusDialogs({
   spotifySettings,
   returnHome,
   finish,
+  discard: () => {
+    if (!s || handoff) return;
+    const old = s;
+    s = null;
+    persist();
+    if (!storageOk) { s = old; persist(); notify('Sesiunea a fost păstrată.', true); return; }
+    account.markHandoffDone();
+    timeoutController?.forget('gym');
+    releaseWake();
+    shown('home');
+    renderHome();
+  },
 });
 timeoutController = createTimeoutController({
   account,

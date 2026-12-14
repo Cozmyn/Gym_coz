@@ -149,7 +149,7 @@
 <div class="row log-extras"><button id="details" type="button" class="link-button">RIR · durere · note</button><button id="pauseRest" type="button" class="link-button">Pauză timer</button>
 </div>
 </form>
-<div id="confirmed" class="confirmed" hidden><strong class="accent">✓ Serie salvată</strong><span id="savedValues"></span><small id="savedHint">Următoarea serie începe automat.</small>
+<div id="confirmed" class="confirmed" hidden><div id="savedInfo"><strong class="accent">✓ Serie salvată</strong><span id="savedValues"></span><small id="savedHint">Următoarea serie începe automat.</small></div>
 <div class="row next-actions"><button id="pauseConfirmed" class="secondary">Pauză timer</button><button id="nextSeries" type="button" class="secondary">▶ Seria următoare</button>
 </div>
 </div>
@@ -164,7 +164,7 @@
 </form>
 </div>
 <footer class="focus-footer">
-<div class="row"><span id="next"></span><button id="spotifyControl" type="button" class="icon spotify-control" aria-label="Spotify" title="Spotify">♫</button><button id="spotifyNext" type="button" class="icon spotify-control" aria-label="Următoarea melodie Spotify" title="Următoarea melodie" disabled><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.5v13L16 12z"/><rect x="17" y="5" width="2.5" height="14" rx="1"/></svg></button><button id="setsButton" class="link-button">Serii ▤</button>
+<span id="next" hidden></span><div class="focus-bottom-controls"><div id="quickExerciseActions" class="focus-quick-actions" hidden><button id="quickDefer" type="button" class="secondary">Amână</button><button id="quickReplace" type="button" class="secondary">Înlocuiește</button></div><div class="spotify-pair"><button id="spotifyControl" type="button" class="icon spotify-control" aria-label="Spotify" title="Spotify">♫</button><button id="spotifyNext" type="button" class="icon spotify-control" aria-label="Următoarea melodie Spotify" title="Următoarea melodie" disabled><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.5v13L16 12z"/><rect x="17" y="5" width="2.5" height="14" rx="1"/></svg></button></div><button id="setsButton" class="link-button">Serii ▤</button>
 </div>
 <div id="focusMessage" role="status" class="focus-message">
 </div></footer>
