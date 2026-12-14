@@ -1,6 +1,5 @@
 import {
   recordEvents,
-  saveLocation,
   clearLocations,
   ownReport,
   adminReport,
@@ -31,11 +30,10 @@ export async function integrityRoutes({ pool, req, res, url, user, path, method,
     });
   }
   if (path === '/api/integrity/location' && (method === 'POST' || method === 'DELETE')) {
-    const b = await accountBody(req, user, AUTH_BODY);
+    await accountBody(req, user, AUTH_BODY);
     if (method === 'DELETE')
       return json(res, 200, { userId: user.id, ...(await clearLocations(pool, user.id)) });
-    if (await limited(res, 'integrity-location:' + user.id, 120, 3600000)) return;
-    return json(res, 200, { userId: user.id, ...(await saveLocation(pool, user.id, b.location)) });
+    return json(res, 410, { error: 'Localizarea a fost eliminată.' });
   }
   if (method === 'GET' && path === '/api/admin/integrity')
     return json(res, 200, {

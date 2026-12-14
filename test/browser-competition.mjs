@@ -5,7 +5,6 @@ import {createPool} from '../src/database.js';
 import {register} from '../src/repository.js';
 import {hashPassword} from '../src/security.js';
 import {grantAdmin} from '../src/profiles.js';
-import {ownReport,reviewActivity} from '../src/integrity-repository.js';
 const origin='http://localhost:3000',browser=await chromium.launch(),pool=createPool();
 const users=[],comps=[],errors=[],password='competition-browser-test-2026';
 async function account(admin=false){
@@ -35,8 +34,7 @@ try{
  const saveResponse=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/sports'&&r.request().method()==='POST'&&r.status()===200,{timeout:20000});
  await page.locator('#sportReviewSave').click();const saved=await (await saveResponse).json();const id=saved.record.id;
  await page.locator('#home').waitFor({state:'visible'});
- let board=await api(context,'competitions/board');assert.equal(board.own.score.recorded.sessions,1);assert.equal(board.own.score.sessions,0);
- const report=await ownReport(pool,u.id,'sport',id);await reviewActivity(pool,admin.id,{userId:u.id,kind:'sport',id,decision:'approved',note:'Browser competition test',evidenceHash:report.evidenceHash});
+ let board=await api(context,'competitions/board');assert.equal(board.own.score.recorded.sessions,1);assert.equal(board.own.score.sessions,1);assert.equal(board.own.unapproved,0);
  await page.locator('#openCompetitions').click();await page.locator('#competitionRankList .panel').first().waitFor({state:'visible'});
  board=await api(context,'competitions/board');assert.equal(board.own.score.minutes,30);assert.equal(board.own.score.sessions,1);
  await page.locator('#competitionDiscipline').selectOption('football');await page.waitForFunction(()=>!document.querySelector('#competitionMetric').disabled);
@@ -45,5 +43,5 @@ try{
  assert.match(await page.locator('#competitionRankList').innerText(),/Participant browser/);
  await page.screenshot({path:'competition-ranking.png',fullPage:true});
  assert.deepEqual(errors,[]);
- console.log('Common board: all active accounts, no join codes, existing journal totals, approved sport and filters passed.');
+ console.log('Common board: all active accounts, no join codes, existing journal totals, automatically credited sport and filters passed.');
 }finally{await browser.close();for(const id of comps)await pool.execute('DELETE FROM competitions WHERE id=?',[id]);for(const id of users){await pool.execute('DELETE FROM admin_audit_log WHERE actor_id=?',[id]);await pool.execute('DELETE FROM users WHERE id=?',[id])}await pool.end()}

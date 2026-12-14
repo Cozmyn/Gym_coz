@@ -1,23 +1,14 @@
+import {activityMuscles,rolesText} from './muscle-model.js';
 import { ACTIVITIES, ACTIVITY_MAP, activityName, variantFor } from './activity-met.js';
 import { estimateSport, weightAt } from './energy.js';
-import { routeMetrics } from './gps.js';
-import { createSportHistoryUI, clock, gpsLabels, renderRoute, localSummary } from './sport-history-ui.js';
+import { createSportHistoryUI, clock, localSummary } from './sport-history-ui.js';
 import { createSportTracker } from './sport-tracker.js';
-import { deniedLocation } from './location-permission.js';
 import { closeSportRecord } from './session-timeout.js';
 import { elapsedSeconds, pauseSession, resumeSession, MAX_SECONDS } from './sport-model.js';
 import { localDate } from './journal.js';
 import { csv, downloadFile } from './export.js';
 import { $, fmt, element as el, button as btn } from './ui.js';
 const num = (id) => ($(id).value.trim() === '' ? null : Number($(id).value));
-function statusFor(s) {
-  if (!s.gpsRequested) return 'off';
-  if (s.route.length < 2) return 'unavailable';
-  const m = routeMetrics(s.route, ACTIVITY_MAP[s.activity].maxKmh);
-  return s.gpsGap || m.rejected || m.coveredSeconds < elapsedSeconds(s, s.finishedAt ?? Date.now()) * 0.8
-    ? 'partial'
-    : 'recorded';
-}
 export function sportCsv(rows) {
   return [
     [
@@ -36,7 +27,6 @@ export function sportCsv(rows) {
       'Tip kcal declarate',
       'Sursă kcal declarate',
       'Greutate folosită (kg)',
-      'GPS',
       'Sursă activitate',
       'Observații',
       'RPE',
@@ -62,7 +52,6 @@ export function sportCsv(rows) {
       r.externalKind,
       r.externalSource,
       r.energy?.weightKg,
-      r.gpsStatus,
       r.source,
       r.notes,
       r.rpe,
@@ -93,8 +82,6 @@ export function createSportUI({
   let working = false,
     reviewId = null,
     reviewManual = false,
-    liveRouteKey = '',
-    liveMetrics = null,
     tickTimer = null;
   function message(s) {
     $('sportFeedback').textContent = s || '';
@@ -103,11 +90,8 @@ export function createSportUI({
     store,
     isShown,
     wakeEnabled,
-    message,
-    renderLive,
-    onDenied:id=>telemetry?.revoke('sport',id),
   });
-  const { gpsEnabled, disableGps, startGps, stopGps, requestWake } = tracker;
+  const {stopTracking, requestWake} = tracker;
   function fillVariants() {
     const a = ACTIVITY_MAP[$('sportType').value];
     $('sportVariant').replaceChildren();
@@ -148,33 +132,10 @@ export function createSportUI({
   function renderLive() {
     const s = store.active;
     if (!s || s.stage !== 'running' || !isShown()) return;
-    const sec = elapsedSeconds(s, Date.now()),
-      key = s.id + ':' + s.route.length + ':' + (s.route.at(-1)?.t || 0),
-      changed = key !== liveRouteKey;
-    if (changed || !liveMetrics) {
-      liveRouteKey = key;
-      liveMetrics = routeMetrics(s.route, ACTIVITY_MAP[s.activity].maxKmh);
-      renderRoute($('sportLiveRoute'), s.route);
-    }
-    const m = liveMetrics;
+    const sec = elapsedSeconds(s, Date.now());
     $('sportClock').textContent = clock(sec);
     $('sportLiveTitle').textContent = s.activity === 'other' ? s.customName : activityName(s);
-    $('sportLiveDistance').textContent = s.route.length >= 2 ? fmt(m.distanceKm) + ' km GPS' : '—';
-    $('sportLivePace').textContent =
-      m.distanceKm > 0 && sec > 0
-        ? Math.floor(Math.round(sec / m.distanceKm) / 60) +
-          ':' +
-          String(Math.round(sec / m.distanceKm) % 60).padStart(2, '0') +
-          ' /km · ' +
-          fmt((m.distanceKm * 3600) / sec) +
-          ' km/h'
-        : '—';
-    $('sportGpsState').textContent = s.gpsRequested
-      ? s.gpsPending ? 'Se solicită permisiunea GPS…' : s.gpsDenied ? deniedLocation : tracker.message || gpsLabels[statusFor(s)]
-      : 'GPS dezactivat · distanță manuală';
     $('sportTogglePause').textContent = s.runningSince == null ? 'Continuă' : 'Pauză';
-    $('sportDisableGps').hidden = !gpsEnabled() || !s.gpsRequested;
-    $('sportLiveRoute').hidden = !s.route.length;
     const e = estimateSport({ ...s, activeSeconds: sec }, weightAt(getMeasurements(), localDate(s.start)));
     $('sportLiveKcal').textContent = e.active == null ? '—' : fmt(e.active) + ' kcal active est.';
   }
@@ -211,22 +172,7 @@ export function createSportUI({
         ' · Total: ' +
         clock(Math.round((s.finishedAt - s.start) / 1000))
       : '';
-    const complete = s && statusFor(s) === 'recorded' && s.route.length >= 2;
-    $('sportReviewDistance').value = complete ? routeMetrics(s.route, a.maxKmh).distanceKm : '';
-    $('sportReviewDistanceSource').value = complete ? 'gps' : 'manual';
-    $('sportReviewDistanceSource').disabled = !s || s.route.length < 2;
-    $('sportReviewDistance').readOnly = $('sportReviewDistanceSource').value === 'gps';
-    $('sportReviewGps').textContent = s
-      ? gpsLabels[statusFor(s)] +
-        (s.route.length >= 2
-          ? ' · segment măsurat: ' +
-            fmt(routeMetrics(s.route, a.maxKmh).distanceKm) +
-            ' km' +
-            (complete ? '' : ' · Completează distanța totală manual dacă semnalul a lipsit.')
-          : '')
-      : 'Activitate manuală · fără GPS';
-    $('sportReviewClearRoute').hidden = !s?.route.length;
-    renderRoute($('sportReviewRoute'), s?.route || []);
+    $('sportReviewDistance').value = s?.distanceKm ?? '';
     for (const id of [
       'sportReviewKcal',
       'sportReviewApp',
@@ -270,6 +216,7 @@ export function createSportUI({
       'other',
     ].includes(a.id);
     $('sportReviewVariant').textContent = variantFor(choice.activity, choice.variant)?.label || '';
+    $('sportReviewMuscles').textContent = rolesText(activityMuscles(choice.activity,choice.variant));
     reviewChoice = choice;
     preview();
   }
@@ -313,10 +260,7 @@ export function createSportUI({
   }
   async function start() {
     if (hasGym() || store.active) throw Error('Există deja o sesiune activă.');
-    const choice = getChoice(),
-      decision = telemetry.ask('sport', ACTIVITY_MAP[choice.activity].gps),
-      now = Date.now(),
-      gpsRequested = !!ACTIVITY_MAP[choice.activity].gps && decision.allowed;
+    const choice = getChoice(), now = Date.now();
     await store.setActive({
       ...choice,
       id: uid(),
@@ -325,25 +269,11 @@ export function createSportUI({
       accumulated: 0,
       stage: 'running',
       finishedAt: null,
-      route: [],
-      breakNext: true,
-      gpsRequested,
-      gpsPending: gpsRequested,
-      gpsGap: false,
     });
     const id = store.active.id;
-    const permission = telemetry.endpoint('sport', id, 'start', now, decision, message);
-    tracker.resetMessage();
+    telemetry?.endpoint('sport', id, 'start', now);
     reviewId = null;
     render();
-    void permission.then(async result => {
-      if(store.active?.id!==id||store.active.stage!=='running')return;
-      await store.patchActive(id,n=>{
-        n.gpsPending=false;
-        if(['denied','blocked','declined'].includes(result.status))n.gpsDenied=true;
-      });
-      startGps();render();
-    }).catch(e=>message(e.message));
     void requestWake();
   }
   async function toggle() {
@@ -351,16 +281,15 @@ export function createSportUI({
     if (!s || s.stage !== 'running') return;
     const now = Date.now();
     if (s.runningSince != null) {
-      stopGps();
+      stopTracking();
       await store.patchActive(s.id, (n) => {
         pauseSession(n, now);
-        n.breakNext = true;
       });
       telemetry?.event('sport', s.id, 'pause', now);
     } else {
       await store.patchActive(s.id, (n) => resumeSession(n, now));
       telemetry?.event('sport', s.id, 'resume', now);
-      startGps();
+      
       void requestWake();
     }
   }
@@ -371,25 +300,24 @@ export function createSportUI({
     if (elapsedSeconds(s, now) < 1) throw Error('Activitatea trebuie să dureze cel puțin o secundă.');
     if (now - s.start > MAX_SECONDS * 1000)
       throw Error('Sesiunea depășește 24 h. Anuleaz-o și introdu datele manual.');
-    stopGps();
+    stopTracking();
     await store.patchActive(s.id, (n) => {
       pauseSession(n, now);
       n.finishedAt = now;
       n.stage = 'review';
     });
-    telemetry?.endpoint('sport', s.id, 'finish', now, null, message);
+    telemetry?.endpoint('sport', s.id, 'finish', now);
     fillReview(store.active);
   }
   async function expire(expiration) {
     if (working || !store.active) return false;
     working = true;
     const session = store.active;
-    stopGps();
+    stopTracking();
     try {
       const row = closeSportRecord(session, expiration.at, expiration.reason);
       await store.save(row);
       if (session.stage !== 'review') telemetry?.event('sport', session.id, 'finish', row.finishedAt);
-      telemetry?.revoke('sport',session.id);
       reviewManual = false;
       reviewId = null;
       reviewChoice = null;
@@ -415,12 +343,7 @@ export function createSportUI({
         (choice.activity === 'swim' && num('sportReviewPool') != null && num('sportReviewLaps') != null
           ? (num('sportReviewPool') * num('sportReviewLaps')) / 1000
           : null),
-      distanceSource =
-        $('sportReviewDistanceSource').value === 'gps' && s?.route.length >= 2
-          ? 'gps'
-          : distance == null
-            ? 'none'
-            : 'manual';
+      distanceSource = distance == null ? 'none' : 'manual';
     const r = {
       ...choice,
       id: s?.id ?? uid(),
@@ -434,8 +357,6 @@ export function createSportUI({
         : Math.max(seconds, Math.round((s.finishedAt - s.start) / 1000)),
       distanceKm: distance,
       distanceSource,
-      route: s?.route || [],
-      gpsStatus: s ? statusFor(s) : 'off',
       externalKcal: num('sportReviewKcal'),
       externalKind: $('sportReviewKind').value,
       externalSource: $('sportReviewApp').value.trim(),
@@ -456,10 +377,9 @@ export function createSportUI({
   }
   async function cancel() {
     if (store.active) {
-      if (!confirm('Renunți la activitate și la traseul nesalvat?')) return;
-      stopGps();
+      if (!confirm('Renunți la activitatea nesalvată?')) return;
+      stopTracking();
       telemetry?.event('sport', store.active.id, 'cancel');
-      telemetry?.revoke('sport',store.active.id);
       await store.setActive(null);
     }
     reviewManual = false;
@@ -482,7 +402,7 @@ export function createSportUI({
       }
       render();
       if (store.active?.stage === 'running') {
-        startGps();
+        
         void requestWake();
       }
       if (store.member && !store.active) void store.refresh().then(() => render());
@@ -490,7 +410,7 @@ export function createSportUI({
   }
   function navigate(visible) {
     if (!visible) {
-      stopGps(true);
+      stopTracking();
       if (reviewManual) {
         reviewManual = false;
         reviewChoice = null;
@@ -500,14 +420,14 @@ export function createSportUI({
     }
     render();
     if (store.active?.stage === 'running') {
-      startGps();
+      
       void requestWake();
     }
   }
   function visibility() {
-    if (document.hidden) stopGps(true);
+    if (document.hidden) stopTracking();
     else if (isShown()) {
-      startGps();
+      
       void requestWake();
     }
   }
@@ -522,10 +442,6 @@ export function createSportUI({
     });
   $('sportTogglePause').onclick = () => void action(toggle);
   $('sportFinish').onclick = () => void action(finish);
-  $('sportDisableGps').onclick = () => void action(async()=>{
-    if(store.active)telemetry?.revoke('sport',store.active.id);
-    await disableGps();
-  });
   $('sportReviewSave').onclick = () => void action(saveReview);
   $('sportCancel').onclick = () => void action(cancel);
   $('sportReviewCancel').onclick = () => void action(cancel);
@@ -534,31 +450,6 @@ export function createSportUI({
     void action(async () => {
       if (store.member && !(await store.refresh())) throw Error(store.error || 'Sincronizare nereușită.');
       renderHistory();
-    });
-  $('sportReviewDistanceSource').onchange = () => {
-    $('sportReviewDistance').readOnly = $('sportReviewDistanceSource').value === 'gps';
-    if ($('sportReviewDistanceSource').value === 'gps' && store.active)
-      $('sportReviewDistance').value = routeMetrics(
-        store.active.route,
-        ACTIVITY_MAP[store.active.activity].maxKmh,
-      ).distanceKm;
-  };
-  $('sportReviewClearRoute').onclick = () =>
-    void action(async () => {
-      const s = store.active;
-      if (s && confirm('Ștergi coordonatele GPS înregistrate?')) {
-        await store.patchActive(s.id, (n) => {
-          n.route = [];
-          n.gpsGap = true;
-          n.gpsRequested = false;
-        });
-        $('sportReviewDistanceSource').value = 'manual';
-        $('sportReviewDistanceSource').disabled = true;
-        $('sportReviewDistance').readOnly = false;
-        $('sportReviewGps').textContent = 'Traseu eliminat · distanță declarată manual';
-        $('sportReviewClearRoute').hidden = true;
-        renderRoute($('sportReviewRoute'), []);
-      }
     });
   for (const id of ['sportReviewMinutes', 'sportReviewDate', 'sportReviewKcal']) $(id).oninput = preview;
   $('sportExport').onclick = () =>
@@ -574,30 +465,21 @@ export function createSportUI({
       'application/json',
     );
   document.addEventListener('visibilitychange', visibility);
-  window.addEventListener('pagehide', () => stopGps(true));
+  window.addEventListener('pagehide', () => stopTracking());
   window.addEventListener('online', () => {
     if (store.member) void store.flush();
   });
   tickTimer = setInterval(() => {
     if (isShown() && store.active?.stage === 'running') {
       if (store.blocked) {
-        stopGps();
+        stopTracking();
         return;
       }
       renderLive();
     }
   }, 1000);
-  // A recovered session may have a missing segment while the browser was closed.
   void store.initialize.then((ok) => {
-    if (ok && store.active?.stage === 'running' && store.active.gpsRequested)
-      void store
-        .patchActive(store.active.id, (n) => {
-          n.breakNext = true;
-          n.gpsGap = true;
-          if(n.gpsPending){n.gpsPending=false;n.gpsDenied=true}
-        })
-        .catch(() => {});
     if (ok && store.member && store.pending) void store.flush();
   });
-  return { open, navigate, render, stopGps, showDetail, renderHistory, expire, active: () => store.active };
+  return { open, navigate, render, stopGps:stopTracking, showDetail, renderHistory, expire, active: () => store.active };
 }

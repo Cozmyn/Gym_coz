@@ -124,3 +124,58 @@
 
 /* Private local route sketch uses the shared accent, not feature-local colors. */
 .sport-route-line{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+
+
+/* Accessible progress atlas and duration heatmap. No Focus styling changes. */
+/* Calendar by complete months, with readable day numbers and distinct boundaries. */
+#heatRange{font-size:clamp(15px,4vw,18px);font-weight:750;line-height:1.35;margin:8px 0 12px;color:var(--text);text-transform:capitalize}
+.heat-navigation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.heat-navigation button{font-size:13px;font-weight:700;line-height:1.3;min-height:44px;padding:8px 6px}
+#heatToday{grid-column:1/-1;color:var(--accent);border-color:var(--success-border)}
+#heatToday:disabled{display:none}
+#heatSummary{font-size:14px;font-weight:650;margin:14px 0;color:var(--text)}
+.consistency-heat{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.heat-month{border:1px solid var(--border);border-radius:12px;background:var(--bg);overflow:hidden}
+.heat-month-head{padding:10px 12px;background:var(--success-tint);border-bottom:1px solid var(--success-border)}
+.heat-month-head h3{margin:0 0 3px;font-size:17px;font-weight:750;text-transform:capitalize;line-height:1.3;color:var(--text)}
+.heat-month-total{display:block;color:var(--muted);font-size:13px;font-weight:600}
+.heat-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding:10px 8px}
+.heat-weekday{display:grid;place-items:center;min-height:22px;color:var(--muted);font-size:12px;font-weight:700}
+.heat-cell,.heat-empty{display:grid;place-items:center;width:100%;min-width:0;min-height:0;aspect-ratio:1;border-radius:6px;max-height:55px}
+.heat-cell{padding:0;border:1px solid #6f8391;background:#87939d;color:#101c26;font-size:clamp(13px,3.8vw,16px);font-weight:750;font-variant-numeric:tabular-nums}
+.heat-cell[data-level="1"]{background:#d5f4dd;border-color:#76b98c;color:#123622}
+.heat-cell[data-level="2"]{background:#8fdaa3;border-color:#57a879;color:#123622}
+.heat-cell[data-level="3"]{background:#36ad65;border-color:#25874d;color:#10271a}
+.heat-cell[data-level="4"]{background:#14723c;border-color:#8fdaa3;color:#fff}
+.heat-cell.heat-future{background:transparent;color:var(--muted);border-style:dashed;font-weight:600}
+.heat-cell.heat-today{box-shadow:inset 0 0 0 2px var(--bg),0 0 0 2px var(--accent)}
+button.heat-cell:hover,button.heat-cell:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.heat-legend-title{font-size:15px;margin:16px 0 6px}
+#heatLegend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#heatLegend .insight-key small{font-size:13px;font-weight:650;line-height:1.35;color:var(--text)}
+#heatLegend .insight-swatch{width:15px;height:15px}
+.heat-explainer{font-size:13px;line-height:1.55;color:var(--muted);margin:10px 0}
+.insight-legend{display:flex;flex-wrap:wrap;gap:6px 10px;margin:8px 0}
+.insight-key{display:inline-flex;align-items:center;gap:4px}
+.insight-key small{font-size:10px}
+.insight-swatch{display:inline-block;width:12px;height:12px;border:1px solid #5b6d7b;border-radius:3px;flex-shrink:0}
+.muscle-bodies{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.muscle-figure{display:flex;flex-direction:column;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:8px 3px}
+.muscle-figure>strong{font-size:11px;letter-spacing:.08em;color:var(--muted)}
+.muscle-atlas{display:block;width:100%;height:auto;max-height:340px}
+.muscle-region{cursor:pointer;outline:none}
+.muscle-region.muscle-selected,.muscle-region:focus-visible{stroke:#17212b;stroke-width:2.5;filter:drop-shadow(0 0 1px #fff)}
+.muscle-detail{padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);font-size:12px;min-height:76px}
+.muscle-detail strong{font-size:16px}
+.muscle-detail p{margin:5px 0}
+.muscle-source{font-size:11px}
+.muscle-report{margin:14px 0}
+.muscle-report summary{cursor:pointer;font-weight:650;margin-bottom:8px}
+.muscle-row{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;padding:8px 10px;margin:5px 0;text-align:left;font-size:12px;font-weight:500;min-height:52px}
+.muscle-row.muscle-selected{border-color:var(--accent);background:var(--success-tint)}
+.muscle-row-label{overflow-wrap:anywhere}
+.muscle-row-track{grid-column:1/-1;height:6px;background:var(--border);border-radius:4px;overflow:hidden}
+.muscle-row-fill{height:100%;display:block;border-radius:4px}
+.muscle-row small{grid-column:1/-1;font-size:10px}
+
+.heat-days-detail{margin-top:12px;font-size:12px}.heat-days-detail summary{cursor:pointer;font-weight:650}.heat-day-link{display:block;width:100%;text-align:left;font-size:12px;margin:6px 0;min-height:44px}

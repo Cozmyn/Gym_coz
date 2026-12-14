@@ -4,7 +4,7 @@ import {observeSession, createSessionWatchdog, OFFLINE_LIMIT, closeGymPartial, c
 import * as F from '../public/focus-engine.js';
 import {emptyState,validateState} from '../public/state-validation.js';
 import {updateWorkout,localDate} from '../public/journal.js';
-import {correctSport,normalizeSport} from '../public/sport-model.js';
+import {correctSport,normalizeSport,withoutLocation} from '../public/sport-model.js';
 import {approvedActivity} from '../src/competition-score.js';
 const at=Date.UTC(2026,11,1,10),hour=3600000;
 test('continuous offline expires at the two-hour boundary, online resets only before expiry',()=>{
@@ -38,13 +38,13 @@ test('auto close gym preserves confirmed sets, not unconfirmed draft, and stays 
  updateWorkout(row,{title:'Corrected',date:localDate(at),minutes:15,notes:'Revised'});
  assert.equal(row.durationSeconds,900);assert.equal(row.logs[0].kg,40);validateState(state);
 });
-test('sport closure preserves original route, pauses, zero-time cases and allows audited duration correction',()=>{
+test('sport closure preserves numeric distance without location, pauses, zero-time cases and allows audited duration correction',()=>{
  const session={id:'sport-timeout',activity:'run',variant:'steady',start:at,runningSince:at,accumulated:0,stage:'running',finishedAt:null,gpsRequested:true,route:[{lat:50,lon:8,t:at,accuracy:5,break:true},{lat:50.00009,lon:8,t:at+5000,accuracy:5,break:false}]};
  const r=closeSportRecord(session,at+10000,'inactive_timeout',at+3*hour);
- assert.equal(r.activeSeconds,10);assert.equal(r.totalSeconds,10);assert.equal(r.route.length,2);assert.equal(r.closedReason,'inactive_timeout');
+ assert.equal(r.activeSeconds,10);assert.equal(r.totalSeconds,10);assert.equal(r.route,undefined);assert.equal(r.distanceKm,.01);assert.equal(r.closedReason,'inactive_timeout');
  const zero=closeSportRecord({...session,route:[],runningSince:null},at,'offline_timeout',at+3*hour);
  assert.equal(zero.activeSeconds,0);assert.equal(approvedActivity('sport',zero,[]),null);
- const corrected=correctSport(r,{activeSeconds:120,totalSeconds:180,notes:'Correction'});
+ const corrected=withoutLocation(correctSport(r,{activeSeconds:120,totalSeconds:180,notes:'Correction'}));
  assert.deepEqual(corrected.route,r.route);assert.equal(corrected.finishedAt,r.finishedAt);
  assert.deepEqual(corrected.recordedTiming,{activeSeconds:10,totalSeconds:10});
  assert.equal(approvedActivity('sport',corrected,[]).seconds,10);

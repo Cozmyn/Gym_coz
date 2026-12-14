@@ -30,7 +30,7 @@ export function normalizeSport(r,{allowEdited=false}={}){
 export function activeMillis(s,now){return Math.max(0,(s.runningSince==null?0:Math.max(0,now-s.runningSince))+(s.accumulated??0))}
 export function elapsedSeconds(s,now){return Math.min(MAX_SECONDS,Math.floor(activeMillis(s,now)/1000))}
 export function pauseSession(s,now){if(s.runningSince!=null){s.accumulated=activeMillis(s,now);s.runningSince=null}return s}
-export function resumeSession(s,now){if(s.runningSince==null){s.runningSince=now;s.breakNext=true}return s}
+export function resumeSession(s,now){if(s.runningSince==null){s.runningSince=now}return s}
 export function sportSummary(rows){return rows.reduce((a,r)=>{a.sessions++;a.activeSeconds+=r.activeSeconds;a.totalSeconds+=r.totalSeconds;if(r.energy?.active!=null){a.estimatedActive+=r.energy.active;a.estimatedCount++}if(r.externalKind==='active'&&r.externalKcal!=null){a.declaredActive+=r.externalKcal;a.declaredCount++}return a},{sessions:0,activeSeconds:0,totalSeconds:0,estimatedActive:0,estimatedCount:0,declaredActive:0,declaredCount:0})}
 
 // Only the server constructs original timing metadata for a correction.
@@ -43,4 +43,26 @@ export function correctSport(record,patch){
   r.recordedTiming=record.recordedTiming??{activeSeconds:record.activeSeconds,totalSeconds:record.totalSeconds};
  if(Object.hasOwn(patch,'distanceKm')&&patch.distanceKm!==record.distanceKm)r.distanceSource=patch.distanceKm==null?'none':'manual';
  return normalizeSport(r,{allowEdited:true});
+}
+
+// Legacy compatibility: normalize old submissions, then drop every coordinate.
+export function withoutLocation(r){
+ if(!r)return r;
+ const {route,gpsStatus,gpsMetrics,gpsRequested,gpsPending,gpsDenied,gpsGap,breakNext,...clean}=r;
+ if(clean.distanceSource==='gps')clean.distanceSource=clean.distanceKm==null?'none':'manual';
+ return clean;
+}
+export function normalizeSportPrivate(r,options={}){return withoutLocation(normalizeSport(r,options))}
+export function privateActive(s){
+ if(!s)return s;
+ const clean=withoutLocation(s);
+ if(clean.distanceKm==null&&Array.isArray(s.route)&&s.route.length>=2&&ACTIVITY_MAP[s.activity]){
+  const km=routeMetrics(s.route,ACTIVITY_MAP[s.activity].maxKmh).distanceKm;
+  if(km>0)clean.distanceKm=km;
+ }
+ return clean;
+}
+export function privateSportCache(state){
+ return {...state,active:privateActive(state.active),rows:(state.rows||[]).map(withoutLocation),
+  pending:(state.pending||[]).map(p=>p.kind==='put'?{...p,record:withoutLocation(p.record),summary:withoutLocation(p.summary)}:p),routes:{}};
 }

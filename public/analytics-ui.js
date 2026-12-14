@@ -1,9 +1,11 @@
+import {createMuscleInsights} from './muscle-ui.js';
+import {muscleReport,muscleExport,exerciseMuscles,rolesText} from './muscle-model.js';
 import * as E from './engine.js';
 import * as A from './analytics.js';
 import {csv,xlsx,downloadFile} from './export.js';
 import {bodyweightIds,holdIds} from './catalog.js';
 import {localDate,workoutDate} from './journal.js';
-import {estimateGym,weightAt} from './energy.js';
+import {estimateGymSession,weightForEstimate} from './energy.js';
 import {activityName} from './activity-met.js';
 import {sportSummary} from './sport-model.js';
 import {sportCsv} from './sport-ui.js';
@@ -26,19 +28,47 @@ function chart(node,points,key,unit,{bars=false,zero=false}={}){
 }
 function dataTable(node,rows,keys,headers){node.replaceChildren();if(!rows.length)return;const t=el('table','journal-table analytics-table'),head=el('thead'),hr=el('tr');for(const h of headers)hr.append(el('th','',h));head.append(hr);const body=el('tbody');for(const row of rows.slice(-8).reverse()){const tr=el('tr');keys.forEach(k=>tr.append(el('td','',k==='label'?row[k]:fmt(row[k]))));body.append(tr)}t.append(head,body);node.append(t)}
 function kpis(node,items){node.replaceChildren();for(const [label,value] of items){const d=el('div','journal-kpi');d.append(el('small','',label),el('strong','',String(value)));node.append(d)}}
-export function createAnalyticsUI({onRoute=()=>{},getData,getSports=()=>[],getComposition=()=>[],sportsTruncated=()=>false,renderBodyExtension=()=>{},onChange,openDialog,uid,exportBackup,notify}){
+export function createAnalyticsUI({onRoute=()=>{},openDay=()=>{},getData,getSports=()=>[],getComposition=()=>[],sportsTruncated=()=>false,renderBodyExtension=()=>{},onChange,openDialog,uid,exportBackup,notify}){
  let tab='overview';
+ const muscleUI=createMuscleInsights({openDay});
  const data=()=>getData(),range=()=>A.rangeFor($('analyticsRange').value),rows=()=>A.trainingRows(data().history,range());
  function setTab(v){tab=v;onRoute(v);document.querySelectorAll('[data-analytics-tab]').forEach(b=>{b.classList.toggle('selected',b.dataset.analyticsTab===v);b.setAttribute('aria-pressed',String(b.dataset.analyticsTab===v))});for(const id of ['overview','exercise','body','export'])$('analytics_'+id).hidden=id!==v;render()}
  for(const b of document.querySelectorAll('[data-analytics-tab]'))b.onclick=()=>setTab(b.dataset.analyticsTab);
  for(const id of ['analyticsRange','analyticsGroup','analyticsExercise','analyticsMetric','bodyMetric'])$(id).onchange=render;
  function selectedSports(){return getSports().filter(r=>A.within(r.date,range()))}
- function gymEnergy(r){return r.map(w=>({w,e:estimateGym(w,weightAt(data().measurements,localDate(w.start)))}))}
+ function gymEnergy(r){return r.map(w=>({w,e:estimateGymSession(w,weightForEstimate(data().measurements,workoutDate(w),data().prefs?.energyWeightKg))}))}
  function energyRows(r){return [['Data','ID antrenament','ID serie','ID exercițiu','Cod MET','Execuție înregistrată (sec)','kcal active estimate','kcal totale estimate','kcal active / repetare (estimare)','Greutate (kg)','Versiune'],...gymEnergy(r).flatMap(({w,e})=>[...e.sets.map(l=>[workoutDate(w),w.id,l.id,l.exercise,l.code,l.seconds,l.active,l.gross,l.perRep,e.weightKg,e.version]),...(e.cardio?[[workoutDate(w),w.id,null,'warmup',e.cardio.code,e.cardio.seconds,e.cardio.active,e.cardio.gross,null,e.weightKg,e.version]]:[])])]}
- function combined(r){const sr=selectedSports(),ss=sportSummary(sr),ge=gymEnergy(r),gk=ge.filter(x=>x.e.active!=null),gymActive=gk.reduce((a,x)=>a+x.e.active,0),days=new Set([...r.map(workoutDate),...sr.map(x=>x.date)]),time=ss.activeSeconds+ge.reduce((a,x)=>a+x.e.sets.reduce((n,l)=>n+(l.seconds||0),0)+(x.e.cardio?.seconds||0),0);kpis($('combinedActivityKpis'),[['Activități (sală + sport)',r.length+sr.length],['Zile active',days.size],['Sporturi',sr.length],['Timp activ înregistrat',Math.round(time/60)+' min'],['kcal active estimate',gk.length+ss.estimatedCount?fmt(gymActive+ss.estimatedActive):'—'],['kcal active declarate separat',ss.declaredCount?fmt(ss.declaredActive):'—']]);$('combinedActivityNote').textContent='Sală: estimări parțiale pe execuții și cardio cu categorie disponibilă; sport: MET pe durata activă. Nu însumăm caloriile declarate cu cele estimate. '+(sportsTruncated()?'Istoric sporturi limitat la 2.000 de intrări încărcate.':'Caloriile lipsă nu sunt zero.');const host=$('sportBreakdown');host.replaceChildren();const groups=new Map();for(const x of sr){const key=x.activity==='other'?x.customName:activityName(x),g=groups.get(key)||{count:0,sec:0,km:0,hasDistance:false};g.count++;g.sec+=x.activeSeconds;if(x.distanceKm!=null){g.km+=x.distanceKm;g.hasDistance=true}groups.set(key,g)}for(const [name,g] of groups)host.append(el('p','muted',name+' · '+g.count+' activități · '+Math.round(g.sec/60)+' min'+(g.hasDistance?' · '+fmt(g.km)+' km':'')))}
- function overview(r){combined(r);const m=A.summary(r);kpis($('analyticsKpis'),[['Antrenamente',m.workouts],['Serii',m.sets],['Repetări / mențineri',m.reps],['Volum extern',fmt(m.volume)+' kg']]);$('analyticsDuration').textContent='Durată totală: '+Math.floor(m.seconds/3600)+' h '+Math.floor(m.seconds%3600/60)+' min';const points=A.volumeSeries(r,$('analyticsGroup').value);chart($('volumeChart'),points,'volume','kg',{bars:true,zero:true});dataTable($('volumeTable'),points,['label','sets','volume'],['Perioadă','Serii','kg']);const groups=A.groupSeries(r),host=$('groupChart');host.replaceChildren();const max=Math.max(1,...groups.map(g=>g.sets));for(const g of groups){const div=el('div','group-row'),label=el('div','row');label.append(el('span','',g.label),el('strong','',g.sets+' serii'));const bar=el('div','group-track'),fill=el('div','group-fill');fill.style.width=100*g.sets/max+'%';bar.append(fill);div.append(label,bar);host.append(div)}if(!groups.length)host.append(el('p','muted','Nicio serie confirmată în interval.'))}
+ function combined(r){const sr=selectedSports(),ss=sportSummary(sr),ge=gymEnergy(r),gk=ge.filter(x=>x.e.active!=null),gymActive=gk.reduce((a,x)=>a+x.e.active,0),days=new Set([...r.map(workoutDate),...sr.map(x=>x.date)]),time=ss.activeSeconds+ge.reduce((a,x)=>a+x.e.sets.reduce((n,l)=>n+(l.seconds||0),0)+(x.e.cardio?.seconds||0),0);kpis($('combinedActivityKpis'),[['Activități (sală + sport)',r.length+sr.length],['Zile active',days.size],['Sporturi',sr.length],['Timp activ înregistrat',Math.round(time/60)+' min'],['kcal active estimate',gk.length+ss.estimatedCount?fmt(gymActive+ss.estimatedActive):'—'],['kcal active declarate separat',ss.declaredCount?fmt(ss.declaredActive):'—']]);$('combinedActivityNote').textContent='Sală: estimare MET pe sesiune (3,5 MET forță + încălzire); sport: MET pe durata activă. Nu însumăm caloriile declarate cu cele estimate. '+(sportsTruncated()?'Istoric sporturi limitat la 2.000 de intrări încărcate.':'Adaugă greutatea în Corp sau Setări standard dacă lipsește. Caloriile sunt estimări.');const host=$('sportBreakdown');host.replaceChildren();const groups=new Map();for(const x of sr){const key=x.activity==='other'?x.customName:activityName(x),g=groups.get(key)||{count:0,sec:0,km:0,hasDistance:false};g.count++;g.sec+=x.activeSeconds;if(x.distanceKm!=null){g.km+=x.distanceKm;g.hasDistance=true}groups.set(key,g)}for(const [name,g] of groups)host.append(el('p','muted',name+' · '+g.count+' activități · '+Math.round(g.sec/60)+' min'+(g.hasDistance?' · '+fmt(g.km)+' km':'')))}
+ function insights(){
+  const x=A.overviewInsights(data().history,range());
+  const compare=(a,b)=>b===0?(a>0?'nou':'—'):(a>=b?'+':'')+Math.round(100*(a-b)/b)+'%';
+  kpis($('insightKpis'),[
+   ['7 zile · serii',x.week.sets+' ('+compare(x.week.sets,x.priorWeek.sets)+')'],
+   ['30 zile · volum',fmt(x.month.volume)+' kg ('+compare(x.month.volume,x.priorMonth.volume)+')'],
+   ['Finalizare serii',x.completion==null?'—':x.completion+'%'],
+   ['Pauză medie',x.rest==null?'—':Math.round(x.rest)+' s'],
+   ['Serii/oră',x.setsPerHour==null?'—':fmt(x.setsPerHour)],
+   ['Recorduri de greutate',x.recordCount],
+   ['RIR mediu',x.rir==null?'—':fmt(x.rir)],['RPE mediu',x.rpe==null?'—':fmt(x.rpe)]
+  ]);
+  muscleUI.render(data().history,getSports(),range());
+  const weekly=$('weeklyMuscle');weekly.replaceChildren();
+  for(const g of x.groups){const row=el('div','group-row'),label=el('div','row'),bar=el('div','group-track'),fill=el('div','group-fill');
+   label.append(el('span','',g.label),el('strong','',g.sets+' serii'));fill.style.width=Math.min(100,g.sets*10)+'%';
+   bar.append(fill);row.append(label,bar);weekly.append(row)}
+  if(!x.groups.length)weekly.append(el('p','muted','Nicio serie în ultimele 7 zile.'));
+  const recordHost=$('recentRecords');recordHost.replaceChildren();
+  for(const r of x.records)recordHost.append(el('p','',r.name+' · '+fmt(r.previous)+' → '+fmt(r.kg)+' kg · '+r.date));
+  if(!x.records.length)recordHost.append(el('p','muted','Niciun record nou de greutate în perioada aleasă.'));
+  $('plateauHint').textContent=x.stalls.length?'Stabil la ultimele 3 zile comparabile: '+x.stalls.join(', ')+'. Nu înseamnă automat stagnare.':'Nu sunt suficiente date sau nu există trei zile cu aceleași maxime.';
+  const es=gymEnergy(rows());const missing=es.filter(v=>v.e.quality==='missing-weight').length;
+  $('energyHelp').textContent=missing?missing+' sesiuni fără greutate corporală pentru estimare. Adaugă greutatea în Corp.':'Caloriile de sesiune sunt aproximative; estimarea seriilor folosește doar execuții înregistrate.';
+  $('energyWeightShortcut').onclick=()=>editMeasurement();
+ }
+ function overview(r){combined(r);insights();const m=A.summary(r);kpis($('analyticsKpis'),[['Antrenamente',m.workouts],['Serii',m.sets],['Repetări / mențineri',m.reps],['Volum extern',fmt(m.volume)+' kg']]);$('analyticsDuration').textContent='Durată totală: '+Math.floor(m.seconds/3600)+' h '+Math.floor(m.seconds%3600/60)+' min';const points=A.volumeSeries(r,$('analyticsGroup').value);chart($('volumeChart'),points,'volume','kg',{bars:true,zero:true});dataTable($('volumeTable'),points,['label','sets','volume'],['Perioadă','Serii','kg']);const groups=A.groupSeries(r),host=$('groupChart');host.replaceChildren();const max=Math.max(1,...groups.map(g=>g.sets));for(const g of groups){const div=el('div','group-row'),label=el('div','row');label.append(el('span','',g.label),el('strong','',g.sets+' serii'));const bar=el('div','group-track'),fill=el('div','group-fill');fill.style.width=100*g.sets/max+'%';bar.append(fill);div.append(label,bar);host.append(div)}if(!groups.length)host.append(el('p','muted','Nicio serie confirmată în interval.'))}
  function exercise(r){const select=$('analyticsExercise'),selected=select.value||'ex0';select.replaceChildren();for(const e of E.library){const option=el('option','',e.name);option.value=e.id;select.append(option)}select.value=E.library.some(e=>e.id===selected)?selected:'ex0';const id=select.value,metric=$('analyticsMetric').value,points=A.exerciseSeries(r,id),all=A.trainingRows(data().history),pr=A.records(all,id),units={kg:'kg',reps:'rep.',volume:'kg',e1rm:'kg',sets:'serii'},latest=points.at(-1);$('exerciseLatest').textContent=latest?'Ultima zi în interval: '+latest.label+' · '+fmt(latest[metric])+' '+units[metric]:'Nicio serie pentru exercițiul selectat în interval.';
  chart($('exerciseChart'),points,metric,units[metric],{zero:metric==='reps'||metric==='sets'});dataTable($('exerciseData'),points,['label','kg','reps','volume','e1rm'],['Data','Max kg','Max rep.','Volum','1RM est.']);
+ $('exerciseMuscleRoles').textContent=rolesText(exerciseMuscles[id]);
  const records=$('recordKpis');kpis(records,[['Max. încărcare',pr?fmt(pr.kg.kg)+' kg':'—'],['Max. '+(holdIds.includes(id)?'mențineri':'repetări'),pr?fmt(pr.reps.reps):'—'],['Volum max. / serie',pr?fmt(pr.volume.volume)+' kg':'—'],['1RM estimat',pr?.e1rm?fmt(pr.e1rm.e1rm)+' kg':'—']]);
  $('recordNote').textContent=bodyweightIds.includes(id)?'1RM nu se estimează pentru acest exercițiu cu greutatea corpului.':'1RM estimat: formula Epley pentru serii de 1–10 repetări cu încărcare pozitivă. Nu este un test real și nu recomandă încercarea greutății maxime.';
  const es=gymEnergy(r).flatMap(x=>x.e.sets).filter(l=>l.exercise===id&&l.active!=null);const perRep=es.filter(l=>l.perRep!=null&&l.reps>0),repCount=perRep.reduce((n,l)=>n+l.reps,0);$('exerciseEnergy').textContent=es.length?fmt(es.reduce((n,l)=>n+l.active,0))+' kcal active estimate · '+es.length+' serii cu date'+(repCount?' · medie estimată / repetare: '+fmt(perRep.reduce((n,l)=>n+l.active,0)/repCount)+' kcal':''):'Estimare indisponibilă pentru perioada selectată.';
@@ -49,14 +79,14 @@ export function createAnalyticsUI({onRoute=()=>{},getData,getSports=()=>[],getCo
  $('bodyAdd').onclick=()=>editMeasurement(null);
  function exportView(r){$('exportSummary').textContent=r.length+' antrenamente · '+A.summary(r).sets+' serii · '+(data().measurements||[]).filter(m=>A.within(m.date,range())).length+' măsurători în perioada selectată.'}
  function fileBase(){return 'gym-'+localDate(Date.now())}
- $('exportExcel').onclick=()=>{try{downloadFile(fileBase()+'.xlsx',xlsx(A.exportTables(data(),range())),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');notify('Export Excel generat.')}catch(e){notify('Export nereușit: '+e.message)}};
+ $('exportExcel').onclick=()=>{try{downloadFile(fileBase()+'.xlsx',xlsx([...A.exportTables(data(),range()),{name:'Grupe musculare',rows:muscleExport(muscleReport(data().history,getSports(),range()))}]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');notify('Export Excel generat.')}catch(e){notify('Export nereușit: '+e.message)}};
  $('exportCsvSets').onclick=()=>downloadFile(fileBase()+'-serii.csv',csv(A.exportTables(data(),range())[1].rows),'text/csv;charset=utf-8');
  $('exportCsvSessions').onclick=()=>downloadFile(fileBase()+'-antrenamente.csv',csv(A.exportTables(data(),range())[0].rows),'text/csv;charset=utf-8');
  $('exportCsvBody').onclick=()=>downloadFile(fileBase()+'-masuratori.csv',csv(A.exportTables(data(),range())[2].rows),'text/csv;charset=utf-8');
  $('exportJson').onclick=exportBackup;
  $('exportCsvSports').onclick=()=>downloadFile(fileBase()+'-sporturi.csv',csv(sportCsv(selectedSports())),'text/csv;charset=utf-8');
  $('exportCsvEnergy').onclick=()=>downloadFile(fileBase()+'-calorii-sala.csv',csv(energyRows(rows())),'text/csv;charset=utf-8');
- $('exportExtendedExcel').onclick=()=>{try{const comp=[['Data','Grăsime (%)','Masă musculară (kg)','Metodă'],...getComposition().filter(r=>A.within(r.date,range())).map(r=>[r.date,r.fatPercent,r.muscleKg,r.method])];downloadFile(fileBase()+'-extins.xlsx',xlsx([...A.exportTables(data(),range()),{name:'Sporturi',rows:sportCsv(selectedSports())},{name:'Calorii sală',rows:energyRows(rows())},{name:'Compoziție',rows:comp}]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');notify('Export extins generat.')}catch(e){notify('Export nereușit: '+e.message)}};
+ $('exportExtendedExcel').onclick=()=>{try{const comp=[['Data','Grăsime (%)','Masă musculară (kg)','Metodă'],...getComposition().filter(r=>A.within(r.date,range())).map(r=>[r.date,r.fatPercent,r.muscleKg,r.method])];downloadFile(fileBase()+'-extins.xlsx',xlsx([...A.exportTables(data(),range()),{name:'Sporturi',rows:sportCsv(selectedSports())},{name:'Calorii sală',rows:energyRows(rows())},{name:'Calorii sesiuni',rows:[['Data','ID','kcal active','kcal totale','Greutate kg','Metodă'],...gymEnergy(rows()).map(({w,e})=>[workoutDate(w),w.id,e.active,e.gross,e.weightKg,e.quality])]},{name:'Grupe musculare',rows:muscleExport(muscleReport(data().history,getSports(),range()))},{name:'Compoziție',rows:comp}]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');notify('Export extins generat.')}catch(e){notify('Export nereușit: '+e.message)}};
  function render(){const r=rows();if(tab==='overview')overview(r);else if(tab==='exercise')exercise(r);else if(tab==='body'){body();renderBodyExtension()}else exportView(r)}
  return {render,open:(tab='overview')=>setTab(['overview','exercise','body','export'].includes(tab)?tab:'overview')};
 }

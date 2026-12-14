@@ -1,7 +1,8 @@
+import { weightForEstimate } from './energy.js';
 import * as E from './engine.js';
 import * as F from './focus-engine.js';
 import { restoreAccount, createAccountClient } from './account.js';
-import { emptyState, loadState } from './state-validation.js';
+import { loadState } from './state-validation.js';
 import { applyTheme } from './theme.js';
 import { createNavigation, observeDialogs } from './navigation.js';
 import { registerPwa } from './pwa.js';
@@ -155,9 +156,8 @@ function finish(partial = false, expiration = null) {
   telemetry?.observeGym(saved);
   if (expiration) {
     telemetry?.event('gym', saved.id, 'finish', saved.finished);
-    telemetry?.revoke('gym', saved.id);
   }
-  else telemetry?.endpoint('gym', saved.id, 'finish', saved.finished ?? Date.now(), null, notify);
+  else telemetry?.endpoint('gym', saved.id, 'finish', saved.finished ?? Date.now());
   if (!data.history.some(x => x.id === saved.id)) data.history.push(saved);
   s = null;
   handoff = false;
@@ -283,13 +283,12 @@ async function begin(p) {
   if (!s) {
     try {
       const template = data.programs.find((x) => x.id === p);
-      const locationChoice = telemetry.ask('gym');
       s = F.create(p, Date.now(), uid(), data.standard, data.configs, template, data.exerciseSets, {
         smartTimers: true, manualFinish: true, optimized: true, targetMinutes: data.prefs.workoutMinutes ?? 50,
       });
       F.selectWarmup(s, 'bike', Date.now());
       notify('');
-      telemetry?.endpoint('gym', s.id, 'start', s.start, locationChoice, alert);
+      telemetry?.endpoint('gym', s.id, 'start', s.start);
     } catch (e) {
       txt('status', e.message);
       return;
@@ -541,6 +540,7 @@ const account = createAccountClient({
 });
 const journal = createJournal({
   getHistory: () => data.history,
+  getEnergyWeight: w => weightForEstimate(data.measurements, w.journalDate||localDate(w.start), data.prefs.energyWeightKg),
   openIntegrity: (id) => integrityUI?.showOwn('gym', id),
   getSports: () => sportStore?.rows || [],
   openSport: (id) => sportsUI?.showDetail(id),
@@ -573,6 +573,7 @@ $('openPrograms').onclick = () => libraryUI.openPrograms();
 $('openLibrary').onclick = () => libraryUI.showLibrary();
 const analyticsUI = createAnalyticsUI({
   onRoute: (tab) => navigation?.go({screen:'analytics',detail:tab}),
+  openDay: d => { shown('journal', {detail:'day-'+d}); journal.openDay(d); },
   getData: () => data,
   getSports: () => sportStore?.rows || [],
   getComposition: () => sportStore?.composition || [],
@@ -744,8 +745,7 @@ navigation = createNavigation({
     switch (route.screen) {
       case 'account': accountUI.open(); break;
       case 'journal':
-        if (route.detail && data.history.some(w => w.id === route.detail)) journal.open(route.detail);
-        else { journal.reset(); route = {screen:'journal'}; }
+        if (!route.detail || !journal.open(route.detail)) { journal.reset(); route = {screen:'journal'}; }
         break;
       case 'library':
         route = libraryUI.restoreRoute(route);

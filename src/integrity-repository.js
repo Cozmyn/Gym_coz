@@ -102,23 +102,7 @@ export async function recordEvents(pool, user, sessionTag, raw, now = Date.now()
     return { accepted: events.map((e) => e.eventId), receivedAt: now };
   });
 }
-export async function saveLocation(pool, user, raw, now = Date.now()) {
-  const v = checked((x) => normalizeLocation(x, now), raw);
-  return transaction(pool, async (c) => {
-    await lock(c, user);
-    // Only a corresponding, recent server-received endpoint event permits a location.
-    const [rows] = await c.execute(
-      'SELECT seq FROM integrity_events WHERE user_id=? AND activity_kind=? AND activity_id=? AND event_type=? AND received_at>=? AND client_at BETWEEN ? AND ? LIMIT 1',
-      [user, v.kind, v.activityId, v.endpoint, now - 120000, v.at - 120000, v.at + 120000],
-    );
-    if (!rows.length) fail('Marcajul de activitate nu a ajuns la server.', 409);
-    await c.execute(
-      'INSERT INTO integrity_locations (user_id,activity_kind,activity_id,endpoint,lat,lon,accuracy_m,client_at,received_at) VALUES (?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE endpoint=VALUES(endpoint)',
-      [user, v.kind, v.activityId, v.endpoint, v.lat, v.lon, v.accuracy, v.at, now],
-    );
-    return { saved: true };
-  });
-}
+export async function saveLocation(){fail('Localizarea a fost eliminată.',410)}
 export async function clearLocations(pool, user) {
   return transaction(pool, async (c) => {
     await lock(c, user);
@@ -209,18 +193,7 @@ async function report(c, user, kind, id, now = Date.now(), serverRecord = null) 
     sessionTag: e.session_tag,
     data: JSON.parse(e.event_data),
   }));
-  const [lr] = await c.execute(
-    'SELECT endpoint,lat,lon,accuracy_m,client_at,received_at FROM integrity_locations WHERE user_id=? AND activity_kind=? AND activity_id=? AND received_at>? ORDER BY endpoint',
-    [user, kind, id, now - LOCATION_TTL],
-  );
-  const locations = lr.map((l) => ({
-    endpoint: l.endpoint,
-    lat: Number(l.lat),
-    lon: Number(l.lon),
-    accuracy: Number(l.accuracy_m),
-    at: Number(l.client_at),
-    receivedAt: Number(l.received_at),
-  }));
+  const locations = [];
   const [rv] = await c.execute(
     'SELECT changes_count,first_seen,last_changed FROM integrity_revisions WHERE user_id=? AND activity_kind=? AND activity_id=?',
     [user, kind, id],
@@ -254,7 +227,7 @@ async function report(c, user, kind, id, now = Date.now(), serverRecord = null) 
   const review = latest
     ? { decision: latest.decision, note: latest.note, createdAt: Number(latest.created_at), stale: !current }
     : null;
-  const status = current && latest.decision !== 'reset' ? latest.decision : result.status;
+  const status = latest?.decision==='excluded'?'excluded':current && latest.decision !== 'reset' ? latest.decision : result.status;
   const title =
     kind === 'gym'
       ? record.title || 'Workout ' + record.program
@@ -274,7 +247,7 @@ async function report(c, user, kind, id, now = Date.now(), serverRecord = null) 
     evidenceHash,
     review,
     locations,
-    eligibleForCompetition: status === 'approved',
+    eligibleForCompetition: latest?.decision !== 'excluded',
   };
 }
 // Internal only: use a record already read from the database in the same scoring transaction.

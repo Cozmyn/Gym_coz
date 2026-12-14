@@ -4,7 +4,6 @@ import { BadInput } from './validate.js';
 import { accessFor } from './profiles.js';
 import { digest } from './security.js';
 import { uuid, interval } from './integrity.js';
-import { competitionEvidence } from './integrity-repository.js';
 import { ACTIVITY_MAP, MET_VERSION } from '../public/activity-met.js';
 import {
   SCORE_VERSION,
@@ -369,18 +368,17 @@ async function calculate(c, comp, ms, ranges, now) {
   for (const m of ms) {
     const row = { windows: {}, unapproved: 0, noTiming: 0 };
     const items = to >= from ? await candidates(c, m.userId, from, to, now) : [];
-    // Only latest approved reviews are candidates. Revalidate each with the SAME
-    // integrity implementation as step 3, not a copied/looser rule.
-    const [approvals] = await c.execute(
-      "SELECT r.activity_kind,r.activity_id FROM integrity_reviews r WHERE r.user_id=? AND r.decision='approved' AND NOT EXISTS (SELECT 1 FROM integrity_reviews n WHERE n.user_id=r.user_id AND n.activity_kind=r.activity_kind AND n.activity_id=r.activity_id AND (n.created_at>r.created_at OR (n.created_at=r.created_at AND n.id>r.id)))",
+    // Include saved activities immediately. Only an explicit, latest moderation exclusion blocks them.
+    const [exclusions] = await c.execute(
+      "SELECT r.activity_kind,r.activity_id FROM integrity_reviews r WHERE r.user_id=? AND r.decision='excluded' AND NOT EXISTS (SELECT 1 FROM integrity_reviews n WHERE n.user_id=r.user_id AND n.activity_kind=r.activity_kind AND n.activity_id=r.activity_id AND (n.created_at>r.created_at OR (n.created_at=r.created_at AND n.id>r.id)))",
       [m.userId],
     );
-    const approved = new Set(approvals.map((a) => a.activity_kind + ':' + a.activity_id));
+    const excluded = new Set(exclusions.map(a=>a.activity_kind+':'+a.activity_id));
     const { weights } = to >= from ? await readMeasurements(c, m.userId, from, to) : { weights: [] },
       valid = [];
     for (const { kind, record } of items) {
       if (activityDate(kind, record) < m.joinDate) continue;
-      if (!approved.has(kind + ':' + record.id)) {
+      if (excluded.has(kind + ':' + record.id)) {
         row.unapproved++;
         continue;
       }
@@ -389,11 +387,6 @@ async function calculate(c, comp, ms, ranges, now) {
           'Limita de 2.000 de verificări a fost depășită. Alege o perioadă mai scurtă; rezultatul nu a fost trunchiat.',
           409,
         );
-      const report = await competitionEvidence(c, m.userId, kind, record, now);
-      if (!report.eligibleForCompetition) {
-        row.unapproved++;
-        continue;
-      }
       const activity = approvedActivity(kind, record, weights);
       if (activity) valid.push(activity);
       else row.noTiming++;

@@ -17,3 +17,33 @@ export function estimateGym(w,weight){
  const e=metCalories(v.met,weight?.kg,Math.min(warm.elapsedSeconds,(warm.endedAt-warm.startedAt)/1000));if(e){cardio={code:v.code,seconds:Math.min(warm.elapsedSeconds,(warm.endedAt-warm.startedAt)/1000),active:e.active,gross:e.gross};active+=e.active;gross+=e.gross}}
  return {version:MET_VERSION,weightKg:weight?.kg??null,weightDate:weight?.date??null,active:known||cardio?Math.round(active):null,gross:known||cardio?Math.round(gross):null,knownSets:known,totalSets:sets.length,cardio,sets,quality:known||cardio?'partial-execution-estimate':'unavailable'};
 }
+
+// Personal estimates only. Competition scoring continues to use recorded intervals.
+export function weightForEstimate(measurements,date,fallbackKg=null){
+ const prior=weightAt(measurements,date);if(prior)return {...prior,basis:'measured'};
+ const later=(measurements||[]).filter(m=>Number.isFinite(m.weight)&&m.weight>0).sort((a,b)=>a.date.localeCompare(b.date))[0];
+ if(later)return {kg:later.weight,date:later.date,basis:'later-measurement'};
+ return Number.isFinite(fallbackKg)&&fallbackKg>0?{kg:fallbackKg,date:null,basis:'user-estimate'}:null;
+}
+export function estimateGymSession(w,weight,now=Date.now()){
+ const detailed=estimateGym(w,weight),end=w.finished??now;
+ const elapsed=Number.isFinite(end)&&Number.isFinite(w.start)&&end>w.start?Math.min(21600,(end-w.start)/1000):0;
+ const seconds=w.finished!=null&&Number.isFinite(w.durationSeconds)&&w.durationSeconds>0
+  ?Math.min(21600,w.durationSeconds):elapsed;
+ if(!weight?.kg)return {...detailed,quality:'missing-weight',sessionSeconds:seconds,weightBasis:null};
+ if(!seconds||(!(w.logs||[]).length&&!w.warmup?.elapsedSeconds))return {...detailed,weightBasis:weight.basis??'measured',sessionSeconds:seconds};
+ const warm=w.warmup;
+ const cardioSeconds=warm?.confirmedAt!=null&&Number.isFinite(warm.elapsedSeconds)?Math.min(seconds,Math.max(0,warm.elapsedSeconds)):0;
+ const cardioMet=warm?.machine==='treadmill'?3.8:warm?.machine==='bike'?(variantFor('stationary','general')?.met??3.5):warm?.machine==='elliptical'?(variantFor('elliptical','moderate')?.met??5):3.5;
+ const strength=metCalories(3.5,weight.kg,seconds-cardioSeconds),cardio=metCalories(cardioMet,weight.kg,cardioSeconds);
+ const total=key=>Math.round((strength?.[key]??0)+(cardio?.[key]??0));
+ return {...detailed,active:total('active'),gross:total('gross'),quality:'session-met-estimate',
+  sessionSeconds:seconds,weightBasis:weight.basis??'measured',assumedStrengthMet:3.5,assumedCardioMet:cardioSeconds?cardioMet:null,
+  executionActive:detailed.active,executionGross:detailed.gross};
+}
+export function energyDescription(e){
+ if(e.quality==='missing-weight')return 'Adaugă greutatea corporală în Progres → Corp sau Setări standard.';
+ if(e.active==null)return 'Estimare indisponibilă: durata sau activitatea lipsesc.';
+ const basis=e.weightBasis==='later-measurement'?' · greutate dintr-o măsurătoare ulterioară':e.weightBasis==='user-estimate'?' · greutate introdusă pentru estimări':'';
+ return '≈'+e.active+' kcal active · '+e.gross+' kcal totale'+basis+' · estimare MET, nu măsurare';
+}

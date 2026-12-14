@@ -1,3 +1,4 @@
+import {estimateGymSession,energyDescription} from './energy.js';
 import {ACTIVITY_MAP} from './activity-met.js';
 const SPORT_NAMES=Object.fromEntries(Object.values(ACTIVITY_MAP).map(a=>[a.id,a.label]));
 import * as E from './engine.js';
@@ -19,7 +20,7 @@ const minText=s=>Math.floor(s/60)+' min';
 import {$,fmt,classElement as el,button as btn} from './ui.js';
 function dateLabel(date){return new Date(date+'T12:00:00').toLocaleDateString('ro-RO',{weekday:'long',day:'numeric',month:'long'})}
 function groupSets(w){const m=new Map();for(const l of w.logs){if(!m.has(l.slot))m.set(l.slot,{name:l.name,logs:[]});m.get(l.slot).logs.push(l)}return [...m.values()]}
-export function createJournal({getHistory,getSports=()=>[],openSport=()=>{},openIntegrity=()=>{},onRoute=()=>{},onChange,openDialog,closeDialog,notify}){
+export function createJournal({getHistory,getEnergyWeight=()=>null,getSports=()=>[],openSport=()=>{},openIntegrity=()=>{},onRoute=()=>{},onChange,openDialog,closeDialog,notify}){
  const today=new Date();let year=today.getFullYear(),month=today.getMonth(),date=null,archived=false,all=false,program='all',detail=null;
  const nodes={month:$('journalMonth'),days:$('journalDays'),summary:$('journalSummary'),list:$('journalList'),filter:$('journalFilter'),archive:$('journalArchive'),all:$('journalAll'),detail:$('journalDetail'),listView:$('journalListView')};
  function monthMove(n){const d=new Date(year,month+n,1);year=d.getFullYear();month=d.getMonth();date=null;all=false;render()}
@@ -27,7 +28,7 @@ export function createJournal({getHistory,getSports=()=>[],openSport=()=>{},open
  nodes.filter.onchange=()=>{program=nodes.filter.value;date=null;render()};
  nodes.archive.onclick=()=>{archived=!archived;date=null;all=archived;render()};
  nodes.all.onclick=()=>{all=!all;date=null;render()};
- $('journalBack').onclick=()=>{detail=null;onRoute(null);render()};
+ $('journalBack').onclick=()=>{detail=null;onRoute(date?'day-'+date:null);render()};
  function render(){
   const history=getHistory();if(detail){const w=history.find(x=>x.id===detail);if(w){renderDetail(w);return}detail=null}
   nodes.listView.hidden=false;nodes.detail.hidden=true;nodes.month.textContent=new Date(year,month,1).toLocaleDateString('ro-RO',{month:'long',year:'numeric'});nodes.archive.textContent=archived?'← Jurnal':'Arhivate';nodes.all.textContent=all?'Doar luna':'Toate sesiunile';const choices=new Map([['all','Toate programele'],['A','Workout A'],['B','Workout B']]);for(const w of history)if(!choices.has(w.program))choices.set(w.program,w.programName||workoutTitle(w));nodes.filter.replaceChildren();for(const [id,name] of choices){const option=el('option','',name);option.value=id;nodes.filter.append(option)}if(!choices.has(program))program='all';nodes.filter.value=program;
@@ -44,11 +45,23 @@ export function createJournal({getHistory,getSports=()=>[],openSport=()=>{},open
  function renderDetail(w){
   nodes.listView.hidden=true;nodes.detail.hidden=false;$('journalDetailTitle').textContent=workoutTitle(w);$('journalDetailDate').textContent=dateLabel(workoutDate(w))+' · '+minText(duration(w))+' · '+(w.status==='partial'?'Parțial':'Finalizat');
   $('journalIntegrity').hidden=!!w.archived;$('journalIntegrity').onclick=()=>openIntegrity(w.id);
-  const m=E.sessionMetrics(w);$('journalDetailTotals').textContent=m.sets+' serii · '+m.reps+' rep. · '+fmt(m.volume)+' kg volum';
+  const m=E.sessionMetrics(w);$('journalDetailTotals').textContent=m.sets+' serii · '+m.reps+' rep. · '+fmt(m.volume)+' kg volum · '+energyDescription(estimateGymSession(w,getEnergyWeight(w)));
   $('journalNotes').textContent=(w.closedReason?'Închis automat după 2 ore offline sau fără aplicația activă.\n':'')+(w.notes||'Fără observații.');const warm=w.warmup;$('journalWarmup').hidden=!warm;if(warm){$('journalWarmupSummary').textContent=(F.warmupMachines[warm.machine]||warm.machine)+' · '+Math.floor((warm.elapsedSeconds??0)/60)+' min '+((warm.elapsedSeconds??0)%60)+' s · '+(warm.distanceKm==null?'Distanță nespecificată':Number(warm.distanceKm.toFixed(3)).toLocaleString('ro-RO')+' km')+(warm.confirmedAt==null?' · neconfirmată':'')};$('journalEdit').onclick=()=>editWorkout(w);$('journalArchiveOne').textContent=w.archived?'Restaurează':'Arhivează sesiunea';$('journalArchiveOne').onclick=()=>{if(!w.archived&&!confirm('Arhivezi sesiunea? Nu va fi inclusă în statistici sau progresie. O poți restaura oricând.'))return;w.archived=!w.archived;onChange();detail=null;onRoute(null);render();notify(w.archived?'Sesiune arhivată.':'Sesiune restaurată.')};
   const container=$('journalExerciseList');container.replaceChildren();for(const group of groupSets(w)){const card=el('div','panel journal-exercise');card.append(el('strong','',group.name),el('small','muted',fmt(group.logs.reduce((a,l)=>a+l.kg*l.reps,0))+' kg volum'));const table=el('table','journal-table'),head=el('thead'),hr=el('tr');for(const v of ['Serie','kg','Rep.','Volum',''])hr.append(el('th','',v));head.append(hr);const body=el('tbody');for(const l of group.logs){const tr=el('tr');for(const v of [l.number,fmt(l.kg),l.reps,fmt(l.kg*l.reps)])tr.append(el('td','',String(v)));const td=el('td');td.append(btn('Editează',()=>editSet(w,l),'link-button accent'));tr.append(td);body.append(tr);if(l.notes||l.rir!=null||l.rpe!=null||l.pain!=null){const extra=el('tr'),cell=el('td','set-note',[l.rir!=null?'RIR '+l.rir:'',l.rpe!=null?'RPE '+l.rpe:'',l.pain!=null?'Durere '+l.pain+'/10':'',l.notes].filter(Boolean).join(' · '));cell.colSpan=5;extra.append(cell);body.append(extra)}}table.append(head,body);card.append(table);container.append(card)}if(!w.logs.length)container.append(el('p','muted','Nicio serie confirmată.'));
  }
  function editWorkout(w){openDialog('Editează antrenamentul','<label>Nume<input id="jwTitle" maxlength="120"></label><div class="fields"><label>Dată<input id="jwDate" type="date" required></label><label>Durată (minute)<input id="jwMinutes" type="number" step="any" min="0" max="525600" required></label></div><label>Observații<textarea id="jwNotes" maxlength="3000"></textarea></label>',()=>{updateWorkout(w,{title:$('jwTitle').value,date:$('jwDate').value,minutes:$('jwMinutes').value,notes:$('jwNotes').value});onChange();render();notify('Antrenament actualizat.')});$('jwTitle').value=workoutTitle(w);$('jwDate').value=workoutDate(w);$('jwMinutes').value=Number((duration(w)/60).toFixed(3));$('jwNotes').value=w.notes||''}
  function editSet(w,l){openDialog('Editează seria '+l.number,'<div class="fields"><label>Greutate (kg)<input id="jsKg" type="number" min="0" max="2000" step="any" required></label><label>Repetări<input id="jsReps" type="number" min="1" max="500" step="1" required></label><label>RIR<input id="jsRir" type="number" min="0" max="10" step="any"></label><label>RPE<input id="jsRpe" type="number" min="0" max="10" step="any"></label><label>Durere (0–10)<input id="jsPain" type="number" min="0" max="10" step="1"></label></div><label>Observații<textarea id="jsNotes" maxlength="1000"></textarea></label>',()=>{editJournalSet(w,l.id,{kg:$('jsKg').value,reps:$('jsReps').value,rir:$('jsRir').value,rpe:$('jsRpe').value,pain:$('jsPain').value,notes:$('jsNotes').value});onChange();render();notify('Serie corectată. Volumul a fost recalculat.')});for(const [id,k] of [['jsKg','kg'],['jsReps','reps'],['jsRir','rir'],['jsRpe','rpe'],['jsPain','pain'],['jsNotes','notes']])$(id).value=l[k]??''}
- return {render,reset:()=>{detail=null;render()},open:id=>{detail=id;render()}};
+ function openDay(day){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day)return false;
+  year=Number(day.slice(0,4));month=Number(day.slice(5,7))-1;date=day;archived=false;all=false;program='all';detail=null;
+  const matching=getHistory().filter(w=>!w.archived&&workoutDate(w)===day);
+  if(matching.length===1&&!getSports().some(s=>s.date===day))detail=matching[0].id;
+  render();return true;
+ }
+ function open(id){
+  if(typeof id==='string'&&id.startsWith('day-'))return openDay(id.slice(4));
+  if(!getHistory().some(w=>w.id===id))return false;
+  detail=id;render();return true;
+ }
+ return {render,reset:()=>{detail=null;date=null;render()},open,openDay};
 }

@@ -5,7 +5,7 @@ import http from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {createPool,initialize} from '../src/database.js';
 import {createApi} from '../src/api.js';
-test('sport API: private route, external kcal provenance, idempotency, weight and deletion',{skip:process.env.TEST_MYSQL!=='1',timeout:120000},async t=>{
+test('sport API: location-free storage, external kcal provenance, idempotency, weight and deletion',{skip:process.env.TEST_MYSQL!=='1',timeout:120000},async t=>{
  const pool=createPool();await initialize(pool);let api;const server=http.createServer((req,res)=>api(req,res,new URL(req.url,'http://localhost')));await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const origin='http://127.0.0.1:'+server.address().port,invite='sport-'+randomUUID(),password='sport-test-password-2026',ids=[];api=createApi(pool,{origin,signupToken:invite,secure:false});
  t.after(async()=>{for(const id of invitations){await pool.execute('DELETE FROM admin_audit_log WHERE subject_id=?',[id]);await pool.execute('DELETE FROM account_invitations WHERE id=?',[id])}for(const id of ids)await pool.execute('DELETE FROM users WHERE id=?',[id]);await new Promise(r=>server.close(r));await pool.end()});
@@ -23,7 +23,7 @@ test('sport API: private route, external kcal provenance, idempotency, weight an
  const list=await call('sports','GET',undefined,a.cookie);assert.equal(list.p.rows.length,1);assert.equal(list.p.rows[0].route,undefined);assert.equal(list.cache,'no-store');
  assert.equal((await call('sports/run-1','GET',undefined,b.cookie)).status,404);
  assert.equal((await call('sports','GET',undefined,b.cookie)).p.rows.length,0);
- assert.equal((await call('sports/run-1','GET',undefined,a.cookie)).p.record.route.length,2);
+ assert.equal((await call('sports/run-1','GET',undefined,a.cookie)).p.record.route,undefined);
  assert.equal((await call('sports?from=2026-12-02','GET',undefined,a.cookie)).p.rows.length,0);
  assert.equal((await call('sports','POST',{userId:aid,record:{...record,id:'invalid',activeSeconds:999}},a.cookie)).status,400);
  const comp={date:'2026-12-01',fatPercent:20,muscleKg:33,method:'bia'};
@@ -33,6 +33,8 @@ test('sport API: private route, external kcal provenance, idempotency, weight an
  assert.equal((await call('composition','PUT',{userId:aid,record:comp},b.cookie)).status,403);
  assert.equal((await call('composition','DELETE',{userId:aid,date:comp.date},a.cookie)).status,200);
  const before=(await call('sports/run-1','GET',undefined,a.cookie)).p.record;
+ assert.equal(before.distanceKm,.2);assert.equal(before.gpsStatus,undefined);
+ const [storedRoute]=await pool.execute('SELECT route_json FROM sport_activities WHERE user_id=? AND activity_id=?',[aid,record.id]);assert.equal(storedRoute[0].route_json,'[]');
  const patch={activeSeconds:120,totalSeconds:180,notes:'Corecție',distanceKm:.3,externalKcal:20,externalKind:'active',externalSource:'Garmin'};
  assert.equal((await call('sports/run-1','PUT',{userId:bid,expected:before.editVersion,patch},b.cookie)).status,404);
  assert.equal((await call('sports/run-1','PUT',{userId:aid,expected:before.editVersion,patch:{route:[]}},a.cookie)).status,400);
@@ -44,7 +46,7 @@ test('sport API: private route, external kcal provenance, idempotency, weight an
  assert.deepEqual(after.route,before.route);assert.equal(after.distanceSource,'manual');
  assert.equal((await call('sports/run-1','PUT',{userId:aid,expected:before.editVersion,patch},a.cookie)).status,409);
  const evidence=await call('integrity?kind=sport&id=run-1','GET',undefined,a.cookie);
- assert.equal(evidence.status,200);assert.equal(evidence.p.eligibleForCompetition,false);
+ assert.equal(evidence.status,200);assert.equal(evidence.p.eligibleForCompetition,true);
  const [revisions]=await pool.execute("SELECT changes_count FROM integrity_revisions WHERE user_id=? AND activity_kind='sport' AND activity_id='run-1'",[aid]);
  assert.equal(Number(revisions[0].changes_count),1);
  assert.equal((await call('sports','POST',{userId:aid,record:{...record,id:'fake-edit',recordedTiming:{activeSeconds:60,totalSeconds:60}}},a.cookie)).status,400);

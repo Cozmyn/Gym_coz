@@ -2,7 +2,7 @@ import * as E from './engine.js';
 import * as F from './focus-engine.js';
 import * as P from './programs.js';
 import { details } from './catalog.js';
-import { estimateGym, weightAt } from './energy.js';
+import { estimateGymSession, weightForEstimate, energyDescription } from './energy.js';
 import { localDate } from './journal.js';
 import { $, txt, fmt } from './ui.js';
 import { applyTheme, themeValue } from './theme.js';
@@ -56,6 +56,7 @@ export function bindFocusDialogs({
           .join('') +
         '</div>' +
         field('pref_workoutMinutes', 'Durată țintă totală (min.)', data.prefs.workoutMinutes ?? 50, 30, 120) +
+        '<label>Greutate pentru estimări kcal (kg, opțional)<input id="pref_energyWeight" type="number" min="1" max="500" step="0.1" value="'+(data.prefs.energyWeightKg??'')+'"></label>' +
         '<p class="menu-caption">Include 10 min încălzire. Estimarea avertizează, dar nu scurtează pauzele.</p>' +
         '<label>Aspect<select id="pref_theme"><option value="dark">Întunecat</option><option value="light">Deschis · fundal alb</option></select></label>' +
         [
@@ -75,7 +76,7 @@ export function bindFocusDialogs({
               '</label>',
           )
           .join('') +
-        '<p class="menu-caption">Permisiunea GPS se solicită la începutul fiecărui antrenament. Sunetul și vibrația nu sunt garantate când browserul este suspendat.</p>',
+        '<p class="menu-caption">Sunetul și vibrația nu sunt garantate când browserul este suspendat.</p>',
       () => {
         const data = getData();
         const vals = {};
@@ -87,6 +88,9 @@ export function bindFocusDialogs({
         }
         const minutes = Number($('pref_workoutMinutes').value);
         if (!P.validWorkoutMinutes(minutes)) throw Error('Durată țintă între 30 și 120 minute.');
+        const rawWeight = $('pref_energyWeight').value.trim(), energyWeight = Number(rawWeight);
+        if (rawWeight && (!Number.isFinite(energyWeight)||energyWeight<1||energyWeight>500)) throw Error('Greutate invalidă.');
+        if (rawWeight) data.prefs.energyWeightKg = energyWeight; else delete data.prefs.energyWeightKg;
         data.standard = vals;
         data.prefs.workoutMinutes = minutes;
         const active = getSession();
@@ -226,7 +230,8 @@ export function bindFocusDialogs({
       m = E.sessionMetrics(s);
     openDialog('Seriile antrenamentului', '<p id="metrics" class="muted"></p><div id="setRows"></div>');
     txt('metrics', m.sets + ' serii · ' + m.reps + ' repetări · ' + fmt(m.volume) + ' kg volum');
-    const energy = estimateGym(s, weightAt(data.measurements, localDate(s.start)));
+    const energy = estimateGymSession(s, weightForEstimate(data.measurements, localDate(s.start), data.prefs.energyWeightKg));
+    const energyLine = document.createElement('p'); energyLine.className='muted'; energyLine.textContent=energyDescription(energy); $('setRows').before(energyLine);
     for (const l of s.logs) {
       const d = document.createElement('div');
       d.className = 'set-row';
