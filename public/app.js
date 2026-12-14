@@ -540,7 +540,7 @@ const account = createAccountClient({
 });
 const journal = createJournal({
   getHistory: () => data.history,
-  getEnergyWeight: w => weightForEstimate(data.measurements, new Date(w.start).toISOString().slice(0,10), data.prefs.energyWeightKg),
+  getEnergyWeight: w => weightForEstimate(data.measurements, (w.journalDate||new Date(w.start).toLocaleDateString('sv-SE')), data.prefs.energyWeightKg),
   openIntegrity: (id) => integrityUI?.showOwn('gym', id),
   getSports: () => sportStore?.rows || [],
   openSport: (id) => sportsUI?.showDetail(id),

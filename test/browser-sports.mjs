@@ -33,34 +33,22 @@ try{
  await openSport('Fotbal');await page.locator('#sportManual').click();await page.locator('#sportReviewMinutes').fill('60');
  assert.equal(await page.locator('#sportReviewDistanceWrap').isVisible(),false);
  await page.locator('#sportReviewSave').click();await home();await journal();assert.match(await page.locator('#journalSportsList').innerText(),/Fotbal/);await homeFromJournal();
- // A browser-level refusal must produce clear instructions and not start a watch.
- await page.evaluate(()=>{window.__denyFix=true});
- await openSport('Alergare');await page.locator('#sportStart').click();
- await page.waitForFunction(()=>document.querySelector('#sportFeedback').textContent.includes('setările site-ului'));
- assert.equal(await page.evaluate(()=>window.__gpsWatches),0);assert.equal(await page.evaluate(()=>window.__gpsFixes),1);
+ // Timer, manual distance and no location collection.
+ await openSport('Alergare');await page.locator('#sportStart').click();await page.locator('#sportLive').waitFor({state:'visible'});
+ assert.equal(await page.evaluate(()=>window.__gpsWatches),0);assert.equal(await page.evaluate(()=>window.__gpsFixes),0);
  await page.waitForTimeout(1200);await page.locator('#sportFinish').click();
  await page.locator('#sportReview').waitFor({state:'visible'});await page.locator('#sportReviewDistance').fill('1');
  await page.locator('#sportReviewSave').click();await home();await journal();assert.match(await page.locator('#journalSportsList').innerText(),/1 km/);await homeFromJournal();
  await page.locator('#homeSettings').click();assert.equal(await page.locator('#pref_gps,#pref_integrity_location').count(),0);await page.locator('#dialogSave').click();
  await page.locator('#openAnalytics').click();assert.match(await page.locator('#combinedActivityKpis').innerText(),/350/);
  assert.match(await page.locator('#sportBreakdown').innerText(),/Fotbal/);await page.locator('[data-nav=home]').click();
- await page.evaluate(()=>{window.__denyFix=false});await openSport('Alergare');await page.locator('#sportStart').click();
- await page.waitForFunction(()=>window.__gpsWatches===1);
- await page.evaluate(()=>window.__gpsCallbacks.success({coords:{latitude:50,longitude:8,accuracy:5},timestamp:Date.now()}));
- await page.waitForFunction(()=>!document.querySelector('#sportLiveRoute').hidden);
- await page.waitForTimeout(4200);
- await page.evaluate(()=>window.__gpsCallbacks.success({coords:{latitude:50.0001,longitude:8,accuracy:5},timestamp:Date.now()}));
- await page.waitForFunction(()=>document.querySelector('#sportLiveDistance').textContent.includes('km GPS'));
- await page.locator('#sportFinish').click();await page.locator('#sportReview').waitFor({state:'visible'});
- await page.screenshot({path:'sports-review.png',fullPage:true});
- await page.locator('#sportReviewClearRoute').click();await page.locator('#sportReviewDistance').fill('0.2');
- await page.locator('#sportReviewSave').click();await home();await journal();assert.match(await page.locator('#journalSportsList').innerText(),/0,2 km/);
- assert.ok(await page.evaluate(()=>window.__gpsClears)>=1);await homeFromJournal();
- // Explicit decline: no browser permission request and no tracking.
- await page.evaluate(()=>{window.__beforeFix=window.__gpsFixes});
- page.removeAllListeners('dialog');page.on('dialog',d=>d.message().startsWith('Permiți accesul la GPS')?d.dismiss():d.accept());
  await openSport('Alergare');await page.locator('#sportStart').click();await page.locator('#sportLive').waitFor({state:'visible'});
- assert.equal(await page.evaluate(()=>window.__gpsFixes),await page.evaluate(()=>window.__beforeFix));
+ assert.equal(await page.locator('#sportLiveRoute,#sportGps,#sportVerificationLocation,#sportReviewClearRoute').count(),0);
+ await page.waitForTimeout(1200);await page.locator('#sportFinish').click();await page.locator('#sportReview').waitFor({state:'visible'});
+ await page.locator('#sportReviewDistance').fill('0.2');await page.screenshot({path:'sports-review.png',fullPage:true});
+ await page.locator('#sportReviewSave').click();await home();await journal();assert.match(await page.locator('#journalSportsList').innerText(),/0,2 km/);await homeFromJournal();
+ await openSport('Alergare');await page.locator('#sportStart').click();await page.locator('#sportLive').waitFor({state:'visible'});
+ assert.equal(await page.evaluate(()=>window.__gpsFixes),0);assert.equal(await page.evaluate(()=>window.__gpsWatches),0);
  await page.locator('#sportCancel').click();await home();
  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await page.reload();await home();
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
@@ -70,5 +58,5 @@ try{
  assert.match(await page.locator('#journalSportsList').innerText(),/Înot/);assert.match(await page.locator('#journalSportsList').innerText(),/1 km/);
  await homeFromJournal();await page.locator('[data-program=A]').click();await page.locator('#live').waitFor({state:'visible'});
  assert.deepEqual(errors,[]);
- console.log('Quick sports: manual, external kcal, per-session GPS permission, denial guidance, route, offline, Home return and gym regression passed.');
+ console.log('Quick sports: manual, external kcal, location-free timer and manual distance, offline, Home return and gym regression passed.');
 }finally{await browser.close()}
