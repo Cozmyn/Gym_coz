@@ -70,6 +70,7 @@ export async function restoreAccount(){
 export function createAccountClient({initial,getState,applyState,report}){
  const selection=initial.selection,member=selection?.kind==='account';
  let confirmed=initial.envelope?.state??null,revision=initial.envelope?.revision??0;
+ let generation=0,pendingGeneration=0,confirmedGeneration=0;
  let serial=confirmed?JSON.stringify(confirmed):null,pending=null,running=null,restoring=false,stopped=false,blocked=false,unreachable=false,needsRefresh=false,status='',recoveryDraft=null,checkingSession=null,loggingOut=false;
  function publish(text){status=text;report(text)}
  const matches=()=>member&&sameSelection(selection,selected());
@@ -97,7 +98,7 @@ export function createAccountClient({initial,getState,applyState,report}){
    if(next!==serial)recoveryDraft=JSON.parse(next);
    if(!navigator.onLine)offline();return false;
   }
-  pending=next;
+  pending=next;pendingGeneration=++generation;
   publish('Se salvează pe server…');
   // No localStorage snapshot, no background offline replay. Only in-flight RAM.
   queueMicrotask(()=>{void flush()});return true;
@@ -119,12 +120,12 @@ export function createAccountClient({initial,getState,applyState,report}){
     if(needsRefresh){if(pending){recoveryDraft=JSON.parse(pending);pending=null}await refresh();return false}
     if(!pending){await refresh();return true}
     while(pending){
-     const sent=pending;
+     const sent=pending,sentGeneration=pendingGeneration;
      const payload=await request('state','PUT',{userId:selection.id,revision,state:JSON.parse(sent)});
      if(!matches())throw err('Cont schimbat.',401);
-     confirmed=JSON.parse(sent);serial=sent;revision=payload.revision;unreachable=false;
+     confirmed=JSON.parse(sent);serial=sent;revision=payload.revision;confirmedGeneration=sentGeneration;unreachable=false;
      rememberSession(selection.id,confirmed.session);
-     if(pending===sent)pending=null;
+     if(pendingGeneration===sentGeneration)pending=null;
      if(!navigator.onLine){offline();return !pending}
     }
     publish(synced());return true;
@@ -146,11 +147,12 @@ export function createAccountClient({initial,getState,applyState,report}){
  }
  async function commit(state){
   if(!save(state))return false;
-  const target=JSON.stringify(state);
-  while(running||pending){
+  const goal=pending?pendingGeneration:confirmedGeneration;
+  while(confirmedGeneration<goal){
    if(!await flush())return false;
+   if(!pending&&confirmedGeneration<goal)return false;
   }
-  return !needsRefresh&&serial===target;
+  return !needsRefresh&&confirmedGeneration>=goal;
  }
  async function login({email,password,invite,signup}){
   const payload=await request('auth/'+(signup?'signup':'login'),'POST',{email,password,invite});

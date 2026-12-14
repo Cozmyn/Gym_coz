@@ -94,7 +94,7 @@ export function createSportStore({account,getMeasurements,onChange=()=>{},onErro
  function loadComposition(){return run(async()=>{const p=await request('composition');state.composition=p.rows;return clone(p.rows)})}
  function saveComposition(row){return run(async()=>{const saved=(await request('composition','PUT',{record:row})).record;state.composition=[saved,...state.composition.filter(r=>r.date!==saved.date)].sort((a,b)=>b.date.localeCompare(a.date));return saved})}
  function removeComposition(date){return run(async()=>{await request('composition','DELETE',{date});state.composition=state.composition.filter(r=>r.date!==date)})}
- async function prepareLogout(){await initialize;await chain;return !state.active&&await refresh()}
+ async function prepareLogout(){await initialize;await chain;return await refresh()&&!state.active}
  async function clearCache(){state={active:null,activeRevision:0,rows:[],composition:[],truncated:false}}
  function localExport(){return {schemaVersion:1,scope,activities:clone(state.rows),active:clone(state.active),composition:clone(state.composition),legacyRecovery:legacy?clone(legacy):undefined,note:'Date citite de pe server; eventualele activități vechi neconfirmate apar doar în legacyRecovery.'}}
  if(member){
