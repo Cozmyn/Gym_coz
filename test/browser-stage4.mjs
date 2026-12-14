@@ -38,5 +38,11 @@ try{
  await context.setOffline(false);await page.waitForFunction(()=>document.querySelector('#analyticsSync').textContent.startsWith('Sincronizat'),{},{timeout:20000});const remote=await page.evaluate(()=>fetch('./api/state').then(r=>r.json()));assert.equal(remote.state.measurements[0].weight,82.1);
  const db=createPool();try{const [ms]=await db.execute('SELECT weight_kg,waist_cm,notes FROM body_measurements WHERE user_id=?',[seeded.userId]);assert.equal(ms.length,1);assert.equal(Number(ms[0].weight_kg),82.1);assert.equal(Number(ms[0].waist_cm),92);assert.equal(ms[0].notes,'Dimineața')}finally{await db.end()}
  await page.locator('[data-nav=Jurnal]').click();await page.locator('#journalAll').click();await page.locator('.journal-card').first().click();await page.locator('.journal-exercise button').last().click();await page.locator('#jsKg').fill('47.5');await page.locator('#dialogSave').click();await page.locator('[data-nav=Progres]').click();assert.match(await page.locator('#analyticsKpis').innerText(),/2.130 kg/);
+ await page.locator('[data-nav=Jurnal]').click();await page.locator('#journalAll').click();await page.locator('.journal-card').first().click();
+ page.once('dialog',d=>d.dismiss());await page.locator('#journalDelete').click();assert.ok(await page.locator('#journalDetail').isVisible());
+ page.once('dialog',d=>d.accept());await page.locator('#journalDelete').click();
+ await page.waitForFunction(()=>document.querySelector('#journalSync').textContent.startsWith('Sincronizat'),{},{timeout:20000});
+ const afterDelete=await page.evaluate(()=>fetch('./api/state').then(r=>r.json()));assert.equal(afterDelete.state.history.length,2);
+ assert.ok(!afterDelete.state.history.some(w=>w.id==='analytics-1'));assert.ok(afterDelete.state.history.some(w=>w.id==='analytics-0'));assert.ok(afterDelete.state.history.some(w=>w.id==='analytics-2'));
  assert.deepEqual(errors,[]);
 }finally{await browser.close()}
