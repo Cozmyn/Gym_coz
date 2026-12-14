@@ -12,7 +12,7 @@ import {ownReport,reviewActivity} from '../src/integrity-repository.js';
 import {createCompetition,rotateCompetitionCode,previewCompetition,joinCompetition,finalizeCompetition} from '../src/competition-repository.js';
 import {utcDate,addDays} from '../src/competition-score.js';
 import * as F from '../public/focus-engine.js';
-test('ten participants: private competition, current approvals, caps, consent, team results and final snapshot',{skip:process.env.TEST_MYSQL!=='1',timeout:120000},async t=>{
+test('ten participants: private competition, automatic eligibility, caps, consent, team results and final snapshot',{skip:process.env.TEST_MYSQL!=='1',timeout:120000},async t=>{
  const pool=createPool();await initialize(pool);let api;const server=http.createServer((req,res)=>api(req,res,new URL(req.url,'http://localhost')));await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const origin='http://127.0.0.1:'+server.address().port,invite='competition-'+randomUUID(),password='competition-test-password-2026',ids=[],comps=[];api=createApi(pool,{origin,signupToken:invite,secure:false});
  t.after(async()=>{for(const id of invitations){await pool.execute('DELETE FROM admin_audit_log WHERE subject_id=?',[id]);await pool.execute('DELETE FROM account_invitations WHERE id=?',[id])}for(const id of comps)await pool.execute('DELETE FROM competitions WHERE id=?',[id]);for(const id of ids){await pool.execute('DELETE FROM admin_audit_log WHERE actor_id=?',[id]);await pool.execute('DELETE FROM users WHERE id=?',[id])}await new Promise(r=>server.close(r));await pool.end()});
@@ -52,16 +52,15 @@ test('ten participants: private competition, current approvals, caps, consent, t
  const run=(rid,seconds,distance,external=999)=>({id:rid,activity:'run',variant:'steady',date,source:'manual',startedAt:null,finishedAt:null,totalSeconds:seconds,activeSeconds:seconds,distanceSource:'manual',distanceKm:distance,externalKcal:external,externalKind:'active',externalSource:'test',route:[],gpsStatus:'off'});
  await insertSport(pool,aid,run('a1',1800,5));await insertSport(pool,aid,run('a2',2700,6));await insertSport(pool,aid,run('a3',1800,5));await insertSport(pool,bid,run('b1',300,.5));await insertSport(pool,bid,run('b2',3600,8));
  async function approve(user,rid,decision='approved'){const report=await ownReport(pool,user,'sport',rid);return reviewActivity(pool,actor,{userId:user,kind:'sport',id:rid,decision,note:'Synthetic review',evidenceHash:report.evidenceHash})}
- for(const rid of ['a1','a2','a3'])await approve(aid,rid);await approve(bid,'b1');
+ // No administrator approval: all eligible activities count immediately.
  // Real Focus history: reuse the existing engine and account state repository,
  // not a fabricated sports representation of a gym session.
  const start=Math.max(Date.parse(date+'T00:00:00Z'),Date.now()-60000),gym=F.create('A',start,'gym-competition-test',{work:1,rest:0,transition:0,prepare:0});
  gym.items=gym.items.slice(0,1);gym.items[0].sets=1;F.start(gym,start);F.tick(gym,start+1000);F.confirmSet(gym,{kg:40,reps:12},start+1000,'gym-set');gym.journalDate=date;
  const gs=await readState(pool,gymUser);gs.state.history=[gym];assert.ok(!(await writeState(pool,gymUser,gs.revision,gs.state)).conflict);
- const gr=await ownReport(pool,gymUser,'gym',gym.id);await reviewActivity(pool,actor,{userId:gymUser,kind:'gym',id:gym.id,decision:'approved',note:'Synthetic gym review',evidenceHash:gr.evidenceHash});
  const shared=await call(common+'&body=1','GET',undefined,a.cookie);assert.equal(shared.status,200,JSON.stringify(shared.p));
  assert.ok(shared.p.participantCount>=11);assert.equal(shared.p.own.score.recorded.sessions,3);assert.equal(shared.p.own.score.minutes,60);assert.equal(shared.p.own.score.sessions,2);
- const other=shared.p.rows.find(r=>r.alias==='Private name B');assert.equal(other.score.recorded.sessions,2);assert.equal(other.score.sessions,1);assert.ok(!JSON.stringify(shared.p).includes(a.p.user.email));assert.ok(!JSON.stringify(shared.p).includes('weightKg'));
+ const other=shared.p.rows.find(r=>r.alias==='Private name B');assert.equal(other.score.recorded.sessions,2);assert.equal(other.score.sessions,2);assert.ok(!JSON.stringify(shared.p).includes(a.p.user.email));assert.ok(!JSON.stringify(shared.p).includes('weightKg'));
  const filtered=await call(common+'&discipline=run&metric=minutes','GET',undefined,a.cookie);
  // Other parallel SQL tests may create/delete accounts between requests.
  assert.ok(filtered.p.rows.some(r=>r.isMe));assert.ok(filtered.p.rows.some(r=>r.alias==='Private name B'));assert.ok(filtered.p.rows.some(r=>r.alias==='Private 3'));
@@ -77,10 +76,11 @@ test('ten participants: private competition, current approvals, caps, consent, t
  assert.equal((await call(board+'?body=1','GET',undefined,a.cookie)).p.bodyRows.length,0);
  await saveProfile(pool,bid,{displayName:'Private name B',shareStats:false});assert.equal((await call(board,'GET',undefined,a.cookie)).p.participantCount,9);assert.equal((await call(board,'GET',undefined,b.cookie)).status,403);
  await saveProfile(pool,bid,{shareStats:true,shareBody:true});assert.equal((await call(board,'GET',undefined,a.cookie)).p.participantCount,10);
- // A later matching manual entry changes the evidence hash of the older ones.
- await insertSport(pool,aid,run('a4',1800,5));live=await call(board,'GET',undefined,a.cookie);assert.equal(live.status,200);assert.equal(live.p.own.score.sessions,1);assert.equal(live.p.own.unapproved,3);
- await approve(aid,'a1');await approve(aid,'a3');await approve(aid,'a4');
- gym.logs[0].kg=45;const revisedGym=await readState(pool,gymUser);revisedGym.state.history=[gym];await writeState(pool,gymUser,revisedGym.revision,revisedGym.state);const changedGym=await call(board+'?discipline=gym&metric=sessions','GET',undefined,a.cookie);assert.equal(changedGym.status,200);assert.equal(changedGym.p.rows.length,0);
+ // A matching manual entry is deduplicated without blocking valid activities.
+ await insertSport(pool,aid,run('a4',1800,5));live=await call(board,'GET',undefined,a.cookie);assert.equal(live.status,200);assert.equal(live.p.own.score.sessions,2);assert.equal(live.p.own.unapproved,0);assert.equal(live.p.own.score.duplicates,2);
+ await approve(aid,'a2','excluded');live=await call(board,'GET',undefined,a.cookie);assert.equal(live.p.own.score.sessions,1);assert.equal(live.p.own.unapproved,1);
+ await approve(aid,'a2','reset');live=await call(board,'GET',undefined,a.cookie);assert.equal(live.p.own.score.sessions,2);assert.equal(live.p.own.unapproved,0);
+ gym.logs[0].kg=45;const revisedGym=await readState(pool,gymUser);revisedGym.state.history=[gym];await writeState(pool,gymUser,revisedGym.revision,revisedGym.state);const changedGym=await call(board+'?discipline=gym&metric=sessions','GET',undefined,a.cookie);assert.equal(changedGym.status,200);assert.equal(changedGym.p.rows.length,1);
  assert.equal((await call('admin/competitions/'+id+'/finalize','POST',{userId:actor},ac)).status,409);
  await finalizeCompetition(pool,actor,id,now+86400000);
  const frozen=await call(board,'GET',undefined,a.cookie);assert.equal(frozen.status,200);assert.equal(frozen.p.status,'finalized');assert.equal(frozen.p.own.score.minutes,60);

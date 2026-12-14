@@ -8,7 +8,7 @@ import {createApi} from '../src/api.js';
 import {grantAdmin} from '../src/profiles.js';
 import {pruneEvidence} from '../src/integrity-repository.js';
 import * as F from '../public/focus-engine.js';
-test('integrity: evidence replay, location consent, report authorization, audited review and overlap',{skip:process.env.TEST_MYSQL!=='1',timeout:120000},async t=>{
+test('integrity: evidence replay, disabled location, report authorization, audited review and overlap',{skip:process.env.TEST_MYSQL!=='1',timeout:120000},async t=>{
  const pool=createPool();await initialize(pool);let api;const server=http.createServer((req,res)=>api(req,res,new URL(req.url,'http://localhost')));await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const origin='http://127.0.0.1:'+server.address().port,invite='integrity-'+randomUUID(),password='integrity-test-password-2026',ids=[];api=createApi(pool,{origin,signupToken:invite,secure:false});
  t.after(async()=>{for(const id of invitations){await pool.execute('DELETE FROM admin_audit_log WHERE subject_id=?',[id]);await pool.execute('DELETE FROM account_invitations WHERE id=?',[id])}for(const id of ids){await pool.execute('DELETE FROM admin_audit_log WHERE actor_id=?',[id]);await pool.execute('DELETE FROM users WHERE id=?',[id])}await new Promise(r=>server.close(r));await pool.end()});
@@ -23,11 +23,11 @@ test('integrity: evidence replay, location consent, report authorization, audite
  assert.equal((await call('integrity/events','POST',{userId:aid,events},a.cookie)).status,200);
  assert.equal((await call('integrity/events','POST',{userId:aid,events:[{...events[0],at:start+1}]},a.cookie)).status,409);
  const loc={kind:'sport',activityId:r.id,endpoint:'start',lat:50.123456,lon:8.123456,accuracy:5,at:now,consent:false};
- assert.equal((await call('integrity/location','POST',{userId:aid,location:loc},a.cookie)).status,400);
- assert.equal((await call('integrity/location','POST',{userId:aid,location:{...loc,consent:true}},a.cookie)).status,200);
+ assert.equal((await call('integrity/location','POST',{userId:aid,location:loc},a.cookie)).status,410);
+ assert.equal((await call('integrity/location','POST',{userId:aid,location:{...loc,consent:true}},a.cookie)).status,410);
  assert.equal((await call('sports','POST',{userId:aid,record:r},a.cookie)).status,200);
  const path='integrity?kind=sport&id='+r.id,adminPath='admin/integrity/report?participant='+aid+'&kind=sport&id='+r.id;
- const own=await call(path,'GET',undefined,a.cookie);assert.equal(own.status,200);assert.equal(own.p.status,'recorded');assert.equal(own.p.evidence.eventCount,2);assert.equal(own.p.locations[0].lat,50.123);assert.equal(own.p.eligibleForCompetition,false);
+ const own=await call(path,'GET',undefined,a.cookie);assert.equal(own.status,200);assert.equal(own.p.status,'recorded');assert.equal(own.p.evidence.eventCount,2);assert.equal(own.p.locations.length,0);assert.equal(own.p.eligibleForCompetition,true);
  assert.equal((await call(path,'GET',undefined,ac)).status,404);
  assert.equal((await call(adminPath,'GET',undefined,a.cookie)).status,403);
  const list=await call('admin/integrity?participant='+aid,'GET',undefined,ac);assert.equal(list.status,200);assert.equal(list.p.activities[0].locations,undefined);assert.equal(list.p.activities[0].status,'recorded');
@@ -38,7 +38,7 @@ test('integrity: evidence replay, location consent, report authorization, audite
  const accepted=await call('admin/integrity/review','POST',{userId:bid,review},ac);assert.equal(accepted.status,200);assert.equal(accepted.p.status,'approved');assert.equal((await call(path,'GET',undefined,a.cookie)).p.eligibleForCompetition,true);
  assert.equal((await call('sports','POST',{userId:aid,record:{...r,id:'overlap'}},a.cookie)).status,200);
  const changed=await call(path,'GET',undefined,a.cookie);assert.equal(changed.p.status,'needs_review');assert.equal(changed.p.review.stale,true);assert.ok(changed.p.flags.some(f=>f.code==='overlap'));
- const excluded=await call('admin/integrity/review','POST',{userId:bid,review:{...review,decision:'excluded',evidenceHash:changed.p.evidenceHash}},ac);assert.equal(excluded.p.status,'excluded');assert.equal((await call('sports/'+r.id,'GET',undefined,a.cookie)).status,200);
+ const excluded=await call('admin/integrity/review','POST',{userId:bid,review:{...review,decision:'excluded',evidenceHash:changed.p.evidenceHash}},ac);assert.equal(excluded.p.status,'excluded');assert.equal(excluded.p.eligibleForCompetition,false);assert.equal((await call('sports/'+r.id,'GET',undefined,a.cookie)).status,200);
  await pool.execute('UPDATE integrity_locations SET received_at=? WHERE user_id=?',[now-31*86400000,aid]);await pruneEvidence(pool,now);
  assert.equal((await call(path,'GET',undefined,a.cookie)).p.locations.length,0);
  assert.equal((await call('integrity/location','DELETE',{userId:aid},a.cookie)).status,200);

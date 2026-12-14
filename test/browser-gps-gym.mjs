@@ -30,17 +30,10 @@ for(const [engine,browserType,mobile] of [['desktop',chromium,false],['mobile',w
    await page.locator('#done').waitFor({state:'visible'});await page.locator('#backHome').click();
    await page.locator('#home').waitFor({state:'visible'});
   }
-  await begin();assert.equal(prompts.length,1);assert.equal(await page.evaluate(()=>window.__gpsFixes),0);
-  await finish();assert.equal(await page.evaluate(()=>window.__gpsFixes),0);
-  allow=true;await page.evaluate(()=>{window.__deny=true});
-  await begin();await page.waitForFunction(()=>window.__gpsFixes===1);
-  assert.equal(prompts.length,2);assert.ok(alerts.some(s=>s.includes('setările site-ului')));
-  await finish();assert.equal(await page.evaluate(()=>window.__gpsFixes),1,'refusal must not prompt again at finish');
-  await page.evaluate(()=>{window.__deny=false});
-  await begin();await page.waitForFunction(()=>window.__gpsFixes===2);await finish();
-  await page.waitForFunction(()=>window.__gpsFixes===3);assert.equal(prompts.length,3);
-  assert.equal(await page.evaluate(()=>window.__gpsWatches),0,'gym must never continuously track');
+  for(let i=0;i<2;i++){await begin();await finish();}
+  assert.equal(prompts.length,0);assert.equal(await page.evaluate(()=>window.__gpsFixes),0);
+  assert.equal(await page.evaluate(()=>window.__gpsWatches),0);assert.deepEqual(alerts,[]);
   assert.deepEqual(errors,[]);
-  console.log(engine+': gym GPS decline, denial instructions, grant and no continuous tracking passed');
+  console.log(engine+': gym works without location prompts or collection');
  }finally{await browser.close()}
 }
