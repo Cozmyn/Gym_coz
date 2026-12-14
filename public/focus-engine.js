@@ -1,11 +1,11 @@
 import * as E from './engine.js';
-import {programId,materialize,builtinExercise} from './programs.js';
+import {programId,materialize,builtinExercise,recommendedTimers} from './programs.js';
 import {bodyweightIds} from './catalog.js';
 export const defaults={work:40,rest:90,transition:30,prepare:0,step:2.5};
-export const labels={ready:'PREGĂTIT','warmup-ready':'PREGĂTIT',warmup:'ÎNCĂLZIRE', 'warmup-log':'FINAL ÎNCĂLZIRE','warmup-transition':'TRANZIȚIE',prepare:'PREGĂTIRE',work:'EXECUȚIE',untimed:'EXECUȚIE LIBERĂ',rest:'PAUZĂ',transition:'TRANZIȚIE',wait:'CONFIRMĂ SERIA',complete:'FINALIZAT'};
-export function create(program,now,id,standard={},configs={},template=null,exerciseSets={}){
+export const labels={ready:'PREGĂTIT','warmup-ready':'PREGĂTIT',warmup:'ÎNCĂLZIRE', 'warmup-log':'FINAL ÎNCĂLZIRE','warmup-transition':'TRANZIȚIE',prepare:'PREGĂTIRE',work:'EXECUȚIE',untimed:'EXECUȚIE LIBERĂ',rest:'PAUZĂ',transition:'TRANZIȚIE',wait:'CONFIRMĂ SERIA',review:'FINALIZARE',complete:'FINALIZAT'};
+export function create(program,now,id,standard={},configs={},template=null,exerciseSets={},options={}){
  const custom=programId(program);if(custom&&(!template||template.id!==program))throw Error('Program personalizat indisponibil.');
- const s=E.fresh(custom?'A':program,now,id);if(custom){s.program=program;s.programName=template.name;s.title=template.name;s.items=materialize(template,standard)}else s.items=s.items.map(e=>builtinExercise(e,program,standard,configs,exerciseSets));s.flowVersion=2;s.pendingSet=null;s.draft=null;s.workStartedAt=null;return s;
+ const s=E.fresh(custom?'A':program,now,id);if(custom){s.program=program;s.programName=template.name;s.title=template.name;s.items=materialize(template,standard,!!options.smartTimers)}else s.items=s.items.map(e=>builtinExercise(e,program,standard,configs,exerciseSets,!!options.smartTimers));if(options.smartTimers)s.smartTimers=true;if(options.manualFinish)s.manualFinish=true;s.flowVersion=2;s.pendingSet=null;s.draft=null;s.workStartedAt=null;return s;
 }
 export function migrate(s,now){
  if(!s||s.flowVersion===2)return s;
@@ -15,9 +15,30 @@ export function migrate(s,now){
  else E.setPhase(s,'ready',null,now);
  return s;
 }
-export function previous(s,history=[]){
- const e=E.current(s);if(!e)return null;
+export function previousFor(s,e,history=[]){
+ if(!e)return null;
  return s.logs.filter(l=>l.exercise===e.id).at(-1)??E.suggestion(history,e).last??null;
+}
+export function previous(s,history=[]){return previousFor(s,E.current(s),history)}
+// Keep the pending set bound to its original slot; only the presentation follows the next exercise.
+export function displayIndex(s){
+ const p=s.pendingSet;
+ return p?.lastOfExercise&&p.next<s.items.length?p.next:s.index;
+}
+export function previewExercise(s){
+ if(!['ready','prepare','work','untimed'].includes(s.phase)||s.pendingSet)return null;
+ return E.count(s)+1===E.current(s)?.sets?s.items[E.nextIndex(s)]??null:null;
+}
+export function canChangeExercise(s){
+ if(!s||!['ready','prepare','work','untimed','rest','transition','wait','warmup-transition'].includes(s.phase)||needsConfirmation(s))return false;
+ const i=displayIndex(s),e=s.items[i];return !!e&&!e.skipped&&E.count(s,i)<e.sets;
+}
+export function canDefer(s){
+ if(!canChangeExercise(s))return false;
+ return s.items.some((e,i)=>i>displayIndex(s)&&!e.skipped&&E.count(s,i)<e.sets);
+}
+function transitionDuration(s,next){
+ return next>=s.items.length?0:(s.smartTimers?s.items[next].transition:E.current(s).transition);
 }
 export function newDraft(s,history=[]){
  const e=E.current(s),last=previous(s,history);
@@ -80,6 +101,10 @@ export function finishWarmupTransition(s,now,history=[]){
 }
 export function startNextNow(s,now,history=[]){
  if(s.phase==='warmup-transition')return finishWarmupTransition(s,now,history);
+ if(s.phase==='review'){
+  if(s.pendingSet?.logId)return finishPending(s,now,history);
+  s.finished=now;s.status=s.items.some(e=>e.skipped)?'partial':'completed';E.setPhase(s,'complete',null,now);return true;
+ }
  if(!['rest','transition','wait'].includes(s.phase)||!s.pendingSet?.logId)throw Error('Confirmă mai întâi greutatea și repetările.');
  return finishPending(s,now,history);
 }
@@ -106,7 +131,7 @@ export function finishWork(s,now){
  const e=E.current(s),number=E.count(s)+1,lastOfExercise=number>=e.sets;
  const next=lastOfExercise?E.nextIndex(s):s.index;
  s.pendingSet={slot:e.key,number,exercise:e.id,startedAt:s.workStartedAt??now,endedAt:now,restStartedAt:now,logId:null,lastOfExercise,next};
- const duration=lastOfExercise?(next>=s.items.length?0:e.transition):e.rest;
+ const duration=lastOfExercise?transitionDuration(s,next):e.rest;
  E.setPhase(s,lastOfExercise?'transition':'rest',duration,now);
  return true;
 }
@@ -131,7 +156,7 @@ export function confirmSet(s,input,now,id,history=[]){
 }
 export function finishPending(s,now,history=[]){
  const p=s.pendingSet;if(!p?.logId)return false;
- const l=s.logs.find(x=>x.id===p.logId);if(l)l.restActual=Math.max(0,Math.round((now-p.restStartedAt)/1000));
+ const l=s.logs.find(x=>x.id===p.logId);if(l&&s.phase!=='review')l.restActual=Math.max(0,Math.round((now-p.restStartedAt)/1000));
  const next=p.lastOfExercise?E.nextIndex(s):s.index;
  s.pendingSet=null;s.draft=null;s.workStartedAt=null;s.index=next;
  if(next>=s.items.length){s.finished=now;s.status=s.items.some(e=>e.skipped)?'partial':'completed';E.setPhase(s,'complete',null,now);return true}
@@ -143,6 +168,12 @@ export function finishPending(s,now,history=[]){
 export function tick(s,now,history=[],visible=true){
  let changed=false;
  for(let i=0;i<4;i++){
+  if(s.phase==='review')return changed;
+  if(s.manualFinish&&s.pendingSet?.logId&&s.pendingSet.lastOfExercise&&E.nextIndex(s)>=s.items.length){
+   const l=s.logs.find(x=>x.id===s.pendingSet.logId);
+   if(l)l.restActual=Math.max(0,Math.round((now-s.pendingSet.restStartedAt)/1000));
+   E.setPhase(s,'review',null,now);return true;
+  }
   if(s.phase==='wait'){if(!needsConfirmation(s)&&s.pendingSet&&visible){changed=finishPending(s,now,history)||changed;continue}return changed}
   if(!s.clock||s.clock.end===null||E.remaining(s.clock,now)>0)return changed;
   if(s.phase==='warmup'){finishWarmup(s,now);return true}
@@ -178,35 +209,88 @@ export function skipPhase(s,now,history=[]){
  }
  return false;
 }
-export function configure(s,values){
- const e=E.current(s);if(!e||s.phase==='complete')throw Error('Nu există exercițiu activ.');
- const minSets=Math.max(1,E.count(s)+(needsConfirmation(s)?1:0)+(['work','untimed'].includes(s.phase)?1:0));
+export function configure(s,values,index=s.index){
+ const e=s.items[index];if(!e||s.phase==='complete')throw Error('Nu există exercițiu activ.');
+ const minSets=Math.max(1,E.count(s,index)+(index===s.index?(needsConfirmation(s)?1:0)+(['work','untimed'].includes(s.phase)?1:0):1));
  for(const [k,min,max] of [['sets',minSets,30],['min',1,500],['max',1,500],['work',0,3600],['rest',0,1800],['transition',0,1800],['prepare',0,1800]]){
   const v=Number(values[k]);if(!Number.isInteger(v)||v<min||v>max)throw Error('Valoare invalidă: '+k);
  }
  if(Number(values.min)>Number(values.max))throw Error('Interval de repetări invalid.');
  const step=Number(values.step);if(!Number.isFinite(step)||step<0.25||step>100)throw Error('Pas de greutate invalid.');
- if(s.phase==='ready'&&E.count(s)>=Number(values.sets))throw Error('Păstrează cel puțin o serie rămasă.');
+ if(s.phase==='ready'&&E.count(s,index)>=Number(values.sets))throw Error('Păstrează cel puțin o serie rămasă.');
  for(const k of ['sets','min','max','work','rest','transition','prepare','step'])e[k]=Number(values[k]);
- if(s.pendingSet){s.pendingSet.lastOfExercise=s.pendingSet.number>=e.sets;s.pendingSet.next=s.pendingSet.lastOfExercise?E.nextIndex(s):s.index;}
+ if(s.pendingSet&&index===s.index){s.pendingSet.lastOfExercise=s.pendingSet.number>=e.sets;s.pendingSet.next=s.pendingSet.lastOfExercise?E.nextIndex(s):s.index;}
  return e;
 }
-export function abandonExercise(s,now,history=[]){
- if(['warmup-ready','warmup','warmup-log','warmup-transition'].includes(s.phase))throw Error('Finalizează încălzirea înainte de a trece la exerciții.');
- if(needsConfirmation(s))throw Error('Confirmă mai întâi seria efectuată.');
- const e=E.current(s);if(!e||s.phase==='complete')return false;
+function closePending(s,now){
  if(s.pendingSet?.logId){const l=s.logs.find(x=>x.id===s.pendingSet.logId);if(l)l.restActual=Math.max(0,Math.round((now-s.pendingSet.restStartedAt)/1000))}
- e.skipped=E.count(s)<e.sets;s.pendingSet=null;s.draft=null;s.workStartedAt=null;s.index=E.nextIndex(s);
- if(s.index>=s.items.length){s.finished=now;s.status='partial';E.setPhase(s,'complete',null,now);return true}
- E.setPhase(s,'ready',null,now);return true;
+ s.pendingSet=null;s.draft=null;s.workStartedAt=null;
+}
+function restartTransition(s,now){
+ if(s.phase==='warmup-transition'){
+  E.setPhase(s,'warmup-transition',E.current(s).transition,now);return;
+ }
+ const p=s.pendingSet;p.next=E.nextIndex(s);
+ if(p.next>=s.items.length){
+  if(!p.logId){E.setPhase(s,'wait',null,now);return}
+  if(s.manualFinish){const l=s.logs.find(x=>x.id===p.logId);if(l)l.restActual=Math.max(0,Math.round((now-p.restStartedAt)/1000));E.setPhase(s,'review',null,now);return}
+  finishPending(s,now);return;
+ }
+ E.setPhase(s,'transition',transitionDuration(s,p.next),now);
+}
+function nextAvailable(s,from){let i=from;while(i<s.items.length&&(s.items[i].skipped||E.count(s,i)>=s.items[i].sets))i++;return i}
+function readyAfterChange(s,index,now){
+ closePending(s,now);s.index=nextAvailable(s,index);
+ if(s.index>=s.items.length){
+  if(s.manualFinish){s.index=s.items.length-1;E.setPhase(s,'review',null,now)}
+  else{s.finished=now;s.status=s.items.some(e=>e.skipped)?'partial':'completed';E.setPhase(s,'complete',null,now)}
+ }else E.setPhase(s,'ready',null,now);
+ return true;
+}
+export function deferExercise(s,now){
+ if(!canDefer(s))throw Error('Nu există un alt exercițiu disponibil înaintea acestuia.');
+ const i=displayIndex(s),upcoming=i!==s.index||s.phase==='warmup-transition';
+ const [e]=s.items.splice(i,1);s.items.push(e);
+ if(upcoming){restartTransition(s,now);return true}
+ return readyAfterChange(s,i,now);
+}
+export function abandonExercise(s,now,history=[]){
+ if(!canChangeExercise(s)||s.phase==='warmup-transition')throw Error('Confirmă seria înainte să sari exercițiul.');
+ const i=displayIndex(s);s.items[i].skipped=true;
+ if(i!==s.index){restartTransition(s,now);return true}
+ return readyAfterChange(s,i+1,now);
+}
+function sessionExercise(s,exercise,standard){
+ return {...exercise,...(s.smartTimers?recommendedTimers(exercise,standard):{...defaults,...standard}),skipped:false};
 }
 export function replace(s,replacement,now,standard={},history=[]){
- if(s.phase!=='ready')throw Error('Înlocuirea este disponibilă înainte de pornirea seriei.');
- if(!replacement)throw Error('Alege un exercițiu.');
- const old=E.current(s),done=E.count(s),e={...replacement,...defaults,...standard,skipped:false};
- if(done){old.skipped=true;s.items.splice(s.index+1,0,{...e,key:'swap'+now+'-'+s.items.length,sets:Math.max(1,old.sets-done)});s.index++}
- else s.items[s.index]={...e,key:old.key};
- s.draft=null;E.setPhase(s,'ready',null,now);return true;
+ if(!canChangeExercise(s))throw Error('Confirmă seria înainte de înlocuire.');
+ const known=E.library.find(e=>e.id===replacement?.id);
+ if(!known)throw Error('Alege un exercițiu.');
+ const i=displayIndex(s),old=s.items[i],done=E.count(s,i);
+ if(known.id===old.id)throw Error('Alege un alt exercițiu.');
+ if(done&&s.items.length>=60)throw Error('Maximum 60 exerciții în sesiune.');
+ const e={...sessionExercise(s,known,standard),sets:old.sets-done,key:old.key};
+ const upcoming=i!==s.index||s.phase==='warmup-transition';
+ if(done){
+  old.sets=done;
+  e.key='swap'+now+'-'+s.items.length;
+  if(s.items.some(x=>x.key===e.key))throw Error('Identificator de exercițiu duplicat.');
+  s.items.splice(i+1,0,e);
+ }else s.items[i]=e;
+ if(upcoming){restartTransition(s,now);return true}
+ return readyAfterChange(s,done?i+1:i,now);
+}
+export function appendExercise(s,exerciseId,sets,key,now,standard={}){
+ if(!s||s.status!=='active'||s.phase==='complete')throw Error('Nu există antrenament activ.');
+ const e=E.library.find(x=>x.id===exerciseId);
+ if(!e||!Number.isInteger(sets)||sets<1||sets>30||!key||!/^[A-Za-z0-9_-]{1,100}$/.test(key)||s.items.some(x=>x.key===key)||s.items.length>=60)throw Error('Exercițiu sau număr de serii invalid (maximum 60 exerciții).');
+ s.items.push({...sessionExercise(s,e,standard),sets,key});
+ if(s.pendingSet?.lastOfExercise){
+  const next=E.nextIndex(s);
+  if(s.pendingSet.next!==next||s.phase==='review')restartTransition(s,now);
+ }else if(s.phase==='review'){s.index=s.items.length-1;E.setPhase(s,'ready',null,now)}
+ return true;
 }
 export function editSet(s,id,input){
  const l=s.logs.find(x=>x.id===id);if(!l)throw Error('Seria nu există.');

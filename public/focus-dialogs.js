@@ -10,6 +10,8 @@ import { applyTheme, themeValue } from './theme.js';
 // Dialogs read current state through getters, never a captured account snapshot.
 export function bindFocusDialogs({
   getSession,
+  getTelemetry,
+  uid,
   getData,
   account,
   openDialog,
@@ -123,7 +125,7 @@ export function bindFocusDialogs({
   function exerciseSettings() {
     const s = getSession();
     if (!s) return;
-    const e = E.current(s),
+    const e = s.items[F.displayIndex(s)],
       session = s.id,
       slot = e.key,
       fields = [
@@ -140,9 +142,9 @@ export function bindFocusDialogs({
       () => {
         const s = getSession(),
           data = getData();
-        if (!s || s.id !== session || E.current(s).key !== slot) throw Error('Exercițiul s-a schimbat.');
+        if (!s || s.id !== session || s.items[F.displayIndex(s)].key !== slot) throw Error('Exercițiul s-a schimbat.');
         const vals = Object.fromEntries(fields.map(([k]) => [k, $('cfg_' + k).value]));
-        F.configure(s, vals);
+        F.configure(s, vals, F.displayIndex(s));
         if ($('future').checked) {
           const next = Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, Number(v)]));
           if (P.programId(s.program)) {
@@ -242,62 +244,73 @@ export function bindFocusDialogs({
     if (!s.logs.length) $('setRows').textContent = 'Nicio serie confirmată încă.';
   }
   $('setsButton').onclick = showSets;
+  function exerciseOptions(original = null) {
+    const recommended = details[original?.id]?.alternatives || [];
+    const different = e => details[e.id]?.equipment !== details[original?.id]?.equipment;
+    return [...E.library].filter(e => e.id !== original?.id).sort((a,b) =>
+      Number(recommended.includes(b.id)) - Number(recommended.includes(a.id)) ||
+      Number(recommended.includes(b.id) && different(b)) - Number(recommended.includes(a.id) && different(a))
+    ).map(e => '<option value="' + e.id + '">' +
+      (recommended.includes(e.id) ? 'Alternativă recomandată: ' : '') + e.name + ' · ' +
+      (details[e.id]?.equipment || e.equipment) + '</option>').join('');
+  }
   function replaceExercise() {
     const s = getSession();
-    if (!s) return;
-    const slot = E.current(s).key;
+    if (!F.canChangeExercise(s)) return;
+    const original = s.items[F.displayIndex(s)], slot = original.key, session = s.id;
     openDialog(
       'Înlocuiește exercițiul',
-      '<label>Alternativă<select id="alternative">' +
-        [...E.library]
-          .filter((e) => e.id !== E.current(s).id)
-          .sort(
-            (a, b) =>
-              Number((details[E.current(s).id]?.alternatives || []).includes(b.id)) -
-              Number((details[E.current(s).id]?.alternatives || []).includes(a.id)),
-          )
-          .map(
-            (e) =>
-              '<option value="' +
-              e.id +
-              '">' +
-              ((details[E.current(s).id]?.alternatives || []).includes(e.id) ? 'Alternativă: ' : '') +
-              e.name +
-              '</option>',
-          )
-          .join('') +
-        '</select></label>',
+      '<p class="menu-caption">Alternativele recomandate sunt primele. Seriile confirmate rămân; greutatea vine din istoricul exercițiului ales.</p><label>Alternativă<select id="alternative">' +
+        exerciseOptions(original) + '</select></label>',
       () => {
-        const s = getSession(),
-          data = getData();
-        if (!s || E.current(s).key !== slot) throw Error('Exercițiul s-a schimbat.');
-        F.replace(
-          s,
-          E.library.find((e) => e.id === $('alternative').value),
-          Date.now(),
-          data.standard,
-          data.history,
-        );
+        const s = getSession(), data = getData();
+        if (!s || s.id !== session || s.items[F.displayIndex(s)].key !== slot) throw Error('Exercițiul s-a schimbat.');
+        F.replace(s, E.library.find(e => e.id === $('alternative').value), Date.now(), data.standard, data.history);
         persist();
       },
     );
+  }
+  function appendExercise() {
+    const s = getSession(); if (!s) return;
+    const session = s.id;
+    openDialog('Adaugă exercițiu',
+      '<label>Exercițiu<select id="appendExercise">' + exerciseOptions() + '</select></label>' +
+      '<label>Serii<input id="appendSets" type="number" min="1" max="30" step="1" required></label>',
+      () => {
+        const s = getSession(), data = getData();
+        if (!s || s.id !== session) throw Error('Sesiunea s-a schimbat.');
+        F.appendExercise(s, $('appendExercise').value, Number($('appendSets').value), uid(), Date.now(), data.standard);
+        persist(); notify('Exercițiu adăugat la final.');
+      });
+    const setDefault = () => $('appendSets').value = P.librarySets($('appendExercise').value, getData().exerciseSets);
+    $('appendExercise').onchange = setDefault; setDefault();
   }
   function showMenu() {
     const s = getSession();
     if (!s) return;
     openDialog(
       'Meniu antrenament',
-      '<div class="menu-list"><button type="button" id="mExercise">⚙ Setări exercițiu</button><button type="button" id="mStandard">⚙ Setări standard</button><button type="button" id="mTransition">⏱ Durată tranziție</button><button type="button" id="mSets">▤ Seriile și statisticile</button><button type="button" id="mMinus">−15 secunde</button><button type="button" id="mPlus">+15 secunde</button><button type="button" id="mSkip">Sari etapa / termină acum</button><button type="button" id="mReplace">Înlocuiește exercițiul</button><button type="button" id="mSkipEx">Sari exercițiul</button><button type="button" id="mSpotify">♫ Spotify</button><button type="button" id="mHome">Înapoi acasă</button><button type="button" id="mFinish" class="danger">Încheie antrenamentul</button></div>',
+      '<div class="menu-list"><button type="button" id="mExercise">⚙ Setări exercițiu</button><button type="button" id="mStandard">⚙ Setări standard</button><button type="button" id="mTransition">⏱ Durată tranziție</button><button type="button" id="mSets">▤ Seriile și statisticile</button><button type="button" id="mMinus">−15 secunde</button><button type="button" id="mPlus">+15 secunde</button><button type="button" id="mPlus30">+30 secunde</button><button type="button" id="mPlus60">+60 secunde</button><button type="button" id="mSkip">Sari etapa / termină acum</button><button type="button" id="mReplace">Înlocuiește exercițiul</button><button type="button" id="mDefer">Sari exercițiul (mai târziu)</button><button type="button" id="mSkipEx">Omite exercițiul definitiv</button><button type="button" id="mAppend">Adaugă exercițiu la final</button><button type="button" id="mSpotify">♫ Spotify</button><button type="button" id="mHome">Înapoi acasă</button><button type="button" id="mFinish" class="danger">Încheie antrenamentul</button></div>',
     );
     $('mExercise').onclick = exerciseSettings;
     $('mStandard').onclick = standardSettings;
     $('mTransition').onclick = transitionSettings;
     $('mSets').onclick = showSets;
     $('mReplace').onclick = replaceExercise;
-    $('mReplace').disabled = s.phase !== 'ready';
+    $('mReplace').disabled = !F.canChangeExercise(s);
+    $('mAppend').onclick = appendExercise;
+    $('mAppend').disabled = s.items.length >= 60;
+    $('mDefer').disabled = !F.canDefer(s);
+    $('mDefer').onclick = () => {
+      if (!confirm('Muți exercițiul la final? Seriile confirmate rămân.')) return;
+      $('dialog').close();
+      act(() => {const active = getSession(); F.deferExercise(active, Date.now()); getTelemetry()?.event('gym', active.id, 'skip'); notify('Exercițiu mutat la final.');});
+    };
     for (const [id, n] of [
       ['mMinus', -15],
       ['mPlus', 15],
+      ['mPlus30', 30],
+      ['mPlus60', 60],
     ]) {
       $(id).disabled = !s.clock || s.phase === 'warmup';
       $(id).onclick = () => {
@@ -318,8 +331,8 @@ export function bindFocusDialogs({
         getTelemetry()?.event('gym', s.id, 'skip');
       });
     };
-    $('mSkipEx').disabled = ['warmup-ready', 'warmup', 'warmup-log', 'warmup-transition'].includes(s.phase);
-    $('mExercise').disabled = ['warmup-ready', 'warmup', 'warmup-log'].includes(s.phase);
+    $('mSkipEx').disabled = !F.canChangeExercise(s) || s.phase === 'warmup-transition';
+    $('mExercise').disabled = ['warmup-ready', 'warmup', 'warmup-log', 'review'].includes(s.phase);
     $('mSkipEx').onclick = () => {
       const s = getSession();
       if (!s) return;
@@ -344,6 +357,7 @@ export function bindFocusDialogs({
     $('mFinish').onclick = () => {
       const s = getSession();
       if (!s) return;
+      if (s.phase === 'review') { $('dialog').close(); act(() => F.startNextNow(getSession(), Date.now(), getData().history)); return; }
       if (
         confirm(
           F.needsConfirmation(s)

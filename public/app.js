@@ -50,7 +50,12 @@ let data = loadState(initial.state);
 applyTheme(data.prefs.theme);
 let handoff = initial.handoff,
   syncStatus = '', navigation = null, timeoutController = null;
-let s = F.migrate(data.session, Date.now()),
+function restoreFocus(session) {
+  const restored = F.migrate(session, Date.now());
+  if (restored?.status === 'active') restored.manualFinish = true;
+  return restored;
+}
+let s = restoreFocus(data.session),
   screen = initial.selection ? (s && !handoff ? 'live' : 'home') : 'account',
   lastSecond = -1,
   dialogHandler = null,
@@ -298,7 +303,7 @@ async function begin(p) {
     try {
       const template = data.programs.find((x) => x.id === p);
       const locationChoice = telemetry.ask('gym');
-      s = F.create(p, Date.now(), uid(), data.standard, data.configs, template, data.exerciseSets);
+      s = F.create(p, Date.now(), uid(), data.standard, data.configs, template, data.exerciseSets, {smartTimers:true, manualFinish:true});
       F.selectWarmup(s, 'bike', Date.now());
       notify('');
       telemetry?.endpoint('gym', s.id, 'start', s.start, locationChoice, alert);
@@ -375,7 +380,8 @@ document.querySelectorAll('[data-nav]').forEach(
 $('mainAction').onclick = () =>
   act(() => {
     notify('');
-    F.start(s, Date.now(), data.history);
+    if (s.phase === 'review') F.startNextNow(s, Date.now(), data.history);
+    else F.start(s, Date.now(), data.history);
   });
 $('warmupStart').onclick = () =>
   act(() => {
@@ -524,7 +530,7 @@ const account = createAccountClient({
   applyState: (remote, opts) => {
     data = loadState(remote);
     applyTheme(data.prefs.theme);
-    s = F.migrate(data.session, Date.now());
+    s = restoreFocus(data.session);
     handoff = opts.handoff;
     renderHome();
     if (screen === 'journal') journal.render();
@@ -706,6 +712,8 @@ function openAccount() {
 const renderAccount = accountUI.render;
 bindFocusDialogs({
   getSession: () => s,
+  getTelemetry: () => telemetry,
+  uid,
   getData: () => data,
   account,
   openDialog,

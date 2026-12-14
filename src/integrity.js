@@ -5,7 +5,7 @@ export const RULE_VERSION='integrity-v1';
 export const LOCATION_TTL=30*86400000,EVENT_TTL=90*86400000;
 export const KINDS=new Set(['gym','sport']);
 export const EVENTS=new Set(['start','phase','set','pause','resume','finish','adjust','skip','cancel','handoff']);
-const PHASES=new Set(['ready','warmup-ready','warmup','warmup-log','warmup-transition','prepare','work','untimed','rest','transition','wait','log','complete']);
+const PHASES=new Set(['ready','warmup-ready','warmup','warmup-log','warmup-transition','prepare','work','untimed','rest','transition','wait','log','review','complete']);
 export const validId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(v);
 export const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v);
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
