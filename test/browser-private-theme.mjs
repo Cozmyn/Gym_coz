@@ -113,7 +113,7 @@ for(const [engine,browserType,mobile] of [['desktop',chromium,false],['mobile',w
   await loginTestAccount(page,b);await synced(page);
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
   assert.equal(await page.locator('[data-custom-program]').count(),0);
-  assert.match(await page.locator('[data-program=A]').innerText(),/13 serii/);
+  assert.match(await page.locator('[data-program=A]').innerText(),/15 serii/);
   const ownB=await readState(context);assert.equal(ownB.user.id,b.id);assert.deepEqual(ownB.state.programs,[]);
   assert.deepEqual(ownB.state.exerciseSets,{});assert.deepEqual(ownB.state.configs,{});assert.deepEqual(ownB.state.history,[]);
   assert.equal(ownB.state.standard.rest,90);assert.equal(ownB.state.prefs.theme,'dark');
