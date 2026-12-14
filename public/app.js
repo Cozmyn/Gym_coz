@@ -1,7 +1,8 @@
+import { weightForEstimate } from './energy.js';
 import * as E from './engine.js';
 import * as F from './focus-engine.js';
 import { restoreAccount, createAccountClient } from './account.js';
-import { emptyState, loadState } from './state-validation.js';
+import { loadState } from './state-validation.js';
 import { applyTheme } from './theme.js';
 import { createNavigation, observeDialogs } from './navigation.js';
 import { registerPwa } from './pwa.js';
@@ -155,9 +156,8 @@ function finish(partial = false, expiration = null) {
   telemetry?.observeGym(saved);
   if (expiration) {
     telemetry?.event('gym', saved.id, 'finish', saved.finished);
-    telemetry?.revoke('gym', saved.id);
   }
-  else telemetry?.endpoint('gym', saved.id, 'finish', saved.finished ?? Date.now(), null, notify);
+  else telemetry?.endpoint('gym', saved.id, 'finish', saved.finished ?? Date.now());
   if (!data.history.some(x => x.id === saved.id)) data.history.push(saved);
   s = null;
   handoff = false;
@@ -283,13 +283,12 @@ async function begin(p) {
   if (!s) {
     try {
       const template = data.programs.find((x) => x.id === p);
-      const locationChoice = telemetry.ask('gym');
       s = F.create(p, Date.now(), uid(), data.standard, data.configs, template, data.exerciseSets, {
         smartTimers: true, manualFinish: true, optimized: true, targetMinutes: data.prefs.workoutMinutes ?? 50,
       });
       F.selectWarmup(s, 'bike', Date.now());
       notify('');
-      telemetry?.endpoint('gym', s.id, 'start', s.start, locationChoice, alert);
+      telemetry?.endpoint('gym', s.id, 'start', s.start);
     } catch (e) {
       txt('status', e.message);
       return;
@@ -541,6 +540,7 @@ const account = createAccountClient({
 });
 const journal = createJournal({
   getHistory: () => data.history,
+  getEnergyWeight: w => weightForEstimate(data.measurements, new Date(w.start).toISOString().slice(0,10), data.prefs.energyWeightKg),
   openIntegrity: (id) => integrityUI?.showOwn('gym', id),
   getSports: () => sportStore?.rows || [],
   openSport: (id) => sportsUI?.showDetail(id),

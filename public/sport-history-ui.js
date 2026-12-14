@@ -1,5 +1,4 @@
 import { activityName } from './activity-met.js';
-import { routePaths } from './gps.js';
 import { closureLabel } from './session-timeout.js';
 import { $, fmt, element as el } from './ui.js';
 
@@ -7,29 +6,6 @@ export const clock = (s) =>
   [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60]
     .map((n) => String(n).padStart(2, '0'))
     .join(':');
-export const gpsLabels = {
-  off: 'GPS dezactivat',
-  recorded: 'Traseu înregistrat',
-  partial: 'Traseu parțial',
-  unavailable: 'GPS indisponibil',
-};
-export function renderRoute(host, route) {
-  host.replaceChildren();
-  if (!route?.length) return;
-  const ns = 'http://www.w3.org/2000/svg',
-    svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 320 180');
-  svg.setAttribute('width', '100%');
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Schiță a traseului GPS, fără hartă stradală');
-  for (const line of routePaths(route)) {
-    const p = document.createElementNS(ns, 'polyline');
-    p.setAttribute('points', line);
-    p.setAttribute('class', 'sport-route-line');
-    svg.append(p);
-  }
-  host.append(svg, el('small', 'Schiță locală · segmentele întrerupte nu sunt unite.', 'muted'));
-}
 export function localSummary(row) {
   const e = row.energy;
   return (
@@ -57,7 +33,7 @@ export function createSportHistoryUI({store,openDialog,openIntegrity,onChange,me
   }
   function edit(r) {
     openDialog('Editează activitatea sportivă',
-      '<p class="menu-caption">Corectează datele din jurnal. Timpii originali și traseul GPS sunt păstrați. Modificările relevante necesită o nouă verificare pentru competiții.</p>' +
+      '<p class="menu-caption">Corectează datele din jurnal. Timpii originali sunt păstrați. Clasamentul se actualizează automat după sincronizare.</p>' +
       '<div class="fields"><label>Durată activă (minute)<input id="sportEditActive" type="number" step="any" min="0" max="1440"></label>' +
       '<label>Durată totală (minute)<input id="sportEditTotal" type="number" step="any" min="0" max="1440"></label></div>' +
       '<label>Data<input id="sportEditDate" type="date"></label>' +
@@ -103,15 +79,13 @@ export function createSportHistoryUI({store,openDialog,openIntegrity,onChange,me
     if (g !== detailGeneration || !marker?.isConnected || !$('dialog').open) return;
     openDialog(
       'Activitate sportivă',
-      '<p id="sportDetailText"></p><p id="sportDetailEnergy" class="menu-caption"></p><div id="sportDetailRoute"></div><button id="sportDetailEdit" type="button" class="secondary full">Editează activitatea</button><button id="sportDetailIntegrity" type="button" class="secondary full">Verificarea activității</button><button id="sportDetailDelete" class="danger full" type="button">Șterge activitatea și traseul</button>',
+      '<p id="sportDetailText"></p><p id="sportDetailEnergy" class="menu-caption"></p><button id="sportDetailEdit" type="button" class="secondary full">Editează activitatea</button><button id="sportDetailIntegrity" type="button" class="secondary full">Verificarea activității</button><button id="sportDetailDelete" class="danger full" type="button">Șterge activitatea</button>',
     );
     $('sportDetailText').textContent =
       localSummary(r) +
       ' · Pauze: ' +
       clock(r.totalSeconds - r.activeSeconds) +
       (r.distanceKm > 0 && r.activeSeconds > 0 ? ' · Viteză medie: ' + fmt((r.distanceKm * 3600) / r.activeSeconds) + ' km/h' : '') +
-      ' · ' +
-      (gpsLabels[r.gpsStatus] || '') +
       ' · ' +
       (r.closedReason ? closureLabel + ' · ' : '') +
       (r.recordedTiming ? 'Durată corectată manual · ' : '') +
@@ -125,7 +99,6 @@ export function createSportHistoryUI({store,openDialog,openIntegrity,onChange,me
       (r.externalKcal == null
         ? 'Fără kcal declarate'
         : fmt(r.externalKcal) + ' kcal ' + r.externalKind + ' · ' + r.externalSource);
-    renderRoute($('sportDetailRoute'), r.route);
     $('sportDetailEdit').onclick = () => edit(r);
     $('sportDetailEdit').disabled = !r.editVersion || !navigator.onLine;
     if (!r.editVersion || !navigator.onLine)
@@ -133,7 +106,7 @@ export function createSportHistoryUI({store,openDialog,openIntegrity,onChange,me
     $('sportDetailIntegrity').onclick = () => openIntegrity(id);
     $('sportDetailDelete').onclick = () =>
       void run(async () => {
-        if (!confirm('Ștergi această activitate și traseul?')) return;
+        if (!confirm('Ștergi această activitate?')) return;
         await store.remove(id);
         $('dialog').close();
         onChange();

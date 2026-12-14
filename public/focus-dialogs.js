@@ -76,7 +76,7 @@ export function bindFocusDialogs({
               '</label>',
           )
           .join('') +
-        '<p class="menu-caption">Permisiunea GPS se solicită la începutul fiecărui antrenament. Sunetul și vibrația nu sunt garantate când browserul este suspendat.</p>',
+        '<p class="menu-caption">Sunetul și vibrația nu sunt garantate când browserul este suspendat.</p>',
       () => {
         const data = getData();
         const vals = {};

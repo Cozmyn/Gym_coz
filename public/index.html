@@ -24,7 +24,7 @@
 <div id="memberActions" class="panel" hidden><button id="accountLogout" type="button" class="danger full">Deconectare</button>
 <div class="row"><strong>Sincronizare</strong><span class="accent" id="accountSync"></span>
 </div>
-<div class="menu-list"><button id="syncNow">↻ Sincronizează acum</button><button id="resolveConflict" hidden>⚠ Rezolvă conflictul</button><button id="exportLocal">Descarcă o copie de siguranță JSON</button><button id="accountProfile" type="button" hidden>Profilul meu</button><button id="accountAdmin" type="button" hidden>Administrare utilizatori</button><button id="accountIntegrity" type="button" hidden>Verificare activități · anti-cheat</button><button id="integrityLocationClear" type="button">Șterge localizările de verificare</button>
+<div class="menu-list"><button id="syncNow">↻ Sincronizează acum</button><button id="resolveConflict" hidden>⚠ Rezolvă conflictul</button><button id="exportLocal">Descarcă o copie de siguranță JSON</button><button id="accountProfile" type="button" hidden>Profilul meu</button><button id="accountAdmin" type="button" hidden>Administrare utilizatori</button><button id="accountIntegrity" type="button" hidden>Verificare activități · anti-cheat</button>
 </div><p class="menu-caption">Marcajele de cronometrare ale contului se trimit pentru verificare; locația este opțională, din Setări standard. Datele locale rămân pe dispozitiv până la sincronizare. Dacă sesiunea expiră, conectează-te din nou.</p>
 </div>
 <form id="accountLogin" class="panel auth-form"><label>E-mail<input id="accountEmail" type="email" autocomplete="email" required maxlength="254"></label><label>Parolă<input id="accountPassword" type="password" autocomplete="current-password" maxlength="128" required></label><label id="inviteWrap" hidden>Cod de invitație<input id="accountInvite" type="password" autocomplete="off"></label><button class="primary full" id="accountSubmit" type="submit">Conectează-te</button><button class="link-button full" id="signupMode" type="button">Creează cont cu invitație</button>
@@ -175,29 +175,24 @@
 </div><button id="sportBack" type="button" class="link-button" >← Acasă</button>
 </div><p id="sportFeedback" role="status" class="accent">
 </p>
-<div id="sportSetup" class="panel"><p class="menu-caption">La Start alegi dacă permiți accesul la GPS.</p><label>Sport<select id="sportType"></select></label><label>Tip / intensitate<select id="sportVariant"></select></label><label id="sportCustomWrap" hidden>Numele sportului<input id="sportCustom" maxlength="80"></label>
+<div id="sportSetup" class="panel"><p class="menu-caption">Cronometrează activitatea și completează distanța manual la final.</p><label>Sport<select id="sportType"></select></label><label>Tip / intensitate<select id="sportVariant"></select></label><label id="sportCustomWrap" hidden>Numele sportului<input id="sportCustom" maxlength="80"></label>
 
 <div class="menu-list"><button id="sportStart" type="button" class="primary full" >Start activitate</button><button id="sportManual" type="button" class="secondary full" >Adaugă manual</button>
 </div>
 </div>
 <div id="sportLive" hidden>
 <div class="panel"><p id="sportLiveTitle" class="eyebrow accent"></p><h1 id="sportClock" class="accent" aria-live="off">00:00:00</h1>
-<div class="row"><strong id="sportLiveDistance">—</strong><strong id="sportLivePace">—</strong>
-</div><p id="sportLiveKcal" class="muted"></p><p id="sportGpsState" role="status" class="menu-caption"></p>
-<div id="sportLiveRoute" hidden>
+<p id="sportLiveKcal" class="muted"></p><p class="menu-caption">Distanța se poate introduce la final.</p>
 </div>
-</div>
-<div class="menu-list"><button id="sportTogglePause" type="button" class="secondary full" >Pauză</button><button id="sportFinish" type="button" class="primary full" >Finalizează</button><button id="sportDisableGps" type="button" class="secondary full" hidden>Dezactivează GPS</button><button id="sportCancel" type="button" class="danger full" >Anulează activitatea</button>
+<div class="menu-list"><button id="sportTogglePause" type="button" class="secondary full" >Pauză</button><button id="sportFinish" type="button" class="primary full" >Finalizează</button><button id="sportCancel" type="button" class="danger full" >Anulează activitatea</button>
 </div>
 </div>
 <div id="sportReview" hidden>
 <div class="panel"><h2 id="sportReviewTitle"></h2><p id="sportReviewVariant" class="muted"></p><p id="sportReviewSeconds" class="muted"></p><label>Data<input id="sportReviewDate" type="date" min="1970-01-01" max="2100-12-31"></label><label>Durată activă (minute)<input id="sportReviewMinutes" type="number" step="0.001" min="0.017" max="1440"></label>
 <div id="sportReviewPauseWrap"><label>Pauze (minute), opțional<input id="sportReviewPause" type="number" step="0.1" min="0" max="1440"></label>
 </div>
-<div id="sportReviewDistanceWrap"><label>Sursă distanță<select id="sportReviewDistanceSource"><option value="manual">Manuală (sau fără distanță)</option><option value="gps">Traseu GPS înregistrat</option></select></label><label>Distanță (km), opțional<input id="sportReviewDistance" type="number" step="0.001" min="0" max="1000"></label>
-</div><p id="sportReviewGps" class="menu-caption"></p>
-<div id="sportReviewRoute">
-</div><button id="sportReviewClearRoute" type="button" class="secondary full" hidden>Elimină traseul GPS</button>
+<div id="sportReviewDistanceWrap"><label>Distanță (km), opțional<input id="sportReviewDistance" type="number" step="0.001" min="0" max="1000"></label>
+</div>
 <div id="sportReviewAltitude" hidden><label>Diferență de nivel (m), opțional<input id="sportReviewElevation" type="number" min="0" max="20000" step="1"></label>
 </div>
 <div id="sportReviewCycling" hidden><label>Putere medie (W), opțional<input id="sportReviewPower" type="number" min="0" max="3000" step="1"></label>
@@ -356,7 +351,7 @@
 <div class="menu-list"><button id="exportCsvSets">↓ CSV — serii individuale</button><button id="exportCsvSessions">↓ CSV — antrenamente</button><button id="exportCsvBody">↓ CSV — măsurători corporale</button>
 </div>
 </div>
-<div class="panel"><h2>Exporturi extinse</h2><button id="exportExtendedExcel" type="button" class="primary full" >↓ Excel — sală, sporturi, calorii, compoziție</button><p class="menu-caption">Exporturile existente păstrează formatul original. Exportul extins nu include coordonatele GPS.</p><button id="exportCsvSports" type="button" class="secondary full" >↓ CSV — activități sportive</button><button id="exportCsvEnergy" type="button" class="secondary full" >↓ CSV — calorii sală / serii</button>
+<div class="panel"><h2>Exporturi extinse</h2><button id="exportExtendedExcel" type="button" class="primary full" >↓ Excel — sală, sporturi, calorii, compoziție</button><p class="menu-caption">Exporturile existente păstrează formatul original. Exportul extins include estimări calorice de sesiune.</p><button id="exportCsvSports" type="button" class="secondary full" >↓ CSV — activități sportive</button><button id="exportCsvEnergy" type="button" class="secondary full" >↓ CSV — calorii sală / serii</button>
 </div>
 <div class="panel"><h2>Copie de siguranță completă</h2><p class="muted">JSON include și programele, setările, sesiunile arhivate și datele locale ale sesiunii active, indiferent de perioadă.</p><button id="exportJson" class="secondary full">↓ Descarcă backup JSON</button>
 </div><p class="menu-caption">Fișierele conțin date personale. Păstrează-le într-un loc sigur. Restaurarea JSON este disponibilă în Cont, doar într-un profil gol.</p>
