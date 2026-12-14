@@ -1,6 +1,9 @@
 import {isRestorableEmpty,parseBackup,backupOwner,accountBackup,MAX_BACKUP_FILE} from './backup.js';
 import {SELECTION_KEY as selectionKey} from './account-request.js';
 const memberKey=id=>'gym-account-v2:'+id;
+const activeKey=id=>'gym-active-session:'+id;
+function ownSession(id,session){try{return !!session&&sessionStorage.getItem(activeKey(id))===session.id}catch{return false}}
+function rememberSession(id,session){try{if(session)sessionStorage.setItem(activeKey(id),session.id);else sessionStorage.removeItem(activeKey(id))}catch{}}
 function read(key){try{return JSON.parse(localStorage.getItem(key))}catch{return null}}
 function write(key,value){localStorage.setItem(key,JSON.stringify(value))}
 function selected(){const value=read(selectionKey);return value?.kind==='account'&&typeof value.id==='string'&&typeof value.email==='string'?value:null}
@@ -58,7 +61,7 @@ export async function restoreAccount(){
   const active={kind:'account',id:payload.user.id,email:payload.user.email};
   write(selectionKey,active);
   const recovered=await recoverLegacy(active,payload);payload=recovered.payload;
-  return {selection:active,envelope:{state:payload.state,revision:payload.revision},state:payload.state,handoff:!!payload.state.session,notice:recovered.notice||initial.notice};
+  return {selection:active,envelope:{state:payload.state,revision:payload.revision},state:payload.state,handoff:!!payload.state.session&&!ownSession(active.id,payload.state.session),notice:recovered.notice||initial.notice};
  }catch(e){
   if(e.status===401||e.status===403){if(selection)signedOut();return initial}
   return {...initial,notice:'Server indisponibil. Reîncarcă pagina după reconectare.'};
@@ -102,7 +105,7 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
  async function refresh(){
   const p=await request('state');identity(p);
   const changed=needsRefresh||p.revision!==revision;
-  if(changed&&!pending)adopt(p);
+  if(changed&&!pending)adopt(p,{handoff:!!p.state.session&&(p.revision!==revision||!ownSession(selection.id,p.state.session))});
   else {needsRefresh=false;unreachable=false;if(!pending)publish(synced(p))}
   return true;
  }
@@ -120,6 +123,7 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
      const payload=await request('state','PUT',{userId:selection.id,revision,state:JSON.parse(sent)});
      if(!matches())throw err('Cont schimbat.',401);
      confirmed=JSON.parse(sent);serial=sent;revision=payload.revision;unreachable=false;
+     rememberSession(selection.id,confirmed.session);
      if(pending===sent)pending=null;
      if(!navigator.onLine){offline();return !pending}
     }
@@ -166,7 +170,7 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
    if(running)await running;
    if(pending||needsRefresh){if(!await flush(true))throw err('Verifică serverul înainte de deconectare.')}
    stopped=true;await request('auth/logout','POST',{userId:selection.id});
-   signedOut();loginPage();
+   rememberSession(selection.id,null);signedOut();loginPage();
   }catch(e){stopped=false;loggingOut=false;throw e}
  }
  async function restore(file){
@@ -203,7 +207,7 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
   setInterval(update,5000);
   publish(synced());update();
  }
- return {selection,member,save,commit,start,flush,login,logout,verifySession,restore,markHandoffDone:()=>{},
+ return {selection,member,save,commit,start,flush,login,logout,verifySession,restore,markHandoffDone:()=>rememberSession(selection.id,getState().session),
   exportLocal:exportServer,exportRecovery,get hasRecovery(){return !!recoveryDraft||!!(member&&read(memberKey(selection.id))?.dirty)},
   get status(){return status},get dirty(){return !!pending||!!running&&!!pending},
   get conflict(){return false},get blocked(){return blocked},get unreachable(){return unreachable||needsRefresh},

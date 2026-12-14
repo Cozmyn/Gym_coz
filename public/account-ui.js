@@ -122,3 +122,32 @@ export function createAccountUI({
   $('resolveConflict').onclick = () => {try{account.exportRecovery()}catch(e){txt('accountError',e.message)}};
   return { open: openAccount, render: renderAccount };
 }
+
+// A cached shell is allowed; account operations require a live server.
+export function bindServerConnection(account){
+ const overlay=$('serverConnection'),app=$('app');
+ function update(){
+  const blocked=account.member&&!account.available;
+  overlay.hidden=!blocked;app.inert=blocked;
+  $('serverRecovery').hidden=!account.hasRecovery;
+  if(blocked){
+   txt('serverConnectionText',account.status||'Conectează-te pentru a continua. Datele neconfirmate nu sunt salvate.');
+   for(const d of document.querySelectorAll('dialog[open]'))d.close();
+  }
+ }
+ $('serverRetry').onclick=async()=>{if(!account.member){location.reload();return}await account.flush(true);update()};
+ $('serverRecovery').onclick=()=>{try{account.exportRecovery()}catch(e){txt('serverConnectionText',e.message)}};
+ window.addEventListener('offline',()=>queueMicrotask(update));
+ window.addEventListener('online',()=>queueMicrotask(update));
+ return update;
+}
+export function displayServerStatus(account,message,error,storageOk){
+ txt('focusMessage',!account.available||!storageOk?account.status||'Conexiune necesară':account.dirty?'Se salvează pe server…':message||account.status);
+ $('focusMessage').classList.toggle('error',error||!storageOk);
+ $('savedInfo').querySelector('strong').textContent=account.dirty?'Se salvează seria…':'✓ Serie salvată';
+}
+export function reportAccountStatus(value,account){
+ txt('status',value?'● '+value:'');
+ for(const id of ['homeSync','accountSync','journalSync','analyticsSync'])txt(id,value);
+ $('resolveConflict').hidden=!account.hasRecovery;
+}

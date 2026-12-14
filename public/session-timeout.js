@@ -110,7 +110,7 @@ export function createTimeoutController({account, getGym, canCloseGym, getSport,
   function checkGym(force = false) {
     if (!canCloseGym()) return false;
     const expiration = watchdog.check('gym', getGym(), options(force));
-    if (!expiration) return false;
+    if (!expiration || !account.available) return false;
     expireGym(expiration);
     return true;
   }
@@ -118,7 +118,7 @@ export function createTimeoutController({account, getGym, canCloseGym, getSport,
     if (pending) return pending;
     if (!sportReady() || Date.now() < retryAt) return Promise.resolve(false);
     const expiration = watchdog.check('sport', getSport(), options(force));
-    if (!expiration) return Promise.resolve(false);
+    if (!expiration || !account.available) return Promise.resolve(false);
     pending = Promise.resolve().then(() => expireSport(expiration)).then(ok => {
       if (!ok) retryAt = Date.now() + 5000;
       return ok;
