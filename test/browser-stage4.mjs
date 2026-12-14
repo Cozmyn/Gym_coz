@@ -17,7 +17,8 @@ try{
  assert.ok(Number(await active.getAttribute('data-level'))>0);await active.click();
  await page.locator('#journalDetail').waitFor({state:'visible'});assert.match(await page.locator('#journalDetailTotals').innerText(),/1.200 kg/);
  await page.goBack();await page.locator('#analytics').waitFor({state:'visible'});
- await page.locator('#muscleMetric').selectOption('volume');await page.locator('#muscleBodies [data-muscle=quads]').first().click();
+ await page.locator('#muscleMetric').selectOption('volume');const quads=page.locator('#muscleBodies [data-muscle=quads]').first();await quads.locator('path').first().click();assert.equal(await quads.getAttribute('aria-pressed'),'true');
+ await page.locator('#muscleBodies [data-muscle=chest]').first().press('Enter');assert.match(await page.locator('#muscleDetail').innerText(),/Pectorali/);await quads.locator('path').first().click();
  assert.match(await page.locator('#muscleDetail').innerText(),/Cvadricepși/);assert.match(await page.locator('#muscleDetail').innerText(),/kg×rep/);
  const colors=await page.locator('#muscleBodies [data-muscle]').evaluateAll(nodes=>[...new Set(nodes.map(n=>n.getAttribute('fill')))]);
  assert.ok(colors.length>=2,JSON.stringify(colors));await page.locator('#muscleMetric').selectOption('sportMinutes');
