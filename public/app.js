@@ -52,7 +52,10 @@ let handoff = initial.handoff,
   syncStatus = '', navigation = null, timeoutController = null;
 function restoreFocus(session) {
   const restored = F.migrate(session, Date.now());
-  if (restored?.status === 'active') restored.manualFinish = true;
+  if (restored?.status === 'active') {
+    restored.manualFinish = true;
+    if (!restored.targetMinutes) restored.targetMinutes = data.prefs.workoutMinutes ?? 50;
+  }
   return restored;
 }
 let s = restoreFocus(data.session),
@@ -303,7 +306,9 @@ async function begin(p) {
     try {
       const template = data.programs.find((x) => x.id === p);
       const locationChoice = telemetry.ask('gym');
-      s = F.create(p, Date.now(), uid(), data.standard, data.configs, template, data.exerciseSets, {smartTimers:true, manualFinish:true});
+      s = F.create(p, Date.now(), uid(), data.standard, data.configs, template, data.exerciseSets, {
+        smartTimers: true, manualFinish: true, optimized: true, targetMinutes: data.prefs.workoutMinutes ?? 50,
+      });
       F.selectWarmup(s, 'bike', Date.now());
       notify('');
       telemetry?.endpoint('gym', s.id, 'start', s.start, locationChoice, alert);

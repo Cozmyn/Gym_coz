@@ -135,7 +135,7 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     txt('position', 'CARDIO ÎNAINTE DE FORȚĂ');
     txt('exercise', F.warmupMachines[machine]);
     txt('series', 'Încălzire');
-    txt('target', ready ? 'Atinge fotografia pentru a alege, apoi Start.' : 'Distanță introdusă la final');
+    txt('target', ready ? '10 min în ritm moderat. Alege aparatul, apoi Start.' : 'Distanță introdusă la final');
     txt('last', '');
     $('progress').style.width = '0%';
     $('warmupChoices').hidden = !ready;
@@ -216,6 +216,8 @@ export function createFocusView({ getSession, getHistory, isLive }) {
         ' s pauză',
     );
     txt('last', displayPrevious ? 'Ultima: ' + fmt(displayPrevious.kg) + ' kg × ' + displayPrevious.reps : 'Prima înregistrare');
+    if (e.id === 'ex9') $('last').title = 'Ridicări controlate; începe fără greutate sau cu sarcină ușoară.';
+    else $('last').title = '';
     drawPhoto(e);
     $('live').dataset.phase = s.phase;
     $('live').classList.toggle('entry', need);
@@ -253,9 +255,22 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     $('next').hidden = !next;
     $('next').title = $('next').textContent;
   }
+  function drawBudget(s, now) {
+    const budget = F.timeBudget(s, now);
+    const finish = new Date(budget.finishAt).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+    const text = '~' + Math.ceil(budget.total / 60) + '/' + budget.target / 60 + ' min · ~' + finish +
+      (budget.over ? ' ⚠' : '');
+    const node = $('workoutBudget');
+    if (node.textContent !== text) node.textContent = text;
+    node.classList.toggle('danger', budget.over);
+    node.title = budget.over
+      ? 'Durata estimată depășește ținta. Nu scurta pauzele necesare.'
+      : 'Final estimat, inclusiv încălzirea.';
+  }
   function drawClock() {
     const s = getSession();
     if (!s || s.phase === 'complete') return;
+    drawBudget(s, Date.now());
     if (['warmup-ready', 'warmup', 'warmup-log'].includes(s.phase)) {
       const t = s.clock,
         w = s.warmup,

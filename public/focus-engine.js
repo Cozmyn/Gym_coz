@@ -1,11 +1,11 @@
 import * as E from './engine.js';
-import {programId,materialize,builtinExercise,recommendedTimers} from './programs.js';
+import {programId,materialize,builtinExercise,recommendedTimers,recommendedPlans,workEstimate,warmupEstimateSeconds,validWorkoutMinutes,defaultWorkoutMinutes} from './programs.js';
 import {bodyweightIds} from './catalog.js';
 export const defaults={work:40,rest:90,transition:30,prepare:0,step:2.5};
 export const labels={ready:'PREGĂTIT','warmup-ready':'PREGĂTIT',warmup:'ÎNCĂLZIRE', 'warmup-log':'FINAL ÎNCĂLZIRE','warmup-transition':'TRANZIȚIE',prepare:'PREGĂTIRE',work:'EXECUȚIE',untimed:'EXECUȚIE LIBERĂ',rest:'PAUZĂ',transition:'TRANZIȚIE',wait:'CONFIRMĂ SERIA',review:'FINALIZARE',complete:'FINALIZAT'};
 export function create(program,now,id,standard={},configs={},template=null,exerciseSets={},options={}){
  const custom=programId(program);if(custom&&(!template||template.id!==program))throw Error('Program personalizat indisponibil.');
- const s=E.fresh(custom?'A':program,now,id);if(custom){s.program=program;s.programName=template.name;s.title=template.name;s.items=materialize(template,standard,!!options.smartTimers)}else s.items=s.items.map(e=>builtinExercise(e,program,standard,configs,exerciseSets,!!options.smartTimers));if(options.smartTimers)s.smartTimers=true;if(options.manualFinish)s.manualFinish=true;s.flowVersion=2;s.pendingSet=null;s.draft=null;s.workStartedAt=null;return s;
+ const s=E.fresh(custom?'A':program,now,id);if(custom){s.program=program;s.programName=template.name;s.title=template.name;s.items=materialize(template,standard,!!options.smartTimers)}else s.items=(options.optimized?recommendedPlans[program].map((e,i)=>({...e,key:'slot'+i,skipped:false})):s.items).map(e=>builtinExercise(e,program,standard,configs,exerciseSets,!!options.smartTimers));if(validWorkoutMinutes(options.targetMinutes))s.targetMinutes=options.targetMinutes;if(options.smartTimers)s.smartTimers=true;if(options.manualFinish)s.manualFinish=true;s.flowVersion=2;s.pendingSet=null;s.draft=null;s.workStartedAt=null;return s;
 }
 export function migrate(s,now){
  if(!s||s.flowVersion===2)return s;
@@ -42,7 +42,7 @@ function transitionDuration(s,next){
 }
 export function newDraft(s,history=[]){
  const e=E.current(s),last=previous(s,history);
- return {kg:last?.kg??(bodyweightIds.includes(e.id)?0:''),reps:last?.reps??e.max,rir:'',rpe:'',pain:'',notes:''};
+ return {kg:last?.kg??((bodyweightIds.includes(e.id)||e.id==='ex9')?0:''),reps:last?.reps??e.max,rir:'',rpe:'',pain:'',notes:''};
 }
 export const warmupMachines={bike:'Bicicletă',treadmill:'Bandă de alergare',elliptical:'Eliptică'};
 export function canWarmup(s){return !!s&&s.phase==='ready'&&s.index===0&&!s.logs.length&&!s.warmup&&!s.items.some(e=>e.skipped)}
@@ -295,4 +295,37 @@ export function appendExercise(s,exerciseId,sets,key,now,standard={}){
 export function editSet(s,id,input){
  const l=s.logs.find(x=>x.id===id);if(!l)throw Error('Seria nu există.');
  Object.assign(l,validateActual(input));return l;
+}
+
+// Pure live forecast: no timer mutations, no automatic exercise removals.
+export function remainingWorkoutSeconds(s,now){
+ if(!s||['review','complete'].includes(s.phase))return 0;
+ const p=s.pendingSet,clock=s.clock?Math.ceil(E.remaining(s.clock,now)/1000):0;
+ const rows=s.items.map((e,i)=>({e,i,left:Math.max(0,e.sets-E.count(s,i)-(p?.slot===e.key&&!p.logId?1:0))}))
+  .filter(x=>x.i>=s.index&&!x.e.skipped&&x.left>0);
+ let seconds=0;
+ const cardio=['warmup-ready','warmup','warmup-log'].includes(s.phase);
+ if(cardio){
+  if(s.phase==='warmup-ready')seconds+=warmupEstimateSeconds;
+  if(s.phase==='warmup')seconds+=s.warmup?.plannedSeconds!=null?clock:Math.max(0,warmupEstimateSeconds-warmupElapsedMs(s,now)/1000);
+  seconds+=rows[0]?.e.transition??0;
+ }else if(s.phase==='warmup-transition'||p)seconds+=clock;
+ for(let j=0;j<rows.length;j++){
+  const {e,i,left}=rows[j],current=i===s.index;
+  seconds+=left*workEstimate(e)+Math.max(0,left-1)*e.rest;
+  if(j>0)seconds+=s.smartTimers?e.transition:rows[j-1].e.transition;
+  if(current&&!cardio){
+   if(s.phase==='prepare')seconds+=clock;
+   else if(s.phase==='work')seconds+=clock-workEstimate(e);
+   else if(s.phase==='untimed')seconds+=Math.max(0,workEstimate(e)-(now-(s.workStartedAt??now))/1000)-workEstimate(e);
+   else if(!p)seconds+=e.prepare;
+  }else seconds+=e.prepare;
+ }
+ return Math.max(0,Math.ceil(seconds));
+}
+export function timeBudget(s,now){
+ const target=(validWorkoutMinutes(s.targetMinutes)?s.targetMinutes:defaultWorkoutMinutes)*60;
+ const elapsed=Math.max(0,Math.floor((now-s.start)/1000));
+ const remaining=remainingWorkoutSeconds(s,now);
+ return {target,elapsed,remaining,total:elapsed+remaining,finishAt:now+remaining*1000,over:elapsed+remaining>target};
 }
