@@ -33,7 +33,7 @@ const back={
 };
 export const atlasShapes={front,back};
 const palette=['#8995a2','#a5e5c4','#2fc48a','#f7ca55','#f28b39'];
-const metricOptions={sets:{label:'serii echivalente',unit:'serii'},volume:{label:'volum atribuit',unit:'kg×rep'},sportMinutes:{label:'minute ponderate',unit:'min'}};
+const metricOptions={sets:{label:'serii echivalente',unit:'serii'},volume:{label:'volum atribuit',unit:'kg×rep'},sportMinutes:{label:'minute ponderate',unit:'min'},sportEffort:{label:'efort ponderat',unit:'MET×min'}};
 const valueText=(row,metric)=>fmt(row[metric])+' '+metricOptions[metric].unit;
 function legend(parent,colors,labels){
  parent.replaceChildren();
@@ -78,9 +78,12 @@ export function createMuscleInsights({openDay}){
    node.dataset.date=d.date;node.dataset.level=String(d.level);node.title=label;node.setAttribute('aria-label',label);
    if(d.future)node.classList.add('heat-future');calendar.append(node);
   }
-  legend($('heatLegend'),heatColors,['0','1–19 min','20–39','40–59','60+']);
+  legend($('heatLegend'),heatColors,['Fără','sub 20 min','20–39','40–59','60+']);
   const active=days.filter(d=>d.count&&!d.future),count=active.reduce((a,d)=>a+d.count,0);
   $('heatSummary').textContent=active.length+' zile active · '+count+' activități · '+Math.round(active.reduce((a,d)=>a+d.seconds,0)/60)+' min';
+  const list=$('heatDayList');list.replaceChildren();
+  for(const d of [...active].reverse())list.append(button(dateLabel(d.date)+' · '+d.count+' activități · '+Math.round(d.seconds/60)+' min',()=>openDay(d.date),'heat-day-link'));
+  if(!active.length)list.append(el('small','Nicio activitate în acest interval.'));
  }
  $('heatPrev').onclick=()=>{offset++;drawCalendar()};
  $('heatNext').onclick=()=>{offset=Math.max(0,offset-1);drawCalendar()};
@@ -91,7 +94,7 @@ export function createMuscleInsights({openDay}){
    const active=g.dataset.muscle===id;g.setAttribute('aria-pressed',String(active));g.classList.toggle('muscle-selected',active);
   }
   const row=report.rows.find(r=>r.id===id),key=metric();detail.replaceChildren();
-  detail.append(el('strong',row.label),el('p',row.direct+' serii principale · '+row.secondary+' secundare · '+fmt(row.volume)+' kg×rep atribuite · '+fmt(row.sportMinutes)+' min ponderate sport'));
+  detail.append(el('strong',row.label),el('p',row.direct+' serii principale · '+row.secondary+' secundare · '+fmt(row.volume)+' kg×rep atribuite · '+fmt(row.sportMinutes)+' min ponderate sport · '+fmt(row.sportEffort)+' MET×min (indice)'));
   const sources=Object.entries(row.sources).filter(([,v])=>v[key]>0).sort((a,b)=>b[1][key]-a[1][key]);
   for(const [name,v] of sources.slice(0,8))detail.append(el('p',name+' · '+fmt(v[key])+' '+metricOptions[key].unit,'muted muscle-source'));
   if(!sources.length)detail.append(el('p','Nicio solicitare înregistrată pentru indicatorul ales.','muted'));
@@ -105,7 +108,7 @@ export function createMuscleInsights({openDay}){
    const box=el('div',null,'muscle-figure');
    box.append(el('strong',side==='front'?'FAȚĂ':'SPATE'),drawAtlas(side,report,key,select));$('muscleBodies').append(box);
   }
-  legend($('muscleLegend'),palette,['0','≤25%','26–50%','51–75%','76–100%']);
+  legend($('muscleLegend'),palette,['0','≤25%','>25–50%','>50–75%','>75–100%']);
   $('muscleScale').textContent=max?'Scală relativă la maximul din interval: '+fmt(max)+' '+metricOptions[key].unit+'. Nu indică risc sau activare măsurată.':'Nu există valori pentru indicatorul ales.';
   $('muscleSummary').textContent=report.sets+' serii confirmate · '+fmt(report.totalExternalVolume)+' kg×rep externi · '+fmt(report.sportMinutes)+' min sport/încălzire';
   $('muscleUnknown').textContent=(report.unknownExercises.length?'Exerciții nemapate: '+report.unknownExercises.join(', ')+'. ':'')+(report.unknownSports.length?'Mișcare nespecificată: '+report.unknownSports.join(', ')+' ('+fmt(report.unmappedSportMinutes)+' min, fără atribuire musculară). ':'')+(report.metCoveredMinutes<report.sportMinutes?'MET disponibil pentru '+fmt(report.metCoveredMinutes)+' din '+fmt(report.sportMinutes)+' min.':'');
@@ -114,7 +117,7 @@ export function createMuscleInsights({openDay}){
    const b=button('',()=>select(row.id),'muscle-row');b.dataset.muscle=row.id;b.setAttribute('aria-pressed','false');
    const title=el('span',row.label,'muscle-row-label'),value=el('strong',valueText(row,key)),bar=el('span',null,'muscle-row-track'),fill=el('span',null,'muscle-row-fill');
    fill.style.width=(max?100*row[key]/max:0)+'%';fill.style.backgroundColor=palette[muscleLevel(row[key],max)];bar.append(fill);
-   b.append(title,value,bar,el('small',row.direct+' princ. · '+row.secondary+' sec. · '+fmt(row.volume)+' kg×rep · '+fmt(row.sportMinutes)+' min sport'));list.append(b);
+   b.append(title,value,bar,el('small',row.direct+' princ. · '+row.secondary+' sec. · '+fmt(row.volume)+' kg×rep · '+fmt(row.sportMinutes)+' min sport · '+fmt(row.sportEffort)+' MET×min'));list.append(b);
   }
   select(selected&&report.rows.some(r=>r.id===selected)?selected:ordered[0].id);
  }

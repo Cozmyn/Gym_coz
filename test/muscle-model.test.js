@@ -31,7 +31,7 @@ test('sport minutes and warmup stay separate from resistance volume; unknown act
  const sport=[{activity:'walk',variant:'moderate',date,activeSeconds:1800},{activity:'other',customName:'Custom',date,activeSeconds:600}];
  const r=muscleReport([w],sport),g=id=>r.rows.find(x=>x.id===id);
  assert.equal(r.sets,0);assert.equal(r.totalExternalVolume,0);assert.equal(r.sportMinutes,50);assert.equal(r.unmappedSportMinutes,10);
- assert.equal(g('calves').sportMinutes,35);assert.equal(g('quads').sportMinutes,40);assert.equal(g('quads').sets,0);
+ assert.equal(g('calves').sportMinutes,35);assert.ok(Math.abs(g('calves').sportEffort-148)<1e-8);assert.equal(g('quads').sportMinutes,40);assert.equal(g('quads').sets,0);
  assert.equal(muscleReport([w],sport,{from:'2026-12-15'}).sportMinutes,0);
 });
 test('calendar uses gym duration and active sport minutes, excludes archived and has four intensity bands',()=>{
@@ -40,4 +40,13 @@ test('calendar uses gym duration and active sport minutes, excludes archived and
  assert.equal(days.length,84);const d=days.find(x=>x.date===date);assert.equal(d.count,2);assert.equal(d.seconds,4200);assert.equal(d.level,4);
  assert.equal(days.find(x=>x.date==='2026-12-13').level,1);assert.ok(days.find(x=>x.date==='2026-12-15').future);
  assert.ok(activityCalendar(h,[],at,1).every(x=>x.date<days[0].date));assert.equal(muscleLevel(0,10),0);assert.equal(muscleLevel(1,10),1);assert.equal(muscleLevel(10,10),4);
+});
+
+test('running and walking at the same duration differ in the MET effort index, not assigned minutes',()=>{
+ const walk=muscleReport([],[{activity:'walk',variant:'moderate',date,activeSeconds:1800}]).rows.find(r=>r.id==='calves');
+ const run=muscleReport([],[{activity:'run',variant:'steady',date,activeSeconds:1800}]).rows.find(r=>r.id==='calves');
+ const padel=muscleReport([],[{activity:'padel',variant:'general',date,activeSeconds:1800}]);
+ assert.equal(walk.sportMinutes,run.sportMinutes);assert.ok(run.sportEffort>walk.sportEffort);
+ assert.equal(padel.rows.find(r=>r.id==='quads').sportMinutes,30);assert.equal(padel.rows.find(r=>r.id==='quads').sportEffort,0);
+ assert.equal(padel.metCoveredMinutes,0);
 });

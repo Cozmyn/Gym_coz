@@ -100,8 +100,8 @@ export function rolesText(roles){
  return 'Principal: '+roles.primary.map(id=>muscles[id]).join(', ')+(roles.secondary.length?' · Secundar: '+roles.secondary.map(id=>muscles[id]).join(', '):'');
 }
 const within=(date,range)=>(!range.from||date>=range.from)&&(!range.to||date<=range.to);
-const emptyRow=(id,label)=>({id,label,direct:0,secondary:0,sets:0,volume:0,sportMinutes:0,sportPrimaryMinutes:0,sportSecondaryMinutes:0,sources:Object.create(null)});
-function creditSource(row,label,key,amount){const src=row.sources[label]??(row.sources[label]={sets:0,volume:0,sportMinutes:0});src[key]+=amount}
+const emptyRow=(id,label)=>({id,label,direct:0,secondary:0,sets:0,volume:0,sportMinutes:0,sportEffort:0,sportPrimaryMinutes:0,sportSecondaryMinutes:0,sources:Object.create(null)});
+function creditSource(row,label,key,amount){const src=row.sources[label]??(row.sources[label]={sets:0,volume:0,sportMinutes:0,sportEffort:0});src[key]+=amount}
 export function muscleReport(history,sports,range={}){
  const byId=Object.fromEntries(Object.entries(muscles).map(([id,label])=>[id,emptyRow(id,label)]));
  const unknownExercises=new Set(),unknownSports=new Set();
@@ -116,6 +116,7 @@ export function muscleReport(history,sports,range={}){
    const row=byId[id];row.sportMinutes+=minutes*factor;
    row[factor===1?'sportPrimaryMinutes':'sportSecondaryMinutes']+=minutes;
    creditSource(row,label,'sportMinutes',minutes*factor);
+   if(Number.isFinite(met)){const effort=minutes*met*factor;row.sportEffort+=effort;creditSource(row,label,'sportEffort',effort)}
   }
  }
  for(const w of history){
@@ -154,6 +155,6 @@ export function activityCalendar(history,sports,now=Date.now(),offset=0){
 }
 export function muscleLevel(value,max){return value<=0||max<=0?0:Math.min(4,Math.max(1,Math.ceil(value/max*4)))}
 export function muscleExport(report){
- return [['Grupă','Serii principale','Serii secundare','Serii echivalente (index)','Volum extern atribuit (kg×rep, index)','Sport (minute ponderate, index)'],
-  ...report.rows.map(r=>[r.label,r.direct,r.secondary,r.sets,Math.round(r.volume*100)/100,Math.round(r.sportMinutes*100)/100])];
+ return [['Grupă','Serii principale','Serii secundare','Serii echivalente (index)','Volum extern atribuit (kg×rep, index)','Sport (minute ponderate, index)','Sport (MET×minute ponderate, index)'],
+  ...report.rows.map(r=>[r.label,r.direct,r.secondary,r.sets,Math.round(r.volume*100)/100,Math.round(r.sportMinutes*100)/100,Math.round(r.sportEffort*100)/100])];
 }
