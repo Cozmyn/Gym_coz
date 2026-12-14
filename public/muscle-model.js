@@ -93,14 +93,14 @@ export const sportMuscles=Object.freeze({
 export function activityMuscles(activity,variant){
  if(activity==='swim'&&variant==='breast')return role('adductors quads chest lats','glutes hamstrings calves frontDelt triceps abs');
  if(activity==='swim'&&variant==='back')return role('lats rearDelt upperBack','frontDelt triceps abs glutes quads calves');
- return sportMuscles[activity]??null;
+ return Object.hasOwn(sportMuscles,activity)?sportMuscles[activity]:null;
 }
 export function rolesText(roles){
  if(!roles)return 'Grupe necunoscute: mișcarea nu este specificată.';
  return 'Principal: '+roles.primary.map(id=>muscles[id]).join(', ')+(roles.secondary.length?' · Secundar: '+roles.secondary.map(id=>muscles[id]).join(', '):'');
 }
 const within=(date,range)=>(!range.from||date>=range.from)&&(!range.to||date<=range.to);
-const emptyRow=(id,label)=>({id,label,direct:0,secondary:0,sets:0,volume:0,sportMinutes:0,sportPrimaryMinutes:0,sportSecondaryMinutes:0,sources:{}});
+const emptyRow=(id,label)=>({id,label,direct:0,secondary:0,sets:0,volume:0,sportMinutes:0,sportPrimaryMinutes:0,sportSecondaryMinutes:0,sources:Object.create(null)});
 function creditSource(row,label,key,amount){const src=row.sources[label]??(row.sources[label]={sets:0,volume:0,sportMinutes:0});src[key]+=amount}
 export function muscleReport(history,sports,range={}){
  const byId=Object.fromEntries(Object.entries(muscles).map(([id,label])=>[id,emptyRow(id,label)]));
@@ -123,7 +123,7 @@ export function muscleReport(history,sports,range={}){
   for(const l of w.logs||[]){
    sets++;const volume=holdIds.includes(l.exercise)?0:Math.max(0,(Number(l.kg)||0)*(Number(l.reps)||0));
    totalExternalVolume+=volume;
-   const roles=exerciseMuscles[l.exercise];if(!roles){unknownExercises.add(l.exercise);unallocatedVolume+=volume;continue}
+   const roles=Object.hasOwn(exerciseMuscles,l.exercise)?exerciseMuscles[l.exercise]:null;if(!roles){unknownExercises.add(l.exercise);unallocatedVolume+=volume;continue}
    const weight=roles.primary.length+.5*roles.secondary.length;
    for(const [ids,factor] of [[roles.primary,1],[roles.secondary,.5]])for(const id of ids){
     const row=byId[id],share=volume*factor/weight;row[factor===1?'direct':'secondary']++;row.sets+=factor;row.volume+=share;

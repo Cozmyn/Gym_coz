@@ -573,6 +573,7 @@ $('openPrograms').onclick = () => libraryUI.openPrograms();
 $('openLibrary').onclick = () => libraryUI.showLibrary();
 const analyticsUI = createAnalyticsUI({
   onRoute: (tab) => navigation?.go({screen:'analytics',detail:tab}),
+  openDay: d => { shown('journal', {detail:'day-'+d}); journal.openDay(d); },
   getData: () => data,
   getSports: () => sportStore?.rows || [],
   getComposition: () => sportStore?.composition || [],
@@ -744,8 +745,7 @@ navigation = createNavigation({
     switch (route.screen) {
       case 'account': accountUI.open(); break;
       case 'journal':
-        if (route.detail && data.history.some(w => w.id === route.detail)) journal.open(route.detail);
-        else { journal.reset(); route = {screen:'journal'}; }
+        if (!route.detail || !journal.open(route.detail)) { journal.reset(); route = {screen:'journal'}; }
         break;
       case 'library':
         route = libraryUI.restoreRoute(route);

@@ -1,3 +1,4 @@
+import {activityMuscles,rolesText} from './muscle-model.js';
 import { ACTIVITIES, ACTIVITY_MAP, activityName, variantFor } from './activity-met.js';
 import { estimateSport, weightAt } from './energy.js';
 import { createSportHistoryUI, clock, localSummary } from './sport-history-ui.js';
@@ -215,6 +216,7 @@ export function createSportUI({
       'other',
     ].includes(a.id);
     $('sportReviewVariant').textContent = variantFor(choice.activity, choice.variant)?.label || '';
+    $('sportReviewMuscles').textContent = rolesText(activityMuscles(choice.activity,choice.variant));
     reviewChoice = choice;
     preview();
   }

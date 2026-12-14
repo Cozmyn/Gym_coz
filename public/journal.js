@@ -28,7 +28,7 @@ export function createJournal({getHistory,getEnergyWeight=()=>null,getSports=()=
  nodes.filter.onchange=()=>{program=nodes.filter.value;date=null;render()};
  nodes.archive.onclick=()=>{archived=!archived;date=null;all=archived;render()};
  nodes.all.onclick=()=>{all=!all;date=null;render()};
- $('journalBack').onclick=()=>{detail=null;onRoute(null);render()};
+ $('journalBack').onclick=()=>{detail=null;onRoute(date?'day-'+date:null);render()};
  function render(){
   const history=getHistory();if(detail){const w=history.find(x=>x.id===detail);if(w){renderDetail(w);return}detail=null}
   nodes.listView.hidden=false;nodes.detail.hidden=true;nodes.month.textContent=new Date(year,month,1).toLocaleDateString('ro-RO',{month:'long',year:'numeric'});nodes.archive.textContent=archived?'← Jurnal':'Arhivate';nodes.all.textContent=all?'Doar luna':'Toate sesiunile';const choices=new Map([['all','Toate programele'],['A','Workout A'],['B','Workout B']]);for(const w of history)if(!choices.has(w.program))choices.set(w.program,w.programName||workoutTitle(w));nodes.filter.replaceChildren();for(const [id,name] of choices){const option=el('option','',name);option.value=id;nodes.filter.append(option)}if(!choices.has(program))program='all';nodes.filter.value=program;
@@ -51,5 +51,17 @@ export function createJournal({getHistory,getEnergyWeight=()=>null,getSports=()=
  }
  function editWorkout(w){openDialog('Editează antrenamentul','<label>Nume<input id="jwTitle" maxlength="120"></label><div class="fields"><label>Dată<input id="jwDate" type="date" required></label><label>Durată (minute)<input id="jwMinutes" type="number" step="any" min="0" max="525600" required></label></div><label>Observații<textarea id="jwNotes" maxlength="3000"></textarea></label>',()=>{updateWorkout(w,{title:$('jwTitle').value,date:$('jwDate').value,minutes:$('jwMinutes').value,notes:$('jwNotes').value});onChange();render();notify('Antrenament actualizat.')});$('jwTitle').value=workoutTitle(w);$('jwDate').value=workoutDate(w);$('jwMinutes').value=Number((duration(w)/60).toFixed(3));$('jwNotes').value=w.notes||''}
  function editSet(w,l){openDialog('Editează seria '+l.number,'<div class="fields"><label>Greutate (kg)<input id="jsKg" type="number" min="0" max="2000" step="any" required></label><label>Repetări<input id="jsReps" type="number" min="1" max="500" step="1" required></label><label>RIR<input id="jsRir" type="number" min="0" max="10" step="any"></label><label>RPE<input id="jsRpe" type="number" min="0" max="10" step="any"></label><label>Durere (0–10)<input id="jsPain" type="number" min="0" max="10" step="1"></label></div><label>Observații<textarea id="jsNotes" maxlength="1000"></textarea></label>',()=>{editJournalSet(w,l.id,{kg:$('jsKg').value,reps:$('jsReps').value,rir:$('jsRir').value,rpe:$('jsRpe').value,pain:$('jsPain').value,notes:$('jsNotes').value});onChange();render();notify('Serie corectată. Volumul a fost recalculat.')});for(const [id,k] of [['jsKg','kg'],['jsReps','reps'],['jsRir','rir'],['jsRpe','rpe'],['jsPain','pain'],['jsNotes','notes']])$(id).value=l[k]??''}
- return {render,reset:()=>{detail=null;render()},open:id=>{detail=id;render()}};
+ function openDay(day){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day)return false;
+  year=Number(day.slice(0,4));month=Number(day.slice(5,7))-1;date=day;archived=false;all=false;program='all';detail=null;
+  const matching=getHistory().filter(w=>!w.archived&&workoutDate(w)===day);
+  if(matching.length===1&&!getSports().some(s=>s.date===day))detail=matching[0].id;
+  render();return true;
+ }
+ function open(id){
+  if(typeof id==='string'&&id.startsWith('day-'))return openDay(id.slice(4));
+  if(!getHistory().some(w=>w.id===id))return false;
+  detail=id;render();return true;
+ }
+ return {render,reset:()=>{detail=null;date=null;render()},open,openDay};
 }
