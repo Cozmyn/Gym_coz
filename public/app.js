@@ -1,7 +1,7 @@
 import * as E from './engine.js';
 import * as F from './focus-engine.js';
 import { restoreAccount, createAccountClient } from './account.js';
-import { emptyState } from './state-validation.js';
+import { emptyState, loadState } from './state-validation.js';
 import { applyTheme } from './theme.js';
 import { createNavigation, observeDialogs } from './navigation.js';
 import { registerPwa } from './pwa.js';
@@ -32,33 +32,11 @@ let storageOk = true,
   bodyUI = null,
   telemetry = null,
   integrityUI = null;
-function loadState(old) {
-  const fresh = emptyState();
-  if (!old) return fresh;
-  old = structuredClone(old);
-  return {
-    ...fresh,
-    ...old,
-    prefs: { ...fresh.prefs, ...old.prefs },
-    standard: { ...F.defaults, ...old.standard },
-    configs: Object.fromEntries(
-      Object.entries(old.configs || {}).map(([k, v]) => [k, { ...F.defaults, ...v }]),
-    ),
-  };
-}
 let data = loadState(initial.state);
 applyTheme(data.prefs.theme);
 let handoff = initial.handoff,
   syncStatus = '', navigation = null, timeoutController = null;
-function restoreFocus(session) {
-  const restored = F.migrate(session, Date.now());
-  if (restored?.status === 'active') {
-    restored.manualFinish = true;
-    if (!restored.targetMinutes) restored.targetMinutes = data.prefs.workoutMinutes ?? 50;
-  }
-  return restored;
-}
-let s = restoreFocus(data.session),
+let s = F.restoreFocus(data.session, data.prefs.workoutMinutes),
   screen = initial.selection ? (s && !handoff ? 'live' : 'home') : 'account',
   lastSecond = -1,
   dialogHandler = null,
@@ -535,7 +513,7 @@ const account = createAccountClient({
   applyState: (remote, opts) => {
     data = loadState(remote);
     applyTheme(data.prefs.theme);
-    s = restoreFocus(data.session);
+    s = F.restoreFocus(data.session, data.prefs.workoutMinutes);
     handoff = opts.handoff;
     renderHome();
     if (screen === 'journal') journal.render();

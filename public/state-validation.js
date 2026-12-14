@@ -68,3 +68,18 @@ export function validateAccount(body,signup=false){
  return {email,password};
 }
 export function revision(v){if(!int(v,0,Number.MAX_SAFE_INTEGER-1))fail('Revizie invalidă.');return v}
+
+export function loadState(old) {
+  const fresh = emptyState();
+  if (!old) return fresh;
+  old = structuredClone(old);
+  return {
+    ...fresh,
+    ...old,
+    prefs: { ...fresh.prefs, ...old.prefs },
+    standard: { ...F.defaults, ...old.standard },
+    configs: Object.fromEntries(
+      Object.entries(old.configs || {}).map(([k, v]) => [k, { ...F.defaults, ...v }]),
+    ),
+  };
+}

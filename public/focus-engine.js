@@ -329,3 +329,9 @@ export function timeBudget(s,now){
  const remaining=remainingWorkoutSeconds(s,now);
  return {target,elapsed,remaining,total:elapsed+remaining,finishAt:now+remaining*1000,over:elapsed+remaining>target};
 }
+
+export function restoreFocus(session,minutes,now=Date.now()){
+ const s=migrate(session,now);
+ if(s?.status==='active'){s.manualFinish=true;if(!s.targetMinutes)s.targetMinutes=validWorkoutMinutes(minutes)?minutes:defaultWorkoutMinutes}
+ return s;
+}
