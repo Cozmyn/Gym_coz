@@ -233,7 +233,11 @@ export function createFocusView({ getSession, getHistory, isLive }) {
       txt('savedValues', (showingNext ? saved.name + ' · ' : '') + fmt(saved.kg) + ' kg × ' + saved.reps + ' rep.');
       txt(
         'savedHint',
-        s.phase === 'review' ? 'Poți adăuga exerciții din meniu înainte de finalizare.' : p.lastOfExercise ? 'Următorul exercițiu pornește automat.' : 'Următoarea serie pornește automat.',
+        s.phase === 'review'
+          ? 'Poți adăuga exerciții din meniu înainte de finalizare.'
+          : p.lastOfExercise
+            ? 'Următorul exercițiu pornește automat.'
+            : 'Următoarea serie pornește automat.',
       );
       txt(
         'nextSeries',
