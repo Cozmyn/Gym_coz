@@ -124,3 +124,8 @@
 
 /* Private local route sketch uses the shared accent, not feature-local colors. */
 .sport-route-line{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+
+.consistency-heat{display:grid;grid-template-rows:repeat(7,minmax(12px,1fr));grid-auto-flow:column;grid-auto-columns:minmax(8px,1fr);gap:4px;margin:12px 0}
+.heat-cell{display:block;aspect-ratio:1;border:1px solid var(--border);border-radius:3px;background:var(--photo-bg)}
+.heat-active{background:var(--accent);border-color:var(--accent)}
+.heat-future{opacity:.25}

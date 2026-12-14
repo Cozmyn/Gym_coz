@@ -42,3 +42,29 @@ export function exportTables(data,range={}){
  for(const r of ms)body.push([r.date,...measurementFields.map(([k])=>r[k]??null),r.notes]);
  return [{name:'Antrenamente',rows:sessions},{name:'Serii',rows:sets},{name:'Măsurători',rows:body}];
 }
+
+const dayShift=(date,n)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const mean=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
+export function overviewInsights(history,range={},now=Date.now()){
+ const today=localDate(now),all=trainingRows(history),r=trainingRows(history,range),m=summary(r);
+ const weekly=(days,offset=0)=>summary(trainingRows(history,{from:dayShift(today,-offset-days+1),to:dayShift(today,-offset)}));
+ const logs=r.flatMap(w=>w.logs),valid=k=>logs.map(l=>l[k]).filter(x=>Number.isFinite(x)&&x>=0);
+ const totalPlanned=r.reduce((n,w)=>n+w.items.reduce((a,e)=>a+e.sets,0),0);
+ const days=new Map();for(const w of all){const date=workoutDate(w);days.set(date,(days.get(date)||0)+1)}
+ const monday=bucket(today,'week'),first=dayShift(monday,-77);
+ const heat=Array.from({length:84},(_,i)=>{const date=dayShift(first,i);return {date,count:date<=today?(days.get(date)||0):null}});
+ const groups=groupSeries(trainingRows(history,{from:dayShift(today,-6),to:today}));
+ const records=[],best=new Map();
+ for(const w of all)for(const l of w.logs){
+  if(!(l.kg>0))continue;
+  const old=best.get(l.exercise)??0;
+  if(l.kg>old){if(old>0&&within(workoutDate(w),range))records.push({exercise:l.exercise,name:l.name,kg:l.kg,previous:old,date:workoutDate(w)});best.set(l.exercise,l.kg)}
+ }
+ const stalls=[];
+ for(const e of E.library){const points=exerciseSeries(all,e.id).slice(-3);
+  if(points.length===3&&points[0].kg>0&&points.every(p=>p.kg===points[0].kg&&p.reps===points[0].reps)&&within(points[2].label,range))stalls.push(e.name)}
+ return {current:m,week:weekly(7),priorWeek:weekly(7,7),month:weekly(30),priorMonth:weekly(30,30),heat,groups,
+  completion:totalPlanned?Math.min(100,Math.round(100*m.sets/totalPlanned)):null,
+  rest:mean(valid('restActual')),rir:mean(valid('rir')),rpe:mean(valid('rpe')),
+  setsPerHour:m.seconds>0?m.sets*3600/m.seconds:null,records:records.slice(-12).reverse(),recordCount:records.length,stalls};
+}
