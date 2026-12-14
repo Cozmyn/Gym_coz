@@ -59,7 +59,7 @@ test('ten participants: private competition, automatic eligibility, caps, consen
  gym.items=gym.items.slice(0,1);gym.items[0].sets=1;F.start(gym,start);F.tick(gym,start+1000);F.confirmSet(gym,{kg:40,reps:12},start+1000,'gym-set');gym.journalDate=date;
  const gs=await readState(pool,gymUser);gs.state.history=[gym];assert.ok(!(await writeState(pool,gymUser,gs.revision,gs.state)).conflict);
  const shared=await call(common+'&body=1','GET',undefined,a.cookie);assert.equal(shared.status,200,JSON.stringify(shared.p));
- assert.ok(shared.p.participantCount>=11);assert.equal(shared.p.own.score.recorded.sessions,3);assert.equal(shared.p.own.score.minutes,60);assert.equal(shared.p.own.score.sessions,2);
+ assert.ok(shared.p.participantCount>=11);assert.equal(shared.p.own.score.recorded.sessions,3);assert.equal(shared.p.own.score.recorded.minutes,105);assert.equal(shared.p.own.score.recorded.estimatedCount,3);assert.ok(shared.p.own.score.recorded.estimatedGrossKcal>shared.p.own.score.recorded.estimatedActiveKcal);assert.equal(shared.p.own.score.minutes,60);assert.equal(shared.p.own.score.sessions,2);
  const other=shared.p.rows.find(r=>r.alias==='Private name B');assert.equal(other.score.recorded.sessions,2);assert.equal(other.score.sessions,2);assert.ok(!JSON.stringify(shared.p).includes(a.p.user.email));assert.ok(!JSON.stringify(shared.p).includes('weightKg'));
  const filtered=await call(common+'&discipline=run&metric=minutes','GET',undefined,a.cookie);
  // Other parallel SQL tests may create/delete accounts between requests.

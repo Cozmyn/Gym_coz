@@ -153,6 +153,7 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     $('live').dataset.phase = s.phase;
     $('live').classList.toggle('entry', logging);
     for (const id of ['workActions', 'quickLog', 'confirmed']) $(id).hidden = true;
+    $('quickExerciseActions').hidden = true;
     $('warmupActions').hidden = logging;
     $('warmupLog').hidden = !logging;
     $('warmupStart').hidden = !ready;
@@ -174,6 +175,7 @@ export function createFocusView({ getSession, getHistory, isLive }) {
       renderWarmup(s);
       return;
     }
+    $('quickExerciseActions').hidden = !F.canChangeExercise(s);
     $('warmupChoices').hidden = true;
     $('focusPhotos').hidden = false;
     $('focusPhotos').classList.remove('single-photo');
@@ -230,6 +232,10 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     $('quickLog').hidden = !need;
     $('workActions').hidden = need || !!saved;
     $('confirmed').hidden = !saved;
+    $('savedInfo').hidden = showingNext || s.phase === 'review';
+    $('confirmed').classList.toggle('transition-controls', showingNext || s.phase === 'review');
+    $('quickDefer').disabled = !F.canDefer(s);
+    $('quickReplace').disabled = !F.canChangeExercise(s);
     if (need) {
       txt('entryTitle', 'Confirmă seria ' + p.number + (showingNext ? ' · ' + E.current(s).name : ''));
       draftInputs();
@@ -238,7 +244,7 @@ export function createFocusView({ getSession, getHistory, isLive }) {
       $('same').disabled = !previous;
     }
     if (saved) {
-      txt('savedValues', (showingNext ? saved.name + ' · ' : '') + fmt(saved.kg) + ' kg × ' + saved.reps + ' rep.');
+      txt('savedValues', showingNext || s.phase === 'review' ? '' : fmt(saved.kg) + ' kg × ' + saved.reps + ' rep.');
       txt(
         'savedHint',
         s.phase === 'review'

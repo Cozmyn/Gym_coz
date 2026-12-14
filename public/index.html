@@ -52,16 +52,12 @@
 <div><p class="eyebrow accent">ANTRENAMENTELE TALE</p><h1 class="journal-title">Jurnal</h1>
 </div><button id="journalArchive" class="secondary">Arhivate</button>
 </div><p class="journal-sync" id="journalSync"></p>
-<div class="panel calendar">
-<div class="row"><button id="journalPrev" class="icon" aria-label="Luna anterioară">‹</button><strong id="journalMonth"></strong><button id="journalNext" class="icon" aria-label="Luna următoare">›</button>
-</div>
-<div class="calendar-week"><span>L</span><span>Ma</span><span>Mi</span><span>J</span><span>V</span><span>S</span><span>D</span>
-</div>
-<div id="journalDays" class="calendar-days">
-</div>
-<div class="row"><small><span class="legend-dot"></span> Antrenament înregistrat</small><button class="link-button" id="journalToday">Luna curentă</button>
-</div>
-</div>
+<div class="panel calendar activity-calendar-panel"><div class="heat-month-head"><h2 id="journalMonth"></h2><span id="journalMonthTotal" class="heat-month-total"></span></div>
+<div class="calendar-week"><span>Lu</span><span>Ma</span><span>Mi</span><span>Jo</span><span>Vi</span><span>Sâ</span><span>Du</span></div>
+<div id="journalDays" class="calendar-days"></div>
+<h3 class="heat-legend-title">Durata activităților într-o zi</h3><div id="heatLegend" class="insight-legend"><span class="insight-key"><i class="heat-swatch heat-zero"></i><small>0 min</small></span><span class="insight-key"><i class="heat-swatch heat-one"></i><small>Sub 20 min</small></span><span class="insight-key"><i class="heat-swatch heat-two"></i><small>20–39 min</small></span><span class="insight-key"><i class="heat-swatch heat-three"></i><small>40–59 min</small></span><span class="insight-key"><i class="heat-swatch heat-four"></i><small>60+ min</small></span></div>
+<p class="heat-explainer">Sală + timpul activ din sport. Atinge o zi activă pentru a vedea activitățile ei.</p>
+<button id="journalToday" type="button" class="secondary full" hidden>Revino la luna curentă</button></div>
 <div class="journal-kpis" id="journalSummary">
 </div>
 <div class="journal-filters"><select id="journalFilter" aria-label="Filtrează programul"><option value="all">Toate programele</option><option value="A">Workout A</option><option value="B">Workout B</option></select><button id="journalAll">Toate sesiunile</button>
@@ -91,7 +87,7 @@
 <div id="journalWarmup" class="panel" hidden><small>ÎNCĂLZIRE CARDIO</small><p id="journalWarmupSummary"></p>
 </div><h2>Serii efectuate</h2>
 <div id="journalExerciseList">
-</div><button class="secondary full" id="journalArchiveOne"></button>
+</div><button class="secondary full" id="journalArchiveOne"></button><button id="journalDelete" type="button" class="secondary danger full">Șterge antrenamentul</button>
 </div><p id="journalFeedback" role="status" class="accent"></p>
 </section>
 <section id="live" class="focus" hidden aria-label="GYM FOCUS MODE">
@@ -149,7 +145,7 @@
 <div class="row log-extras"><button id="details" type="button" class="link-button">RIR · durere · note</button><button id="pauseRest" type="button" class="link-button">Pauză timer</button>
 </div>
 </form>
-<div id="confirmed" class="confirmed" hidden><strong class="accent">✓ Serie salvată</strong><span id="savedValues"></span><small id="savedHint">Următoarea serie începe automat.</small>
+<div id="confirmed" class="confirmed" hidden><div id="savedInfo"><strong class="accent">✓ Serie salvată</strong><span id="savedValues"></span><small id="savedHint">Următoarea serie începe automat.</small></div>
 <div class="row next-actions"><button id="pauseConfirmed" class="secondary">Pauză timer</button><button id="nextSeries" type="button" class="secondary">▶ Seria următoare</button>
 </div>
 </div>
@@ -164,7 +160,7 @@
 </form>
 </div>
 <footer class="focus-footer">
-<div class="row"><span id="next"></span><button id="spotifyControl" type="button" class="icon spotify-control" aria-label="Spotify" title="Spotify">♫</button><button id="spotifyNext" type="button" class="icon spotify-control" aria-label="Următoarea melodie Spotify" title="Următoarea melodie" disabled><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.5v13L16 12z"/><rect x="17" y="5" width="2.5" height="14" rx="1"/></svg></button><button id="setsButton" class="link-button">Serii ▤</button>
+<span id="next" hidden></span><div class="focus-bottom-controls"><div id="quickExerciseActions" class="focus-quick-actions" hidden><button id="quickDefer" type="button" class="secondary">Amână</button><button id="quickReplace" type="button" class="secondary">Înlocuiește</button></div><div class="spotify-pair"><button id="spotifyControl" type="button" class="icon spotify-control" aria-label="Spotify" title="Spotify">♫</button><button id="spotifyNext" type="button" class="icon spotify-control" aria-label="Următoarea melodie Spotify" title="Următoarea melodie" disabled><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5.5v13L16 12z"/><rect x="17" y="5" width="2.5" height="14" rx="1"/></svg></button></div><button id="setsButton" class="link-button">Serii ▤</button>
 </div>
 <div id="focusMessage" role="status" class="focus-message">
 </div></footer>
@@ -215,8 +211,9 @@
 </div><p id="competitionFeedback" role="status" class="accent">
 </p>
 <div id="competitionBoardView"><p id="competitionBoardStatus" class="menu-caption"></p>
-<div class="panel"><label>Perioadă<select id="competitionWindow"><option value="all">Tot istoricul</option><option value="7">Ultimele 7 zile</option><option value="30">Ultimele 30 zile</option></select></label><label>Disciplină<select id="competitionDiscipline"></select></label><label>Clasament<select id="competitionMetric"></select></label><label id="competitionBodyWrap" hidden><input id="competitionBody" type="checkbox"> Afișează comparațiile corporale partajate</label><button id="competitionRefresh" class="secondary full" type="button">↻ Actualizează clasamentul</button><p class="menu-caption">Toate conturile active sunt incluse automat. Activitățile din jurnal apar separat de rezultatele aprobate. Punctaj 40% consecvență, 25% activitate, 20% progres propriu, 15% obiectiv. Maximum 60 minute creditate/zi. Kcal declarate și greutatea nu aduc puncte. Distanțele sunt creditate separat pe disciplină.</p>
+<div class="panel"><label>Perioadă<select id="competitionWindow"><option value="all">Tot istoricul</option><option value="7">Ultimele 7 zile</option><option value="30">Ultimele 30 zile</option></select></label><label>Disciplină<select id="competitionDiscipline"></select></label><label>Clasament<select id="competitionMetric"></select></label><label id="competitionBodyWrap" hidden><input id="competitionBody" type="checkbox"> Afișează comparațiile corporale partajate</label><button id="competitionRefresh" class="secondary full" type="button">↻ Actualizează clasamentul</button><p class="menu-caption">Toate conturile active sunt incluse automat. Activitățile salvate intră automat în clasament; numele provine din profil sau din adresa mascată. Punctaj 40% consecvență, 25% activitate, 20% progres propriu, 15% obiectiv. Maximum 60 minute creditate/zi. Kcal declarate și greutatea nu aduc puncte. Distanțele sunt creditate separat pe disciplină.</p>
 </div>
+<div id="competitionCharts" aria-label="Grafice comparative pe 30 de zile"></div>
 <div id="competitionOwn" class="panel">
 </div>
 <div id="competitionRankList">
@@ -289,19 +286,12 @@
 <div id="analyticsKpis" class="analytics-kpis">
 </div><p id="analyticsDuration" class="muted analytics-duration"></p>
 <div class="panel"><h2>Progres și ritm</h2><div id="insightKpis" class="analytics-kpis"></div><small>7/30 zile comparate cu intervalele precedente; restul indicatorilor urmează filtrul selectat.</small></div>
-<div class="panel activity-calendar-panel"><h2>Calendar de activitate</h2>
-<p id="heatRange" aria-live="polite"></p>
-<div class="heat-navigation"><button id="heatPrev" type="button" class="secondary">Lunile anterioare</button><button id="heatNext" type="button" class="secondary">Lunile următoare</button><button id="heatToday" type="button" class="secondary">Revino la luna curentă</button></div>
-<p id="heatSummary"></p><div id="consistencyHeat" class="consistency-heat" role="group" aria-label="Calendar sală și sport · trei luni"></div>
-<h3 class="heat-legend-title">Durata activităților într-o zi</h3><div id="heatLegend" class="insight-legend"></div>
-<p class="heat-explainer">Minutele însumează durata antrenamentelor la sală și timpul activ al sporturilor. Verde mai intens = durată mai mare. Atinge o zi activă pentru a deschide antrenamentul sau activitățile ei. Zilele viitoare au contur punctat.</p>
-<details class="heat-days-detail"><summary>Zile active · listă</summary><div id="heatDayList"></div></details></div>
 <div class="panel"><h2>Hartă musculară</h2><small>Intervalul selectat · principal și secundar</small>
-<label>Indicator<select id="muscleMetric"><option value="sets">Forță · serii echivalente</option><option value="volume">Forță · volum extern atribuit</option><option value="sportMinutes">Sport și încălzire · minute ponderate</option><option value="sportEffort">Sport · indice de efort MET</option></select></label>
+<label>Activitate<select id="muscleMetric"><option value="sets">Sală</option><option value="sportMinutes">Sport și încălzire</option></select></label>
 <p id="muscleSummary" class="muted"></p><div id="muscleBodies" class="muscle-bodies"></div><div id="muscleLegend" class="insight-legend"></div><p id="muscleScale" class="menu-caption"></p>
 <div id="muscleDetail" class="muscle-detail" aria-live="polite"></div><p id="muscleUnknown" class="menu-caption"></p>
 <details class="muscle-report" open><summary>Raport pe toate grupele musculare</summary><div id="muscleRows"></div></details>
-<small>Convenție de raportare: 1 serie principală, 0,5 secundară; kg×rep împărțiți proporțional între grupele implicate. Sport: minute × 1 sau 0,5; indice de efort: minute × MET al variantei × 1 sau 0,5, doar dacă MET este disponibil. MET estimează efortul întregului corp, nu încărcarea locală a mușchiului. Nu sunt procente de activare, măsurători ale forței musculare sau serii echivalente de hipertrofie. Menținerile și greutatea corporală nu inventează kg externi. Culorile compară grupele în cadrul indicatorului ales.</small></div>
+<small>Detaliile tehnice sunt păstrate în exportul Excel pentru analiză.</small></div>
 <div class="panel"><h2>Grupe musculare · ultimele 7 zile</h2><div id="weeklyMuscle"></div><small>Serii după grupa principală; scala orientativă 10 serii, nu o obligație.</small></div>
 <div class="panel"><h2>Recorduri recente</h2><div id="recentRecords"></div><p id="plateauHint" class="menu-caption"></p></div>
 <div class="panel"><h2>Estimare calorii</h2><p id="energyHelp" class="menu-caption"></p><button id="energyWeightShortcut" type="button" class="secondary full">Adaugă greutate corporală</button></div>

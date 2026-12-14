@@ -1,3 +1,4 @@
+import {estimateGymSession,estimateSport,weightForEstimate} from '../public/energy.js';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { transaction } from './database.js';
 import { BadInput } from './validate.js';
@@ -302,7 +303,8 @@ async function readMeasurements(c, user, from, to, withComposition = false) {
 }
 async function candidates(c, user, from, to, now) {
   const [snap] = await c.execute('SELECT snapshot FROM account_state WHERE user_id=?', [user]);
-  const gym = (snap[0] ? JSON.parse(snap[0].snapshot).history : [])
+  const snapshot = snap[0] ? JSON.parse(snap[0].snapshot) : {history:[]};
+  const gym = snapshot.history
     .filter((r) => r.finished != null && !r.archived && r.status !== 'active')
     .map((record) => ({ kind: 'gym', record }));
   // Device-local dates may differ from UTC by one day; credit uses actual UTC start.
@@ -312,24 +314,29 @@ async function candidates(c, user, from, to, now) {
   );
   if (sport.length > 2000)
     fail('Prea multe activități într-un cont pentru calculul integral. Contactează administratorul.', 409);
-  return [...gym, ...sport.map((r) => ({ kind: 'sport', record: JSON.parse(r.payload) }))].filter(
+  const items = [...gym, ...sport.map((r) => ({ kind: 'sport', record: JSON.parse(r.payload) }))].filter(
     ({ kind, record }) => {
       const date = activityDate(kind, record),
         span = interval(kind, record);
       return date && date >= from && date <= to && (!span || span.end <= now);
     },
   );
+  return {items, fallbackKg:snapshot.prefs?.energyWeightKg??null};
 }
 function sharedRanks(rows,metric,discipline){
   const ranked=rankRows(rows,metric,discipline), ids=new Set(ranked.map(r=>r.memberId));
   return [...ranked,...rows.filter(r=>!ids.has(r.memberId)).sort((a,b)=>a.alias.localeCompare(b.alias)).map(r=>({...r,rank:null}))];
 }
+function maskedEmail(email){
+  const [local,domain]=String(email||'').split('@');
+  return local&&domain?local[0]+'•••@'+domain[0]+'•••'+(domain.includes('.')?'.'+domain.split('.').at(-1):''):'';
+}
 async function sharedMembers(c, now) {
   const [rows] = await c.execute(
-    "SELECT u.id, p.display_name, COALESCE(p.share_body,0) AS profile_body FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id LEFT JOIN user_access a ON a.user_id=u.id WHERE COALESCE(a.is_suspended,0)=0 ORDER BY u.id"
+    "SELECT u.id,u.email, p.display_name, COALESCE(p.share_body,0) AS profile_body FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id LEFT JOIN user_access a ON a.user_id=u.id WHERE COALESCE(a.is_suspended,0)=0 ORDER BY u.id"
   );
   return rows.map(r => ({
-    userId:r.id, alias:r.display_name?.trim() || 'Membru ' + publicId('shared',r.id).slice(0,8),
+    userId:r.id, alias:r.display_name?.trim() || maskedEmail(r.email) || 'Membru ' + publicId('shared',r.id).slice(0,8),
     team:null, goalMinutes:120, shareBody:!!Number(r.profile_body), profileBody:!!Number(r.profile_body),
     joinDate:'1970-01-01', withdrawn:false, shareStats:true, suspended:false,
   }));
@@ -345,8 +352,8 @@ async function sharedCompetition(c,now,window) {
   return {id:'shared',title:'Clasament comun',from,to,teams:[],ruleVersion:SCORE_VERSION,
     metVersion:MET_VERSION,createdAt:0,finalizedAt:null,shared:true};
 }
-function recordedTotals(items,range) {
-  const days=new Set();let seconds=0,gym=0,sport=0;
+function recordedTotals(items,range,weights=[],fallbackKg=null) {
+  const days=new Set();let seconds=0,gym=0,sport=0,gross=0,active=0,estimatedCount=0;
   for(const {kind,record} of items){
     const date=activityDate(kind,record);
     if(date<range.from||date>range.to)continue;
@@ -355,8 +362,12 @@ function recordedTotals(items,range) {
       gym++;
       seconds+=Math.max(0,record.durationSeconds??Math.round((record.finished-record.start)/1000));
     }else{sport++;seconds+=record.activeSeconds}
+    const weight=weightForEstimate(weights,record.journalDate||record.date||date,fallbackKg);
+    const energy=kind==='gym'?estimateGymSession(record,weight):estimateSport(record,weight);
+    if(energy.gross!=null&&energy.active!=null){gross+=energy.gross;active+=energy.active;estimatedCount++}
   }
-  return {sessions:gym+sport,gym,sport,days:days.size,minutes:Math.round(seconds/60)};
+  return {sessions:gym+sport,gym,sport,days:days.size,minutes:Math.round(seconds/60),estimatedCount,
+    estimatedGrossKcal:estimatedCount?Math.round(gross):null,estimatedActiveKcal:estimatedCount?Math.round(active):null};
 }
 async function calculate(c, comp, ms, ranges, now) {
   if (comp.ruleVersion !== SCORE_VERSION || comp.metVersion !== MET_VERSION)
@@ -367,7 +378,7 @@ async function calculate(c, comp, ms, ranges, now) {
     to = comp.to < utcDate(now) ? comp.to : utcDate(now);
   for (const m of ms) {
     const row = { windows: {}, unapproved: 0, noTiming: 0 };
-    const items = to >= from ? await candidates(c, m.userId, from, to, now) : [];
+    const {items,fallbackKg} = to >= from ? await candidates(c, m.userId, from, to, now) : {items:[],fallbackKg:null};
     // Include saved activities immediately. Only an explicit, latest moderation exclusion blocks them.
     const [exclusions] = await c.execute(
       "SELECT r.activity_kind,r.activity_id FROM integrity_reviews r WHERE r.user_id=? AND r.decision='excluded' AND NOT EXISTS (SELECT 1 FROM integrity_reviews n WHERE n.user_id=r.user_id AND n.activity_kind=r.activity_kind AND n.activity_id=r.activity_id AND (n.created_at>r.created_at OR (n.created_at=r.created_at AND n.id>r.id)))",
@@ -393,7 +404,7 @@ async function calculate(c, comp, ms, ranges, now) {
     }
     for (const [key, range] of Object.entries(ranges)) {
       row.windows[key] = scoreMember(valid, m, range);
-      if(comp.shared)row.windows[key].recorded=recordedTotals(items,range);
+      if(comp.shared)row.windows[key].recorded=recordedTotals(items,range,weights,fallbackKg);
     }
     results.set(m.userId, row);
   }
