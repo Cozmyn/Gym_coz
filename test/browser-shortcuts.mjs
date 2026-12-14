@@ -46,10 +46,9 @@ try{
  await page.waitForFunction(()=>document.querySelector('#competitionFeedback').textContent.includes('Server de test'));
  await page.unroute('**/api/competitions/board?*');
  await page.goBack();await view('#/acasa','home');
- await context.setOffline(true);
- await quick();await page.waitForFunction(()=>!document.querySelector('#sportManual').disabled);
+ await context.setOffline(true);await page.locator('#serverConnection').waitFor({state:'visible'});assert.equal(await page.locator('#app').getAttribute('inert'),'');
+ await context.setOffline(false);await page.locator('#serverConnection').waitFor({state:'hidden'});await quick();await page.waitForFunction(()=>!document.querySelector('#sportManual').disabled);
  await page.goBack();await view('#/acasa','home');await tap('openCompetitions','#/competitii','competitions');
- await context.setOffline(false);
  assert.deepEqual(errors,[]);
  console.log('Sports and competitions shortcuts: real touch hit targets at 5 viewport sizes, native routes, Back, refresh, cached PWA, offline and API errors passed.');
 }finally{await browser.close()}
