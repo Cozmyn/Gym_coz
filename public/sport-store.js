@@ -1,73 +1,107 @@
 import {createAccountRequest,isSelectedAccount} from './account-request.js';
 import {normalizeSportPrivate,privateSportCache,privateActive} from './sport-model.js';
-import {estimateSport,weightAt} from './energy.js';
-const DB='gym-sports-v1',TABLE='scopes',MAX_HISTORY=2000,MAX_PENDING=300;
-const fresh=()=>({revision:0,active:null,rows:[],pending:[],routes:{},composition:[],truncated:false});
+const DB='gym-sports-v1',TABLE='scopes';
 const clone=x=>structuredClone(x);
-function openDb(){return new Promise((resolve,reject)=>{if(!globalThis.indexedDB){reject(Error('Stocarea activităților nu este disponibilă.'));return}const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(TABLE))r.result.createObjectStore(TABLE)};r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result);r.onblocked=()=>reject(Error('Închide celelalte file GYM.'))})}
-function read(db,key){return new Promise((resolve,reject)=>{const tx=db.transaction(TABLE,'readonly'),r=tx.objectStore(TABLE).get(key);r.onsuccess=()=>resolve(r.result??fresh());r.onerror=()=>reject(r.error)})}
-function write(db,key,expected,value){return new Promise((resolve,reject)=>{const tx=db.transaction(TABLE,'readwrite'),os=tx.objectStore(TABLE),r=os.get(key);let conflict=false;r.onsuccess=()=>{if((r.result?.revision??0)!==expected){conflict=true;tx.abort();return}os.put(value,key)};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(Error(conflict?'Activitățile au fost modificate în altă filă. Reîncarcă pagina.':'Salvarea activității a eșuat.'));tx.onerror=()=>reject(tx.error??Error('Stocare indisponibilă.'))})}
 const dateSort=(a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id);
-function mergeRows(remote,pending){const map=new Map(remote.map(r=>[r.id,r]));for(const p of pending){if(p.kind==='put')map.set(p.record.id,p.summary);else map.delete(p.id)}return [...map.values()].sort(dateSort)}
+// Old IndexedDB is opened ONLY for one-time recovery. New account data is never
+// written here. A dirty old copy that cannot be migrated remains exportable.
+function openLegacy(){return new Promise((resolve,reject)=>{
+ if(!globalThis.indexedDB){resolve(null);return}
+ const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(TABLE))r.result.createObjectStore(TABLE)};
+ r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>resolve(null)
+})}
+function readLegacy(db,key){return new Promise((resolve,reject)=>{
+ const r=db.transaction(TABLE,'readonly').objectStore(TABLE).get(key);r.onsuccess=()=>resolve(r.result??null);r.onerror=()=>reject(r.error)
+})}
+function clearLegacy(db,key,revision){return new Promise((resolve,reject)=>{
+ const tx=db.transaction(TABLE,'readwrite'),os=tx.objectStore(TABLE),r=os.get(key);
+ r.onsuccess=()=>{if(r.result?.revision===revision)os.delete(key)};
+ tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)
+})}
 export function createSportStore({account,getMeasurements,onChange=()=>{},onError=()=>{}}){
- const member=!!account.member,scope=member?'account:'+account.selection.id:null;
- const userId=member?account.selection.id:null;let db=null,state=fresh(),ready=false,blocked=false,chain=Promise.resolve(),syncing=null,refreshing=null,lastError='';
+ const member=!!account.member,scope=member?'account:'+account.selection.id:null,userId=member?account.selection.id:null;
+ let state={active:null,activeRevision:0,rows:[],composition:[],truncated:false},ready=false,blocked=false,chain=Promise.resolve(),refreshing=null,lastError='',legacy=null;
  const notify=()=>onChange();
  const error=e=>{lastError=e?.message||String(e);onError(lastError);return e};
- const selectionMatches=()=>member&&isSelectedAccount(userId);
- const assertScope=()=>{if(!scope||!selectionMatches()||blocked)throw Error('Contul sau fila activă s-a schimbat. Reîncarcă pagina.')};
- const initialize=(async()=>{if(!scope)return false;try{db=await openDb();state=await read(db,scope);const cleaned=privateSportCache(state);if(JSON.stringify(cleaned)!==JSON.stringify(state)){cleaned.revision=state.revision+1;await write(db,scope,state.revision,cleaned);state=cleaned}ready=true;notify();return true}catch(e){error(e);return false}})();
- async function mutate(fn){
-  const task=chain.then(async()=>{if(!await initialize||!db)throw Error('Stocarea locală a activităților nu este disponibilă.');assertScope();const next=clone(state);fn(next);next.revision=state.revision+1;try{await write(db,scope,state.revision,next)}catch(e){if(String(e.message).includes('altă filă'))blocked=true;throw e}state=next;lastError='';notify();return next});
-  chain=task.catch(()=>{});return task.catch(e=>{throw error(e)});
- }
  const transport=createAccountRequest(account,{timeout:15000});
- async function request(path,method='GET',body){assertScope();return transport(path,method,body)}
- function summary(record){const {route,...rest}=record;return {...rest,energy:estimateSport(record,weightAt(getMeasurements(),record.date)),verification:'unverified'}}
- async function setActive(value){await mutate(n=>{n.active=clone(privateActive(value))})}
- async function patchActive(id,fn){await mutate(n=>{if(n.active?.id===id)fn(n.active)})}
- async function save(record){
-  const clean=normalizeSportPrivate(record),row=summary(clean);
-  await mutate(n=>{if(n.rows.some(r=>r.id===row.id)||n.pending.some(p=>p.record?.id===row.id))throw Error('Activitatea este deja salvată.');if(member&&n.pending.length>=MAX_PENDING)throw Error('Prea multe activități nesincronizate. Conectează-te și sincronizează.');if(!member&&n.rows.length>=MAX_HISTORY)throw Error('Limita istoricului local. Exportă și șterge activități vechi.');n.rows=[row,...n.rows].sort(dateSort);if(member){n.pending.push({kind:'put',record:clean,summary:row})}if(n.active?.id===clean.id)n.active=null});
-  if(member)void flush();return row;
+ const assertScope=()=>{if(!member||!isSelectedAccount(userId)||blocked){blocked=true;throw Error('Contul s-a schimbat. Reconectează-te.')}};
+ async function request(path,method='GET',body){assertScope();if(!navigator.onLine)throw Error('Conexiune necesară.');return transport(path,method,body)}
+ function setRemoteActive(p){state.active=p.active;state.activeRevision=p.revision}
+ async function fetchRows(){
+  const rows=[];let more=false;
+  for(let page=0;page<20;page++){const p=await request('sports?page='+page);rows.push(...p.rows);more=p.hasMore;if(!more)break}
+  state.rows=rows.sort(dateSort);state.truncated=more;
  }
- async function remove(id){
-  await mutate(n=>{if(!n.rows.some(r=>r.id===id))throw Error('Activitatea nu există.');if(member&&n.pending.length>=MAX_PENDING)throw Error('Sincronizează mai întâi activitățile.');n.rows=n.rows.filter(r=>r.id!==id);delete n.routes[id];if(member)n.pending.push({kind:'delete',id})});
-  if(member)void flush();
+ async function loadRemote(){const p=await request('sports/active');setRemoteActive(p);await fetchRows();lastError='';ready=true}
+ async function recoverOld(){
+  let db;try{
+   db=await openLegacy();if(!db)return;
+   const old=await readLegacy(db,scope);if(!old)return;
+   const clean=privateSportCache(old);
+   if(!clean.pending.length&&!clean.active){await clearLegacy(db,scope,old.revision);return}
+   // Pending inserts are idempotent. Never replay a queued deletion on a newer
+   // server record; preserve any ambiguous legacy operations for explicit export.
+   const remaining=[];
+   for(const p of clean.pending){
+    if(p.kind==='put'){try{await request('sports','POST',{record:p.record})}catch{remaining.push(p)}}
+    else remaining.push(p);
+   }
+   await loadRemote();
+   let active=clean.active;
+   if(active&&state.rows.some(r=>r.id===active.id))active=null;
+   if(active&&state.active?.id===active.id)active=null;
+   if(active&&!state.active){try{setRemoteActive(await request('sports/active','PUT',{revision:state.activeRevision,active:privateActive(active)}));active=null}catch{}}
+   if(!remaining.length&&!active)await clearLegacy(db,scope,old.revision);
+   else{legacy={pending:remaining,active};lastError='Există activități vechi neconfirmate. Exportă backupul de recuperare.';onError(lastError)}
+  }catch(e){if(!ready)error(e)}finally{db?.close()}
  }
- async function flush(){
-  if(!member)return true;if(syncing)return syncing;
-  syncing=(async()=>{if(!await initialize)return false;try{while(state.pending.length){assertScope();const p=clone(state.pending[0]);let result=null;
-    if(p.kind==='put'){try{result=(await request('sports','POST',{record:p.record})).record}catch(e){if(e.status!==410)throw e}}
-    else{try{await request('sports/'+encodeURIComponent(p.id),'DELETE',{})}catch(e){if(e.status!==404)throw e}}
-    await mutate(n=>{const head=n.pending[0];if(!head||head.kind!==p.kind||(head.record?.id??head.id)!==(p.record?.id??p.id))throw Error('Coada a fost schimbată.');n.pending.shift();if(p.kind==='put'&&result){if(!n.pending.some(x=>x.kind==='delete'&&x.id===result.id))n.rows=n.rows.map(r=>r.id===result.id?result:r)}else if(p.kind==='put'&&!result)n.rows=n.rows.filter(r=>r.id!==p.record.id)});
-   }return true}catch(e){error(e);return false}})().finally(()=>{syncing=null;notify()});return syncing;
+ const initialize=(async()=>{if(!member)return false;try{await loadRemote();await recoverOld();notify();return true}catch(e){error(e);notify();return false}})();
+ function run(fn){
+  const task=chain.then(async()=>{
+   await initialize;assertScope();
+   if(!navigator.onLine||!account.available)throw Error('Conexiune necesară. Modificarea nu a fost trimisă.');
+   if(!ready)await loadRemote();
+   try{const value=await fn();lastError='';notify();return value}
+   catch(e){
+    // A timed-out request may have committed; refresh instead of replaying.
+    try{await loadRemote()}catch{}
+    throw e;
+   }
+  });
+  chain=task.catch(()=>{});return task.catch(e=>{error(e);notify();throw e});
  }
- async function refresh(){
-  if(!member)return true;if(refreshing)return refreshing;
-  refreshing=(async()=>{if(!await initialize)return false;try{await flush();const baseline=state.revision,rows=[];let more=false;for(let page=0;page<20;page++){const p=await request('sports?page='+page);rows.push(...p.rows);more=p.hasMore;if(!more)break}
-    if(state.revision!==baseline)return true;await mutate(n=>{if(n.revision===baseline){n.rows=mergeRows(rows,n.pending);n.truncated=more}});return true
-   }catch(e){error(e);return false}})().finally(()=>{refreshing=null;notify()});return refreshing;
+ function refresh(){
+  if(!member)return Promise.resolve(false);if(refreshing)return refreshing;
+  refreshing=run(async()=>{await loadRemote();return true}).catch(()=>false).finally(()=>{refreshing=null});return refreshing;
  }
- async function detail(id){
-  if(!await initialize)throw Error('Stocare indisponibilă.');assertScope();const row=state.rows.find(r=>r.id===id);if(!row)throw Error('Activitatea nu există.');
-  const pending=state.pending.find(p=>p.kind==='put'&&p.record.id===id);if(pending)return {...row};
-  if(!member)return {...row};
-  if(!navigator.onLine)return {...row,offlineDetail:true};
-  return (await request('sports/'+encodeURIComponent(id))).record;
- }
- async function edit(id,expected,patch){
-  if(!navigator.onLine)throw Error('Conectează-te pentru a corecta activitatea.');
-  if(!await flush())throw Error('Sincronizează mai întâi activitățile locale.');
+ function setActive(value){return run(async()=>{setRemoteActive(await request('sports/active','PUT',{revision:state.activeRevision,active:privateActive(value)}));return state.active})}
+ function patchActive(id,fn){return run(async()=>{
+  if(state.active?.id!==id)throw Error('Sesiunea de pe server s-a schimbat.');
+  const next=clone(state.active);fn(next);
+  setRemoteActive(await request('sports/active','PUT',{revision:state.activeRevision,active:privateActive(next)}));
+ })}
+ function save(record){return run(async()=>{
+  const clean=normalizeSportPrivate(record),p=await request('sports','POST',{record:clean,expectedActiveRevision:state.activeRevision});
+  setRemoteActive(p.activeState);
+  state.rows=[p.record,...state.rows.filter(r=>r.id!==p.record.id)].sort(dateSort);return p.record
+ })}
+ function remove(id){return run(async()=>{await request('sports/'+encodeURIComponent(id),'DELETE',{});state.rows=state.rows.filter(r=>r.id!==id)})}
+ async function detail(id){await initialize;assertScope();return (await request('sports/'+encodeURIComponent(id))).record}
+ function edit(id,expected,patch){return run(async()=>{
   const saved=(await request('sports/'+encodeURIComponent(id),'PUT',{expected,patch})).record;
-  await mutate(n=>{if(n.rows.some(r=>r.id===id))n.rows=n.rows.map(r=>r.id===id?saved:r).sort(dateSort)});
-  return saved;
+  state.rows=[saved,...state.rows.filter(r=>r.id!==id)].sort(dateSort);return saved
+ })}
+ function loadComposition(){return run(async()=>{const p=await request('composition');state.composition=p.rows;return clone(p.rows)})}
+ function saveComposition(row){return run(async()=>{const saved=(await request('composition','PUT',{record:row})).record;state.composition=[saved,...state.composition.filter(r=>r.date!==saved.date)].sort((a,b)=>b.date.localeCompare(a.date));return saved})}
+ function removeComposition(date){return run(async()=>{await request('composition','DELETE',{date});state.composition=state.composition.filter(r=>r.date!==date)})}
+ async function prepareLogout(){await initialize;await chain;return await refresh()&&!state.active}
+ async function clearCache(){state={active:null,activeRevision:0,rows:[],composition:[],truncated:false}}
+ function localExport(){return {schemaVersion:1,scope,activities:clone(state.rows),active:clone(state.active),composition:clone(state.composition),legacyRecovery:legacy?clone(legacy):undefined,note:'Date citite de pe server; eventualele activități vechi neconfirmate apar doar în legacyRecovery.'}}
+ if(member){
+  const update=()=>{if(!document.hidden&&navigator.onLine&&account.available)void refresh()};
+  document.addEventListener('visibilitychange',update);window.addEventListener('online',update);setInterval(update,15000);
  }
- async function loadComposition(){if(!await initialize)return [];if(member){const p=await request('composition');await mutate(n=>{n.composition=p.rows})}return clone(state.composition)}
- async function saveComposition(row){if(!await initialize)throw Error('Stocare indisponibilă.');const saved=member?(await request('composition','PUT',{record:row})).record:row;await mutate(n=>{n.composition=[saved,...n.composition.filter(r=>r.date!==saved.date)].sort((a,b)=>b.date.localeCompare(a.date))});return saved}
- async function removeComposition(date){if(member)await request('composition','DELETE',{date});await mutate(n=>{n.composition=n.composition.filter(r=>r.date!==date)})}
- async function prepareLogout(){if(!scope||!member)return true;if(!await initialize)return false;if(state.active)return false;return await flush()}
- async function clearCache(){if(!db||!member)return;await mutate(n=>{n.active=null;n.rows=[];n.pending=[];n.routes={};n.composition=[];n.truncated=false})}
- function localExport(){return {schemaVersion:1,scope,activities:clone(state.rows),pending:clone(state.pending),active:clone(state.active),composition:clone(state.composition),note:'Export fără coordonate; distanțele numerice sunt păstrate.'}}
- return {initialize,member,scope,setActive,patchActive,save,remove,flush,refresh,detail,edit,loadComposition,saveComposition,removeComposition,prepareLogout,clearCache,localExport,get ready(){return ready},get active(){return state.active},get rows(){return state.rows},get composition(){return state.composition},get pending(){return state.pending.length},get truncated(){return state.truncated},get blocked(){return blocked},get error(){return lastError}};
+ return {initialize,member,scope,setActive,patchActive,save,remove,flush:refresh,refresh,detail,edit,loadComposition,saveComposition,removeComposition,prepareLogout,clearCache,localExport,
+  get ready(){return ready},get active(){return state.active},get rows(){return state.rows},get composition(){return state.composition},
+  get pending(){return 0},get truncated(){return state.truncated},get blocked(){return blocked},get error(){return lastError||(legacy?'Există un backup vechi de recuperat din exportul JSON.':'')}};
 }

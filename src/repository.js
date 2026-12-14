@@ -13,6 +13,10 @@ export async function writeState(pool,user,expected,state){return transaction(po
  if(row.snapshot===encoded)return {revision:current,updatedAt:Number(row.updated_at)};
  const previous=JSON.parse(row.snapshot);
  if(current!==expected||state.programs===undefined&&previous.programs?.length||state.measurements===undefined&&previous.measurements?.length)return {conflict:true,revision:current};
+ if(state.session&&state.session.id!==previous.session?.id){
+  const [sport]=await c.execute('SELECT payload FROM sport_active_state WHERE user_id=?',[user]);
+  if(sport.length&&JSON.parse(sport[0].payload))throw new BadInput('Încheie întâi activitatea sportivă.',409);
+ }
  const previousFinal=new Map(previous.history.map(w=>[w.id,w]));
  const now=Date.now(),workouts=[...state.history,...(state.session?[state.session]:[])];
  const [old]=await c.execute('SELECT workout_id,digest FROM workouts WHERE user_id=?',[user]),oldMap=new Map(old.map(w=>[w.workout_id,w.digest]));

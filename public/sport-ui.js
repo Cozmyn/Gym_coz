@@ -122,12 +122,7 @@ export function createSportUI({
     return { activity, variant, customName: activity === 'other' ? customName : '' };
   }
   function syncText() {
-    const p = store.pending;
-    return p
-      ? p + ' activități / ștergeri în așteptare · sincronizare online'
-      : store.member
-        ? 'Istoric sincronizat la ultima conectare'
-        : 'Doar local';
+    return store.error || (store.ready ? 'Date de pe server' : 'Se încarcă de pe server…');
   }
   function renderLive() {
     const s = store.active;
@@ -246,6 +241,7 @@ export function createSportUI({
   }
   async function action(fn) {
     if (working) return;
+    if (!account.available) {message('Conexiune necesară.');return;}
     working = true;
     message('');
     try {
@@ -397,7 +393,7 @@ export function createSportUI({
     message('');
     void store.initialize.then((ok) => {
       if (!ok) {
-        message(store.error || 'Stocarea activităților indisponibilă.');
+        message(store.error || 'Serverul activităților indisponibil.');
         return;
       }
       render();
@@ -452,22 +448,19 @@ export function createSportUI({
       renderHistory();
     });
   for (const id of ['sportReviewMinutes', 'sportReviewDate', 'sportReviewKcal']) $(id).oninput = preview;
-  $('sportExport').onclick = () =>
-    downloadFile(
-      'gym-sporturi-' + localDate(Date.now()) + '.csv',
-      csv(sportCsv(store.rows)),
-      'text/csv;charset=utf-8',
-    );
-  $('sportBackup').onclick = () =>
-    downloadFile(
-      'gym-sporturi-local-' + localDate(Date.now()) + '.json',
-      JSON.stringify(store.localExport(), null, 2),
-      'application/json',
-    );
+  $('sportExport').onclick = () => void action(async () => {
+    if(!await store.refresh())throw Error('Serverul nu a confirmat istoricul.');
+    downloadFile('gym-sporturi-'+localDate(Date.now())+'.csv',csv(sportCsv(store.rows)),'text/csv;charset=utf-8');
+  });
+  $('sportBackup').onclick = () => void action(async () => {
+    if(!await store.refresh())throw Error('Serverul nu a confirmat istoricul.');
+    await store.loadComposition();
+    downloadFile('gym-sporturi-'+localDate(Date.now())+'.json',JSON.stringify(store.localExport(),null,2),'application/json');
+  });
   document.addEventListener('visibilitychange', visibility);
   window.addEventListener('pagehide', () => stopTracking());
   window.addEventListener('online', () => {
-    if (store.member) void store.flush();
+    if (store.member) void store.refresh();
   });
   tickTimer = setInterval(() => {
     if (isShown() && store.active?.stage === 'running') {

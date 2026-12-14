@@ -22,14 +22,14 @@
 <div class="auth-mark">▰</div><p class="eyebrow accent">PERSONAL FITNESS SYSTEM</p><h1 id="accountTitle">Bine ai revenit</h1><p id="accountEmailLabel" class="muted">Datele tale, pe serverul tău.</p>
 </div>
 <div id="memberActions" class="panel" hidden><button id="accountLogout" type="button" class="danger full">Deconectare</button>
-<div class="row"><strong>Sincronizare</strong><span class="accent" id="accountSync"></span>
+<div class="row"><strong>Conexiune server</strong><span class="accent" id="accountSync"></span>
 </div>
-<div class="menu-list"><button id="syncNow">↻ Sincronizează acum</button><button id="resolveConflict" hidden>⚠ Rezolvă conflictul</button><button id="exportLocal">Descarcă o copie de siguranță JSON</button><button id="accountProfile" type="button" hidden>Profilul meu</button><button id="accountAdmin" type="button" hidden>Administrare utilizatori</button><button id="accountIntegrity" type="button" hidden>Verificare activități · anti-cheat</button>
-</div><p class="menu-caption">Marcajele de cronometrare ale contului se trimit pentru verificare; locația este opțională, din Setări standard. Datele locale rămân pe dispozitiv până la sincronizare. Dacă sesiunea expiră, conectează-te din nou.</p>
+<div class="menu-list"><button id="syncNow">↻ Actualizează de pe server</button><button id="resolveConflict" hidden>Descarcă backup neconfirmat</button><button id="exportLocal">Descarcă o copie de siguranță JSON</button><button id="accountProfile" type="button" hidden>Profilul meu</button><button id="accountAdmin" type="button" hidden>Administrare utilizatori</button><button id="accountIntegrity" type="button" hidden>Verificare activități · anti-cheat</button>
+</div><p class="menu-caption">Datele contului sunt înregistrate pe server. Este necesară conexiunea pentru salvare, editare și ștergere.</p>
 </div>
 <form id="accountLogin" class="panel auth-form"><label>E-mail<input id="accountEmail" type="email" autocomplete="email" required maxlength="254"></label><label>Parolă<input id="accountPassword" type="password" autocomplete="current-password" maxlength="128" required></label><label id="inviteWrap" hidden>Cod de invitație<input id="accountInvite" type="password" autocomplete="off"></label><button class="primary full" id="accountSubmit" type="submit">Conectează-te</button><button class="link-button full" id="signupMode" type="button">Creează cont cu invitație</button>
-</form><p id="accountError" class="danger" role="alert"></p><input id="restoreFile" type="file" accept=".json,application/json" hidden><button id="restoreBackup" class="secondary full" hidden>Restaurează backup JSON într-un profil gol</button><button id="accountBack" class="link-button full" hidden>← Înapoi acasă</button><p class="menu-caption">Accesul necesită cont. Conturile noi se creează numai cu invitație individuală. După autentificare, datele contului rămân disponibile offline pe un dispozitiv de încredere. Stocarea browserului nu este criptată de aplicație.</p>
-<div class="panel"><small>GYM COMMAND CENTER · v1.0.0 RC</small><p class="menu-caption" id="offlineReadiness">Verificare fișiere offline…</p><p class="menu-caption">Pentru instalare: Chrome/Edge — Instalează aplicația; Safari pe iPhone — Partajare → Adaugă pe ecranul principal.</p><p class="menu-caption">Restaurarea JSON nu suprascrie un profil existent. Backupurile cu sesiuni active trebuie finalizate înainte de export.</p>
+</form><p id="accountError" class="danger" role="alert"></p><input id="restoreFile" type="file" accept=".json,application/json" hidden><button id="restoreBackup" class="secondary full" hidden>Restaurează backup JSON într-un profil gol</button><button id="accountBack" class="link-button full" hidden>← Înapoi acasă</button><p class="menu-caption">Accesul necesită cont. Conturile noi se creează numai cu invitație individuală. Datele sunt citite de pe server după autentificare. Interfața poate fi instalată ca aplicație, dar utilizarea necesită conexiune.</p>
+<div class="panel"><small>GYM COMMAND CENTER · v1.0.0 RC</small><p class="menu-caption" id="offlineReadiness">Verificare instalare aplicație…</p><p class="menu-caption">Pentru instalare: Chrome/Edge — Instalează aplicația; Safari pe iPhone — Partajare → Adaugă pe ecranul principal.</p><p class="menu-caption">Restaurarea JSON nu suprascrie un profil existent. Backupurile cu sesiuni active trebuie finalizate înainte de export.</p>
 </div>
 </section>
 <section id="home" hidden><p class="eyebrow">ANTRENAMENTUL TĂU</p><h1>Pregătit să începi?</h1><p class="muted" id="standardDescription"></p>
@@ -44,7 +44,7 @@
 <div class="home-shortcuts"><button id="homeSettings" class="secondary">⚙ Setări standard</button><button id="homeTransition" class="secondary">⏱ Tranziție <span id="homeTransitionValue"></span></button>
 </div><p id="recent" class="panel"></p>
 <div class="home-shortcuts"><button id="openJournal" class="secondary">▦ Jurnalul meu</button><button id="openAnalytics" class="secondary">↗ Progresul meu</button>
-</div><button id="homeSpotify" class="secondary full spotify-home">♫ Conectează Spotify</button><p id="homeSpotifyStatus" class="menu-caption spotify-status" role="status"></p><button id="homeAccount" class="account-card"><span>Cont & sincronizare</span><strong id="homeAccountLabel"></strong><small id="homeSync"></small></button>
+</div><button id="homeSpotify" class="secondary full spotify-home">♫ Conectează Spotify</button><p id="homeSpotifyStatus" class="menu-caption spotify-status" role="status"></p><button id="homeAccount" class="account-card"><span>Cont & server</span><strong id="homeAccountLabel"></strong><small id="homeSync"></small></button>
 </section>
 <section id="journal" hidden>
 <div id="journalListView">
@@ -68,10 +68,10 @@
 <div id="journalSportsList">
 </div>
 <div id="sportHistory">
-<div class="row"><strong>Istoric sporturi</strong><button id="sportSyncNow" type="button" class="secondary" >↻ Sincronizează</button>
+<div class="row"><strong>Istoric sporturi</strong><button id="sportSyncNow" type="button" class="secondary" >↻ Actualizează</button>
 </div><p id="sportSync" class="journal-sync"></p>
 
-<div class="menu-list"><button id="sportExport" type="button" class="secondary full" >↓ CSV — activități sportive</button><button id="sportBackup" type="button" class="secondary full" >↓ Export local JSON — sporturi</button>
+<div class="menu-list"><button id="sportExport" type="button" class="secondary full" >↓ CSV — activități sportive</button><button id="sportBackup" type="button" class="secondary full" >↓ Export JSON — sporturi</button>
 </div>
 </div>
 
@@ -224,7 +224,7 @@
 </div>
 </div>
 </section>
-<section id="done" hidden><p class="eyebrow accent">SESIUNE SALVATĂ LOCAL</p><h1>Antrenament înregistrat!</h1>
+<section id="done" hidden><p class="eyebrow accent">SESIUNE SALVATĂ PE SERVER</p><h1>Antrenament înregistrat!</h1>
 <div id="summary" class="panel">
 </div><button id="doneJournal" class="primary full">Vezi jurnalul →</button><button id="backHome" class="secondary full">Înapoi acasă</button>
 </section>
@@ -355,7 +355,7 @@
 </div>
 <div class="panel"><h2>Exporturi extinse</h2><button id="exportExtendedExcel" type="button" class="primary full" >↓ Excel — sală, sporturi, calorii, compoziție</button><p class="menu-caption">Exporturile existente păstrează formatul original. Exportul extins include estimări calorice de sesiune.</p><button id="exportCsvSports" type="button" class="secondary full" >↓ CSV — activități sportive</button><button id="exportCsvEnergy" type="button" class="secondary full" >↓ CSV — calorii sală / serii</button>
 </div>
-<div class="panel"><h2>Copie de siguranță completă</h2><p class="muted">JSON include și programele, setările, sesiunile arhivate și datele locale ale sesiunii active, indiferent de perioadă.</p><button id="exportJson" class="secondary full">↓ Descarcă backup JSON</button>
+<div class="panel"><h2>Copie de siguranță completă</h2><p class="muted">JSON include și programele, setările, sesiunile arhivate și sesiunea activă de pe server, indiferent de perioadă.</p><button id="exportJson" class="secondary full">↓ Descarcă backup JSON</button>
 </div><p class="menu-caption">Fișierele conțin date personale. Păstrează-le într-un loc sigur. Restaurarea JSON este disponibilă în Cont, doar într-un profil gol.</p>
 </div><p id="analyticsFeedback" class="accent" role="status"></p>
 </section>
@@ -364,6 +364,7 @@
 <nav aria-label="Navigare"><button data-nav="home"><span>⌂</span>Acasă</button><button data-nav="live"><span>▰</span>Live</button><button data-nav="Jurnal"><span>▦</span>Jurnal</button><button data-nav="Progres"><span>↗</span>Progres</button><button data-nav="Exerciții"><span>▤</span>Exerciții</button><a id="openCompetitions" class="nav-link" data-route="competitions" href="#/competitii" aria-label="Competiții și clasamente"><span aria-hidden="true">🏆</span>Competiții</a>
 </nav>
 </main>
+<div id="serverConnection" class="server-connection" hidden role="alert"><div class="panel"><h2>Conexiune necesară</h2><p id="serverConnectionText">Datele se înregistrează numai pe server.</p><button id="serverRetry" type="button" class="primary full">Reconectează</button><button id="serverRecovery" type="button" class="secondary full" hidden>Descarcă backup neconfirmat</button></div></div>
 <dialog id="photoDialog">
 <div class="row"><h2 id="photoTitle"></h2><button id="closePhoto" class="icon" aria-label="Închide">×</button>
 </div><img id="largePhoto" class="large-photo" alt="">

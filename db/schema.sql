@@ -266,3 +266,11 @@ CREATE TABLE IF NOT EXISTS competition_scores (
  PRIMARY KEY (competition_id,user_id),
  FOREIGN KEY (competition_id,user_id) REFERENCES competition_members(competition_id,user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS sport_active_state (
+ user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ revision BIGINT UNSIGNED NOT NULL DEFAULT 0,
+ payload LONGTEXT NOT NULL,
+ updated_at BIGINT UNSIGNED NOT NULL,
+ FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

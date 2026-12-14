@@ -11,7 +11,8 @@ const context=await browser.newContext({viewport:{width:411,height:960},deviceSc
 const page=await context.newPage(),errors=[],results=[];page.on('pageerror',e=>errors.push(e.message));
 let skippedTracks=0;
 await page.route(/^https:\/\/api\.spotify\.com\/v1\/me\/player(?:\/|$)/,async route=>{const request=route.request(),headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, PUT, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization','Cache-Control':'no-store'};if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});if(request.url().endsWith('/next')&&request.method()==='POST'){skippedTracks++;return route.fulfill({status:204,headers})}if(request.url().endsWith('/me/player')&&request.method()==='GET')return route.fulfill({status:200,headers,json:{is_playing:true}});return route.fulfill({status:400,headers})});
-const session=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('gym-account-v2:'+JSON.parse(localStorage.getItem('gym-selected-v2')).id)).state.session);
+const remoteState=async()=>{await page.waitForFunction(()=>document.querySelector('#homeSync').textContent.startsWith('Sincronizat'),{},{timeout:20000});return (await context.request.get(origin+'/api/state').then(r=>r.json())).state};
+const session=async()=>(await remoteState()).session;
 async function fit(label,phase,selectors){
  const state=await session(),r=await page.locator('#live').evaluate((node,selectors)=>{
   const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};
@@ -64,7 +65,7 @@ try{
  await page.clock.fastForward((await session()).items[1].transition*1000+1000);assert.equal((await session()).phase,'wait');await resizeAll('wait',logControls.filter(s=>s!=='#pauseRest').concat('#same'));
  await page.setViewportSize({width:411,height:960});await page.locator('#same').click();assert.equal((await session()).index,1);assert.equal((await session()).phase,'work');assert.equal((await session()).logs.length,2);
  await page.setViewportSize({width:859,height:954});await page.clock.fastForward(41000);await page.locator('#kg').fill('20');await page.locator('#reps').fill('10');await page.locator('#save').click();await page.locator('#nextSeries').click();await page.locator('#finishSave').click();await page.locator('#done').waitFor({state:'visible'});
- const finished=await page.evaluate(()=>JSON.parse(localStorage.getItem('gym-account-v2:'+JSON.parse(localStorage.getItem('gym-selected-v2')).id)).state);assert.equal(finished.session,null);assert.equal(finished.history.length,1);assert.equal(finished.history[0].logs.length,3);assert.equal(finished.history[0].logs.reduce((n,l)=>n+l.kg*l.reps,0),1160);
+ const finished=await remoteState();assert.equal(finished.session,null);assert.equal(finished.history.length,1);assert.equal(finished.history[0].logs.length,3);assert.equal(finished.history[0].logs.reduce((n,l)=>n+l.kg*l.reps,0),1160);
  await page.locator('#doneJournal').click();await noHorizontal('finished journal');await page.screenshot({path:'fold-inner-journal.png',scale:'css',fullPage:true});
  assert.deepEqual(errors,[]);
  console.log('Fold responsive checks passed:',results.length,'viewport-phase combinations; 3 sets preserved; total 1160 kg.');

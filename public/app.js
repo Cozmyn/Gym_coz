@@ -21,13 +21,13 @@ import { createJournal, localDate } from './journal.js';
 import { createLibraryUI } from './library-ui.js';
 import { createAnalyticsUI } from './analytics-ui.js';
 import { createSpotifyUI } from './spotify-ui.js';
-import { createAccountUI } from './account-ui.js';
+import { createAccountUI, bindServerConnection, displayServerStatus, reportAccountStatus } from './account-ui.js';
 import { createFocusView } from './focus-view.js';
 import { bindFocusDialogs } from './focus-dialogs.js';
 import { createWorkoutDevice } from './workout-device.js';
 import { $, txt, fmt, clockMs as time } from './ui.js';
 const initial = await restoreAccount();
-let storageOk = true,
+let savedOk = true, finishing = false, guard = () => {},
   sportStore = null,
   sportsUI = null,
   bodyUI = null,
@@ -36,7 +36,7 @@ let storageOk = true,
 let data = loadState(initial.state);
 applyTheme(data.prefs.theme);
 let handoff = initial.handoff,
-  syncStatus = '', navigation = null, timeoutController = null;
+  navigation = null, timeoutController = null;
 let s = F.restoreFocus(data.session, data.prefs.workoutMinutes),
   screen = initial.selection ? (s && !handoff ? 'live' : 'home') : 'account',
   lastSecond = -1,
@@ -44,23 +44,23 @@ let s = F.restoreFocus(data.session, data.prefs.workoutMinutes),
   message = '',
   messageError = false;
 const uid = () => crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
-
 const visible = () =>
   screen === 'live' && document.visibilityState === 'visible' && !document.querySelector('dialog[open]');
 function persist() {
   if (s && !handoff) telemetry?.observeGym(s);
   data.session = s;
-  storageOk = account.save(data);
+  savedOk = account.save(data);
   showMessage();
+  return savedOk;
+}
+async function commit() {
+  data.session = s;
+  savedOk = await account.commit(data);
+  showMessage();
+  return savedOk;
 }
 function showMessage() {
-  txt(
-    'focusMessage',
-    !storageOk
-      ? '⚠ Salvare locală indisponibilă. Nu închide aplicația.'
-      : message || syncStatus || (!navigator.onLine ? '● Offline · Salvat local' : '● Salvat local'),
-  );
-  $('focusMessage').classList.toggle('error', messageError || !storageOk);
+  displayServerStatus(account,message,messageError,savedOk);
   if (screen === 'live') fitFocusPhoto();
 }
 function notify(msg, error = false) {
@@ -150,36 +150,31 @@ function signal(oldPhase, oldIndex) {
   else if (s.phase === 'prepare') speak('Pregătește următorul exercițiu.');
   else if (s.phase === 'complete') speak('Antrenament terminat.');
 }
-function finish(partial = false, expiration = null) {
-  if (!s) return;
+async function finish(partial = false, expiration = null) {
+  if (!s || finishing || !account.available) return false;
+  finishing = true;
   const saved = completeGymRecord(s, {partial, at: expiration?.at, reason: expiration?.reason});
-  telemetry?.observeGym(saved);
-  if (expiration) {
-    telemetry?.event('gym', saved.id, 'finish', saved.finished);
-  }
-  else telemetry?.endpoint('gym', saved.id, 'finish', saved.finished ?? Date.now());
   if (!data.history.some(x => x.id === saved.id)) data.history.push(saved);
-  s = null;
-  handoff = false;
+  s = null; handoff = false;
+  const ok = await commit();
+  finishing = false;
+  if (!ok) { notify('Salvare neconfirmată. Verifică jurnalul.', true); return false; }
+  telemetry?.observeGym(saved);
+  telemetry?.endpoint('gym', saved.id, 'finish', saved.finished ?? Date.now());
   account.markHandoffDone();
-  persist();
-  if (storageOk) timeoutController?.forget('gym');
-  releaseWake();
+  timeoutController?.forget('gym');releaseWake();
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   if (expiration) {
-    shown('home');
-    renderHome();
-    timeoutNotice(storageOk ? closureLabel : 'Salvarea locală a eșuat. Exportă copia înainte de a închide.');
+    shown('home');renderHome();timeoutNotice(closureLabel);
   } else {
-    shown('done');
-    txt('summary', workoutSummary(saved));
+    shown('done');txt('summary', workoutSummary(saved));
   }
+  return true;
 }
 function timeoutNotice(value) {
   $('sessionTimeoutNotice').hidden = !value;
   txt('sessionTimeoutNotice', value);
 }
-
 function renderHome() {
   txt(
     'standardDescription',
@@ -204,11 +199,10 @@ function renderHome() {
       : 'Niciun antrenament înregistrat încă.',
   );
   txt('homeAccountLabel', account.member ? account.selection.email : 'Conectează-te');
-  txt('homeSync', syncStatus || '');
+  txt('homeSync', account.status);
   $('resume').textContent = handoff ? 'Reia sesiunea de pe server aici' : 'Reia antrenamentul';
   libraryUI.renderHome();
 }
-
 for (const b of $('warmupChoices').querySelectorAll('[data-machine]'))
   b.onclick = () => {
     if (s?.phase === 'warmup-ready') act(() => F.selectWarmup(s, b.dataset.machine, Date.now()));
@@ -220,15 +214,9 @@ const focusView = createFocusView({
 });
 const { draftVolume, fitFocusPhoto, drawClock } = focusView;
 function render() {
-  if (!s || handoff) {
-    persist();
-    renderHome();
-    return;
-  }
-  if (s.phase === 'complete') {
-    finish();
-    return;
-  }
+  if (finishing || !account.available) return;
+  if (!s || handoff) {persist();renderHome();return;}
+  if (s.phase === 'complete') {void finish();return;}
   focusView.render();
   persist();
   drawClock();
@@ -236,7 +224,7 @@ function render() {
   requestWake();
 }
 function loop() {
-  if (!s || handoff) return;
+  if (!s || handoff || finishing || !account.available) return;
   if (timeoutController?.checkGym()) return;
   const before = s.phase,
     index = s.index;
@@ -257,7 +245,7 @@ function loop() {
   drawClock();
 }
 function act(fn) {
-  if (!s || handoff || timeoutController?.checkGym()) return;
+  if (!s || handoff || finishing || !account.available || timeoutController?.checkGym()) return;
   unlock();
   try {
     const old = s.phase,
@@ -275,6 +263,7 @@ async function begin(p) {
     shown('account');
     return;
   }
+  if (!account.available || finishing) return;
   if (sportStore?.scope && !sportStore.ready) await sportStore.initialize;
   if (sportStore?.active) {
     sportsUI?.open();
@@ -304,7 +293,7 @@ function returnHome() {
   persist();
 }
 function resumeLive() {
-  if (!s || timeoutController?.checkGym()) return;
+  if (!s || finishing || !account.available || timeoutController?.checkGym()) return;
   if (handoff) {
     if (!confirm('Reiei sesiunea pe acest dispozitiv? Oprește antrenamentul pe celălalt dispozitiv.')) return;
     if (s.clock?.end != null) {
@@ -489,10 +478,12 @@ function openDialog(title, body, handler = null) {
   $('dialog').showModal();
 }
 $('closeDialog').onclick = () => $('dialog').close();
-$('dialogForm').onsubmit = (ev) => {
+$('dialogForm').onsubmit = async (ev) => {
   ev.preventDefault();
   try {
-    if (dialogHandler) dialogHandler();
+    if (!account.available) return;
+    if (dialogHandler) await dialogHandler();
+    if (account.dirty && !await account.flush()) throw Error('Serverul nu a confirmat modificarea.');
     $('dialog').close();
     loop();
     render();
@@ -516,29 +507,17 @@ const account = createAccountClient({
     applyTheme(data.prefs.theme);
     s = F.restoreFocus(data.session, data.prefs.workoutMinutes);
     handoff = opts.handoff;
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
     renderHome();
     if (screen === 'journal') journal.render();
     if (screen === 'programs') libraryUI.renderPrograms();
     if (screen === 'library' && !libraryUI.editing) libraryUI.renderLibrary();
     if (screen === 'analytics') analyticsUI.render();
-    if (screen === 'live' && handoff) shown('home');
+    if (screen === 'live') {if (!s || handoff) shown('home');else {focusView.render();drawClock()}}
   },
   report: (value) => {
-    syncStatus = value;
-    txt('status', value ? '● ' + value : '');
-    txt('homeSync', value);
-    txt('accountSync', value);
-    txt('journalSync', value);
-    txt('analyticsSync', value);
-    $('resolveConflict').hidden = !account.conflict;
-    showMessage();
+    reportAccountStatus(value,account);guard();showMessage();
   },
-  canAdopt: () =>
-    !s &&
-    !sportStore?.active &&
-    !document.querySelector('dialog[open]') &&
-    screen !== 'live' &&
-    !libraryUI.editing,
 });
 const journal = createJournal({
   getHistory: () => data.history,
@@ -547,7 +526,7 @@ const journal = createJournal({
   getSports: () => sportStore?.rows || [],
   openSport: (id) => sportsUI?.showDetail(id),
   onRoute: (id) => navigation?.go({screen:'journal',detail:id}),
-  onChange: () => {persist();return storageOk;},
+  onChange: commit,
   openDialog,
   closeDialog: () => $('dialog').close(),
   notify: (value) => {
@@ -558,10 +537,7 @@ const journal = createJournal({
 const libraryUI = createLibraryUI({
   getData: () => data,
   hasSession: () => !!s || !!sportStore?.active,
-  onChange: () => {
-    persist();
-    renderHome();
-  },
+  onChange: async () => {const ok=await commit();renderHome();return ok;},
   show: shown,
   begin,
   uid,
@@ -583,10 +559,10 @@ const analyticsUI = createAnalyticsUI({
     bodyUI?.render();
     bodyUI?.ensure();
   },
-  onChange: () => persist(),
+  onChange: commit,
   openDialog,
   uid,
-  exportBackup: () => account.exportLocal(),
+  exportBackup: () => account.exportLocal().catch(e=>txt('analyticsFeedback',e.message)),
   notify: (value) => {
     txt('analyticsFeedback', value);
     notify(value);
@@ -603,7 +579,7 @@ const spotifyUI = createSpotifyUI({
     if (!initial.selection) return false;
     if (s) {
       persist();
-      return storageOk;
+      return savedOk;
     }
     return true;
   },
@@ -613,7 +589,6 @@ const spotifyUI = createSpotifyUI({
   openDialog,
 });
 const spotifySettings = spotifyUI.open;
-
 telemetry = createTelemetry(account);
 integrityUI = createIntegrityUI({ account, openDialog, telemetry });
 sportStore = createSportStore({
@@ -711,12 +686,11 @@ const finishDialog = bindFocusDialogs({
   spotifySettings,
   returnHome,
   finish,
-  discard: () => {
-    if (!s || handoff) return;
-    const old = s;
-    s = null;
-    persist();
-    if (!storageOk) { s = old; persist(); notify('Sesiunea a fost păstrată.', true); return; }
+  discard: async () => {
+    if (!s || handoff || finishing || !account.available) return;
+    finishing = true;s = null;
+    const ok = await commit();finishing = false;
+    if (!ok) {notify('Anulare neconfirmată.', true);return;}
     account.markHandoffDone();
     timeoutController?.forget('gym');
     releaseWake();
@@ -727,7 +701,7 @@ const finishDialog = bindFocusDialogs({
 timeoutController = createTimeoutController({
   account,
   getGym: () => s,
-  canCloseGym: () => !handoff && !account.conflict && !account.blocked,
+  canCloseGym: () => !handoff && !finishing && !account.blocked,
   getSport: () => sportStore.active,
   sportReady: () => sportStore.ready && !sportStore.blocked,
   expireGym: expiration => finish(true, expiration),
@@ -741,10 +715,9 @@ document.addEventListener('visibilitychange', () => {
     account.flush();
   }
 });
-window.addEventListener('online', () => { timeoutController.check(true); persist(); });
+window.addEventListener('online', () => {void account.flush(true);});
 window.addEventListener('offline', () => { timeoutController.check(true); showMessage(); });
 window.addEventListener('pagehide', () => { timeoutController.check(true); persist(); });
-// Browser Back/Forward restores the actual screen, not just its URL.
 navigation = createNavigation({
   member: account.member,
   dismissOverlay: () => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); },
@@ -776,18 +749,18 @@ navigation = createNavigation({
     return route;
   },
 });
-// Recover expired local sessions before a live timer or GPS watch can resume.
 if (account.member) await sportStore.initialize;
 timeoutController.checkGym(true);
 await timeoutController.checkSport(true);
 navigation.start({screen});
 observeDialogs(navigation, [$('dialog'), $('photoDialog')]);
 renderAccount();
-if (!account.member && initial.notice) txt('accountError',initial.notice);
+if (initial.notice) txt('accountError',initial.notice);
+guard = bindServerConnection(account);
 loop();
 render();
 renderHome();
-account.start();
+account.start();guard();
 document.documentElement.dataset.gymReady = 'true';
 setInterval(loop, 200);
 setInterval(timeoutController.check, 1000);

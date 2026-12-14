@@ -57,11 +57,11 @@ try{
  await page.locator('#sportCancel').click();await home();
  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await page.reload();await home();
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
- await context.setOffline(true);await openSport('Înot');await page.locator('#sportManual').click();
+ await openSport('Înot');await page.locator('#sportManual').click();
  await page.locator('#sportReviewMinutes').fill('30');await page.locator('#sportReviewPool').fill('25');
  await page.locator('#sportReviewLaps').fill('40');await page.locator('#sportReviewSave').click();await home();await journal();
  assert.match(await page.locator('#journalSportsList').innerText(),/Înot/);assert.match(await page.locator('#journalSportsList').innerText(),/1 km/);
  await homeFromJournal();await page.locator('[data-program=A]').click();await page.locator('#live').waitFor({state:'visible'});
  assert.deepEqual(errors,[]);
- console.log('Quick sports: manual, external kcal, location-free timer and manual distance, offline, Home return and gym regression passed.');
+ console.log('Quick sports: manual, external kcal, location-free timer and manual distance, server-only, Home return and gym regression passed.');
 }finally{await browser.close()}

@@ -80,7 +80,7 @@ export function createAccountUI({
       if (sportStore.active) throw Error('Finalizează activitatea sportivă înainte de deconectare.');
       if (sportStore.ready) {
         if (!(await sportStore.prepareLogout()))
-          throw Error('Există activități nesincronizate. Sincronizează-le înainte de deconectare.');
+          throw Error('Serverul nu a confirmat activitățile. Verifică înainte de deconectare.');
         await sportStore.clearCache();
       }
       disconnectSpotify();
@@ -98,7 +98,7 @@ export function createAccountUI({
       $('syncNow').disabled = false;
     }
   };
-  $('exportLocal').onclick = () => account.exportLocal();
+  $('exportLocal').onclick = async () => {try{await account.exportLocal()}catch(e){txt('accountError',e.message)}};
   $('restoreBackup').onclick = () => {
     $('restoreFile').value = '';
     $('restoreFile').click();
@@ -110,7 +110,7 @@ export function createAccountUI({
     txt('accountError', 'Restaurare în curs…');
     try {
       if (await account.restore(file))
-        txt('accountError', 'Backup restaurat local. Dacă ai cont, sincronizarea continuă automat.');
+        txt('accountError', 'Backup restaurat pe server.');
       else txt('accountError', 'Restaurare anulată.');
     } catch (e) {
       txt('accountError', e.message);
@@ -119,53 +119,35 @@ export function createAccountUI({
       $('restoreFile').value = '';
     }
   };
-  $('resolveConflict').onclick = async () => {
-    if (hasSession()) {
-      txt('accountError', 'Încheie sesiunea activă înainte de rezolvarea conflictului.');
-      return;
-    }
-    try {
-      const remote = await account.inspectConflict();
-      openDialog(
-        'Conflict de sincronizare',
-        '<p class="menu-caption">Datele diferă între dispozitive. Nu am suprascris nimic automat. Alege explicit versiunea dorită; cealaltă copie va fi exportată ca JSON.</p><div class="panel" id="conflictSummary"></div><div class="menu-list"><button type="button" id="useServer">Păstrează versiunea serverului</button><button type="button" id="useLocal">Trimite versiunea locală</button><button type="button" id="conflictBackup">Descarcă copia locală</button></div>',
-      );
-      txt(
-        'conflictSummary',
-        'Local: ' +
-          getData().history.length +
-          ' sesiuni · Server: ' +
-          remote.state.history.length +
-          ' sesiuni' +
-          (remote.state.session ? ' · sesiune activă pe server' : ''),
-      );
-      $('conflictBackup').onclick = () => account.exportLocal();
-      for (const [id, choice] of [
-        ['useServer', 'remote'],
-        ['useLocal', 'local'],
-      ]) {
-        $(id).disabled = !!remote.state.session;
-        $(id).onclick = async () => {
-          if (
-            !confirm(
-              'Confirmi înlocuirea versiunii ' +
-                (choice === 'remote' ? 'locale' : 'de pe server') +
-                '? Copia anterioară va fi exportată.',
-            )
-          )
-            return;
-          try {
-            await account.resolve(choice, remote.revision);
-            $('dialog').close();
-            renderHome();
-          } catch (e) {
-            txt('dialogError', e.message);
-          }
-        };
-      }
-    } catch (e) {
-      txt('accountError', e.message);
-    }
-  };
+  $('resolveConflict').onclick = () => {try{account.exportRecovery()}catch(e){txt('accountError',e.message)}};
   return { open: openAccount, render: renderAccount };
+}
+
+// A cached shell is allowed; account operations require a live server.
+export function bindServerConnection(account){
+ const overlay=$('serverConnection'),app=$('app');
+ function update(){
+  const blocked=account.member&&!account.available;
+  overlay.hidden=!blocked;app.inert=blocked;
+  $('serverRecovery').hidden=!account.hasRecovery;
+  if(blocked){
+   txt('serverConnectionText',account.status||'Conectează-te pentru a continua. Datele neconfirmate nu sunt salvate.');
+   for(const d of document.querySelectorAll('dialog[open]'))d.close();
+  }
+ }
+ $('serverRetry').onclick=async()=>{if(!account.member){location.reload();return}await account.flush(true);update()};
+ $('serverRecovery').onclick=()=>{try{account.exportRecovery()}catch(e){txt('serverConnectionText',e.message)}};
+ window.addEventListener('offline',()=>queueMicrotask(update));
+ window.addEventListener('online',()=>queueMicrotask(update));
+ return update;
+}
+export function displayServerStatus(account,message,error,storageOk){
+ txt('focusMessage',!account.available||!storageOk?account.status||'Conexiune necesară':account.dirty?'Se salvează pe server…':message||account.status);
+ $('focusMessage').classList.toggle('error',error||!storageOk);
+ $('savedInfo').querySelector('strong').textContent=account.dirty?'Se salvează seria…':'✓ Serie salvată';
+}
+export function reportAccountStatus(value,account){
+ txt('status',value?'● '+value:'');
+ for(const id of ['homeSync','accountSync','journalSync','analyticsSync'])txt(id,value);
+ $('resolveConflict').hidden=!account.hasRecovery;
 }

@@ -26,7 +26,7 @@ try{
  await page.waitForFunction(()=>document.querySelector('#homeSync').textContent.startsWith('Sincronizat'));
  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
  await page.reload();await page.locator('#home').waitFor({state:'visible'});
- await context.setOffline(true);
+ 
  await page.locator('[data-program=A]').click();await page.locator('#skipWarmup').click();
  assert.equal(await page.locator('#exercise').innerText(),'Romanian Deadlift');
  assert.match(await page.locator('#workoutBudget').innerText(),/\/50 min/);
@@ -46,10 +46,10 @@ try{
  await page.screenshot({path:'journal.png',fullPage:true});
  await page.locator('.journal-card').first().click();assert.match(await page.locator('#journalDetailTotals').innerText(),/930 kg/);
  await page.locator('.journal-exercise button').last().click();
- await page.locator('#jsKg').fill('47.5');await page.locator('#dialogSave').click();
+ await page.locator('#jsKg').fill('47.5');await page.locator('#dialogSave').click();await page.locator('#dialog').waitFor({state:'hidden'});
  assert.match(await page.locator('#journalDetailTotals').innerText(),/955 kg/);
  await page.screenshot({path:'journal-detail.png',fullPage:true});
- await context.setOffline(false);
+ 
  await page.waitForFunction(()=>document.querySelector('#journalSync').textContent.startsWith('Sincronizat'),{},{timeout:20000});
  const state=await page.evaluate(()=>fetch('./api/state').then(r=>r.json()));
  assert.equal(state.state.history[0].logs.length,2);assert.equal(state.state.history[0].logs[1].kg,47.5);

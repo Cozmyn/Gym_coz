@@ -83,6 +83,7 @@ jobs:
           node test/browser-shortcuts.mjs
           node test/browser-timeout.mjs
           node test/browser-private-theme.mjs
+          node test/browser-server-state.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
