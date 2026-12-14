@@ -399,6 +399,7 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     txt('pauseRest', paused ? 'Continuă timer' : 'Pauză timer');
     txt('pauseConfirmed', paused ? 'Continuă timer' : 'Pauză timer');
     $('pauseRest').disabled = !t;
+    $('pauseConfirmed').hidden = s.phase === 'review';
     $('pauseConfirmed').disabled = !t;
   }
   return { render, drawClock, draftVolume, fitFocusPhoto };

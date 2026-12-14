@@ -303,9 +303,7 @@ html[data-theme=light] .focus {
   margin:0;padding:4px;font-size:clamp(11px,3.3vw,15px);line-height:1.15;
   border-radius:10px;white-space:nowrap;display:grid;place-items:center;
 }
-.focus .quick-confirm #same,.focus .quick-confirm #save {
-  font-size:clamp(10px,3.15vw,14px);
-}
+ .focus .quick-confirm #same,.focus .quick-confirm #save{font-size:clamp(10px,3.15vw,14px)}
 .focus .log-extras #details {font-size:clamp(10px,3.2vw,13px)}
 .focus .work-secondary:not(:has(>button:not([hidden]))) {display:none}
 .focus :is(.focus-quick-actions,.work-secondary,.next-actions,.quick-confirm):not(:has(>button:not([hidden])~button:not([hidden])))>button:not([hidden]) {

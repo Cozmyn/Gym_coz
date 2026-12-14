@@ -28,8 +28,6 @@ body.focus-live header,body.focus-live #status,body.focus-live #pwaUpdate,body.f
 .digits small{font-size:9px;letter-spacing:.09em;margin-top:6px;color:var(--muted);text-align:center}
 .phase-hint{margin:2px 0;text-align:center;font-size:11px;color:var(--muted);min-height:14px}
 .focus-actions{flex-shrink:0}
-.work-secondary{gap:8px;margin-top:7px}
-.work-secondary button{flex:1}
 .focus .primary{font-size:16px}
 .focus #mainAction{min-height:58px}
 .log-heading{font-size:13px;gap:4px}
@@ -40,19 +38,10 @@ body.focus-live header,body.focus-live #status,body.focus-live #pwaUpdate,body.f
 .stepper button{min-height:52px;font-size:23px;padding:0}
 .stepper input{margin:0;text-align:center;min-height:52px;font-weight:750;font-size:22px;padding:2px 0;appearance:textfield;-moz-appearance:textfield}
 .stepper input::-webkit-inner-spin-button,.stepper input::-webkit-outer-spin-button{appearance:none;margin:0}
-.quick-confirm{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
-.quick-confirm button{min-height:55px;line-height:1.2;padding:7px 5px;font-size:13px}
-.quick-confirm .primary{font-size:15px}
+.confirmed{display:grid;background:var(--card);border:1px solid var(--success-border);border-radius:13px}
 .quick-confirm #same{border-color:var(--success-border);color:var(--accent)}
-.log-extras{gap:4px}
-.log-extras button{min-height:44px}
-.confirmed{display:grid;gap:4px;justify-items:center;background:var(--card);border:1px solid var(--success-border);border-radius:13px;padding:12px}
-.confirmed strong{font-size:19px}
-.confirmed span{font-size:22px;font-weight:800}
-.confirmed button{width:100%;margin-top:5px}
 .focus-footer{flex-shrink:0;border-top:1px solid var(--border)}
 .focus-footer .row{gap:5px}
-.focus-footer #next{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
 .focus-footer button{white-space:nowrap;min-height:44px}
 .focus-message{font-size:10px;color:var(--muted);line-height:1.2;min-height:12px}
 .focus-message.error{color:var(--danger)}
@@ -64,14 +53,12 @@ body.focus-live header,body.focus-live #status,body.focus-live #pwaUpdate,body.f
 .focus.entry .timer-face{width:min(145px,41vw,22dvh)}
 .phase-hint{font-size:10px;min-height:12px}
 .stepper{grid-template-columns:44px minmax(0,1fr) 44px;gap:2px}
-.quick-confirm button{min-height:48px}
 .focus .log-extras button{min-height:44px}
 }
 @media(max-width:350px){.focus{padding-inline:9px}
 .stepper{grid-template-columns:44px minmax(0,1fr) 44px}
 .quick-fields{gap:5px}
 .stepper input{font-size:18px}
-.quick-confirm .primary{font-size:13px}
 }
 @media(orientation:landscape) and (max-height:520px){.focus{width:100%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr auto;gap:4px 16px;max-width:900px}
 .focus-top{grid-column:1/-1}
