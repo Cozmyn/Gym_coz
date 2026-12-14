@@ -258,15 +258,20 @@ export function bindFocusDialogs({
     if (!s.logs.length) $('setRows').textContent = 'Nicio serie confirmată încă.';
   }
   $('setsButton').onclick = showSets;
-  function exerciseOptions(original = null) {
-    const recommended = details[original?.id]?.alternatives || [];
-    const different = e => details[e.id]?.equipment !== details[original?.id]?.equipment;
-    return [...E.library].filter(e => e.id !== original?.id).sort((a,b) =>
-      Number(recommended.includes(b.id)) - Number(recommended.includes(a.id)) ||
-      Number(recommended.includes(b.id) && different(b)) - Number(recommended.includes(a.id) && different(a))
-    ).map(e => '<option value="' + e.id + '">' +
-      (recommended.includes(e.id) ? 'Alternativă recomandată: ' : '') + e.name + ' · ' +
-      (details[e.id]?.equipment || e.equipment) + '</option>').join('');
+  // Both pickers use the same photo-and-name cards, with no text-only select.
+  function exerciseCard(e, choose) {
+    const card = document.createElement('button'), image = document.createElement('img');
+    const title = document.createElement('strong');
+    card.type = 'button';
+    card.className = 'alternative-card';
+    card.dataset.exercise = e.id;
+    image.src = photoPath(e.id, 0);
+    image.alt = '';
+    image.loading = 'lazy';
+    title.textContent = e.name;
+    card.append(image, title);
+    card.onclick = () => choose(e, card);
+    return card;
   }
   function replaceExercise() {
     const s = getSession();
@@ -282,19 +287,16 @@ export function bindFocusDialogs({
     openDialog('Înlocuiește exercițiul','<div id="alternativeCards" class="alternative-cards" role="group" aria-label="Alternative recomandate"></div>');
     const cards = $('alternativeCards');
     for (const e of options) {
-      const card = document.createElement('button'), image = document.createElement('img'), title = document.createElement('strong');
-      card.type='button';card.className='alternative-card';card.dataset.exercise=e.id;
-      image.src=photoPath(e.id,0);image.alt='';image.loading='lazy';title.textContent=e.name;
-      card.append(image,title);
-      card.onclick=()=>{
-        const active=getSession();
-        if (!active || active.id!==session || !F.canChangeExercise(active) || active.items[F.displayIndex(active)].key!==slot) {
-          txt('dialogError','Exercițiul s-a schimbat. Închide și redeschide alternativele.');return;
+      cards.append(exerciseCard(e, exercise => {
+        const active = getSession();
+        if (!active || active.id !== session || !F.canChangeExercise(active) ||
+            active.items[F.displayIndex(active)].key !== slot) {
+          txt('dialogError', 'Exercițiul s-a schimbat. Închide și redeschide alternativele.');
+          return;
         }
         $('dialog').close();
-        act(()=>F.replace(active,e,Date.now(),getData().standard,getData().history));
-      };
-      cards.append(card);
+        act(() => F.replace(active, exercise, Date.now(), getData().standard, getData().history));
+      }));
     }
     if (!options.length) cards.textContent='Nu există o alternativă potrivită în bibliotecă.';
   }
@@ -326,19 +328,37 @@ export function bindFocusDialogs({
     };
   }
   function appendExercise() {
-    const s = getSession(); if (!s) return;
+    const s = getSession();
+    if (!s || s.status !== 'active' || s.phase === 'complete' || s.items.length >= 60) return;
     const session = s.id;
-    openDialog('Adaugă exercițiu',
-      '<label>Exercițiu<select id="appendExercise">' + exerciseOptions() + '</select></label>' +
-      '<label>Serii<input id="appendSets" type="number" min="1" max="30" step="1" required></label>',
+    let selected = null;
+    openDialog('Adaugă exercițiu la final',
+      '<div id="appendCards" class="alternative-cards append-cards" role="group" aria-label="Alege exercițiul"></div>' +
+      '<div id="appendSettings" hidden><label>Serii<input id="appendSets" type="number" min="1" max="30" ' +
+      'step="1" required disabled></label></div>',
       () => {
-        const s = getSession(), data = getData();
-        if (!s || s.id !== session) throw Error('Sesiunea s-a schimbat.');
-        F.appendExercise(s, $('appendExercise').value, Number($('appendSets').value), uid(), Date.now(), data.standard);
-        persist(); notify('Exercițiu adăugat la final.');
+        const active = getSession(), data = getData();
+        if (!active || active.id !== session) throw Error('Sesiunea s-a schimbat.');
+        if (!selected) throw Error('Alege exercițiul din imagini.');
+        F.appendExercise(active, selected.id, Number($('appendSets').value), uid(), Date.now(), data.standard);
+        persist();
+        notify('Exercițiu adăugat la final.');
       });
-    const setDefault = () => $('appendSets').value = P.librarySets($('appendExercise').value, getData().exerciseSets);
-    $('appendExercise').onchange = setDefault; setDefault();
+    const cards = $('appendCards');
+    const options = [...E.library].sort((a, b) => a.name.localeCompare(b.name, 'ro'));
+    for (const e of options) {
+      const card = exerciseCard(e, (exercise, button) => {
+        selected = exercise;
+        for (const item of cards.querySelectorAll('button'))
+          item.setAttribute('aria-pressed', String(item === button));
+        $('appendSettings').hidden = false;
+        $('appendSets').disabled = false;
+        $('appendSets').value = P.librarySets(exercise.id, getData().exerciseSets);
+        txt('dialogError', '');
+      });
+      card.setAttribute('aria-pressed', 'false');
+      cards.append(card);
+    }
   }
   function showMenu() {
     const s = getSession();
@@ -410,5 +430,6 @@ export function bindFocusDialogs({
   $('menu').onclick = showMenu;
   $('quickDefer').onclick = deferCurrent;
   $('quickReplace').onclick = replaceExercise;
+  $('quickAppend').onclick = appendExercise;
   return {askFinish};
 }

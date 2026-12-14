@@ -1,16 +1,10 @@
-/* Focus photos, compact controls and viewport sizing. */
-/* Photo-first Focus: original strength timer sizes/typography are unchanged. */
+
+
 .focus .exercise-row{min-width:0}
 .focus .exercise-copy #last:empty{display:none}
 .focus .exercise-copy small{overflow-wrap:anywhere}
 .focus .exercise-copy h1{font-weight:750}
 .focus .photo-button img{object-fit:contain}
-.focus .next-actions{width:100%;gap:8px}
-.focus .next-actions button{width:auto;flex:1;min-width:0;padding-inline:5px;font-size:clamp(11px,3.2vw,14px)}
-.focus .work-secondary button{min-width:0;padding-inline:6px;white-space:nowrap;font-size:clamp(11px,3.6vw,15px)}
-.focus .quick-confirm button,.focus .next-actions button,.focus #mainAction,.focus #warmupStart,.focus #warmupSave,.focus .log-extras button,.focus #skipWarmup{white-space:nowrap}
-.focus .quick-confirm #same{font-size:clamp(10px,3vw,13px)}
-.focus .quick-confirm #save{font-size:clamp(11px,3.65vw,15px)}
 #warmupStart{min-height:58px;font-size:16px}
 #skipWarmup{margin-top:3px}
 #warmupActions .work-secondary:has(#endWarmup[hidden]){display:none}
@@ -32,7 +26,6 @@
  .focus .exercise-copy #target{grid-column:1;font-size:11px}
  .focus .exercise-copy #last{grid-column:2;font-size:11px;text-align:right}
  .focus .timer-zone{justify-content:flex-start;flex-shrink:0;flex-basis:auto}
- .focus .confirmed{padding:10px}
 }
 @media(max-width:699px) and (min-height:701px){
  .focus .photo-button{height:clamp(140px,calc(26dvh - 57px),220px)}
@@ -49,9 +42,6 @@
 @media(min-width:700px) and (min-height:521px){
  .focus .exercise-row{justify-content:flex-start}
  .focus .exercise-copy h1{font-size:clamp(22px,3.2vw,32px)}
- .focus .next-actions button{min-height:52px;font-size:14px}
- .focus .quick-confirm #same{font-size:14px}
- .focus .quick-confirm #save{font-size:16px}
 }
 @media(min-width:600px) and (max-height:520px){
  .focus .exercise-row{flex-direction:column;align-items:stretch;gap:2px}
@@ -60,11 +50,10 @@
  .focus .exercise-copy .series{font-size:12px;margin:0}
  .focus .exercise-copy #position{margin:0}
  .focus .exercise-copy small{font-size:10px}
- .focus .quick-confirm #same,.focus .quick-confirm #save{font-size:13px}
 }
 @media(max-width:599px) and (max-height:520px){.focus .photo-button{width:100px;height:80px}
 }
-/* Keep labels in a single line, stacking groups on very narrow screens rather than clipping. */
+
 .home-shortcuts button{white-space:nowrap;font-size:clamp(10px,3.15vw,14px);padding-inline:6px}
 .program-card-actions button,.editor-actions button,.analytics-tabs button,.journal-filters button{white-space:nowrap;min-width:0;padding-inline:5px;font-size:clamp(10px,3vw,13px)}
 @media(max-width:350px){.home-shortcuts{grid-template-columns:minmax(0,1fr)}
@@ -87,18 +76,8 @@
  .focus-footer{grid-column:1/-1;grid-row:3}
 }
 
-/* Keep the original header width. Spotify stays in the compact footer.
-   At short heights compress the confirmation card, not the timer. */
-.focus-footer .spotify-control{min-width:44px;width:44px;min-height:44px;flex-shrink:0}
-.focus-footer #next{flex:1;min-width:0}
 @media(max-width:699px) and (min-height:521px){
  .focus .exercise-row{flex-shrink:0}
- .focus .confirmed{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;padding:8px;align-items:center}
- .focus .confirmed strong{font-size:clamp(15px,4.1vw,19px);justify-self:start;white-space:nowrap}
- .focus .confirmed span{font-size:clamp(16px,4.5vw,22px);justify-self:end;white-space:nowrap}
- .focus .confirmed small,.focus .confirmed .next-actions{grid-column:1/-1}
- .focus .confirmed small{font-size:10px;justify-self:start}
- .focus .confirmed button{margin-top:0}
 }
 @media(max-width:350px) and (min-height:521px) and (max-height:700px){
  .focus{gap:4px}
@@ -106,27 +85,12 @@
  .focus .exercise-copy{gap:0 4px}
  .focus .exercise-copy #position{font-size:9px}
  .focus .exercise-copy h1{line-height:1.04}
- .focus .confirmed{padding:5px;gap:2px 4px}
- .focus .confirmed strong{font-size:14px}
- .focus .confirmed span{font-size:16px}
 }
 
-/* Allocate space by label length rather than squeezing two equal-width controls. */
-.focus .work-secondary #pauseWork,.focus .work-secondary #pauseWarmup{flex:0 0 34%}
-.focus .work-secondary #pauseWork[hidden]~#endWork,.focus .work-secondary #pauseWarmup[hidden]~#endWarmup{flex:1}
-.focus .work-secondary #endWork,.focus .work-secondary #endWarmup{flex:1}
-.focus .next-actions #pauseConfirmed{flex:0 0 39%}
-.focus .next-actions #nextSeries{flex:1}
 @media(min-width:700px) and (max-width:780px){.focus .work-secondary #endWork{font-size:14px}
 }
 
-
-/* Timer-first refinement: keep the full-width photo and text below it, but cap the photo
-   substantially below the original strength timer. Sizes are CSS-only even during resize. */
-.focus-footer .spotify-control{display:grid;place-items:center;min-width:44px;width:44px;min-height:44px;padding:0;flex:0 0 44px}
 .focus-footer .row{gap:4px}
-.focus-footer #next{flex:1;min-width:0;line-height:1.15;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.focus-footer #setsButton{flex-shrink:0}
 .focus .focus-message{line-height:1.15;min-height:12px}
 @media(max-width:699px) and (min-height:521px){
  .focus .exercise-row{flex-shrink:0;gap:3px}
@@ -143,11 +107,8 @@
  .focus .quick-fields label{margin:2px 0}
  .focus .stepper{margin-top:2px}
  .focus .stepper button,.focus .stepper input{min-height:44px}
- .focus .quick-confirm{margin-top:3px}
- .focus .quick-confirm button{min-height:44px;padding-block:5px}
  .focus .exercise-copy{gap:0 4px}
  .focus .exercise-copy #target,.focus .exercise-copy #last{line-height:1.15}
- .focus .confirmed{padding:5px;gap:2px 4px}
  #warmupLog{gap:2px}
  #warmupLog .stepper{margin:2px auto}
  #warmupLog .primary{min-height:44px}
@@ -156,7 +117,6 @@
  .focus .photo-button,.focus.entry .photo-button{height:44px;min-height:44px}
  .focus .exercise-copy h1{font-size:17px}
  .focus-footer .row{gap:3px}
- .focus-footer #next{font-size:9px}
 }
 @media(min-width:700px) and (min-height:521px){
  .focus .exercise-row{justify-content:flex-start;gap:9px}
