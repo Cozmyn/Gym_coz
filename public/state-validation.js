@@ -41,7 +41,9 @@ function validateWorkout(w,active){
  if(active&&['warmup','warmup-log'].includes(w.phase)&&(!warm||w.index!==0||w.logs.length||w.pendingSet||w.draft))fail('Încălzire activă invalidă.');
  if(active&&w.phase==='warmup-transition'&&(!warm||warm.confirmedAt==null||w.index!==0||w.logs.length||w.pendingSet||w.draft||!w.clock))fail('Tranziție după încălzire invalidă.');
  if(active){
-  if(!int(w.index,0,w.items.length-1)||!['ready','warmup-ready','warmup','warmup-log','warmup-transition','prepare','work','untimed','rest','transition','wait','log'].includes(w.phase)||!epoch(w.phaseAt)||!optional(w.workStartedAt,epoch))fail('Cronometru invalid.');
+  if(!int(w.index,0,w.items.length-1)||!['ready','warmup-ready','warmup','warmup-log','warmup-transition','prepare','work','untimed','rest','transition','wait','review','log'].includes(w.phase)||!epoch(w.phaseAt)||!optional(w.workStartedAt,epoch))fail('Cronometru invalid.');
+  if(!optional(w.manualFinish,v=>typeof v==='boolean')||!optional(w.smartTimers,v=>typeof v==='boolean'))fail('Setări sesiune invalide.');
+  if(w.phase==='review'&&(!w.manualFinish||w.clock!=null||w.pendingSet&&!w.pendingSet.logId))fail('Finalizare invalidă.');
   if(w.clock!=null&&(!object(w.clock)||!number(w.clock.total,0,86400000)||!number(w.clock.left,0,86400000)||!optional(w.clock.end,epoch)))fail('Cronometru invalid.');
   if(w.pendingSet!=null){const p=w.pendingSet;if(!object(p)||p.slot!==w.items[w.index].key||p.exercise!==w.items[w.index].id||!int(p.number,1,30)||!epoch(p.startedAt)||!epoch(p.endedAt)||!epoch(p.restStartedAt)||!optional(p.logId,v=>id(v)&&setIds.has(v))||typeof p.lastOfExercise!=='boolean'||!int(p.next,0,w.items.length))fail('Confirmare invalidă.')}
   if(w.draft!=null){const d=w.draft;if(!object(d)||!['kg','reps','rir','rpe','pain','notes'].every(k=>d[k]==null||typeof d[k]==='number'&&Number.isFinite(d[k])||string(d[k],1000)))fail('Valori provizorii invalide.')}

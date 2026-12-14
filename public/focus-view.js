@@ -56,7 +56,7 @@ export function createFocusView({ getSession, getHistory, isLive }) {
   function switchPhoto(frame) {
     const s = getSession();
     if (!s || ['warmup-ready', 'warmup', 'warmup-log'].includes(s.phase)) return;
-    const e = E.current(s);
+    const e = s.items[F.displayIndex(s)];
     if (mediaId !== e.id) mediaId = e.id;
     photoFrame = frame;
     drawPhoto(e);
@@ -161,8 +161,9 @@ export function createFocusView({ getSession, getHistory, isLive }) {
       txt('warmupElapsed', time(w.elapsedSeconds * 1000));
       if ($('warmupDistance') !== document.activeElement) $('warmupDistance').value = w.distanceKm ?? '';
     }
-    txt('next', 'URMEAZĂ: ' + E.current(s).name);
-    $('next').title = $('next').textContent;
+    txt('next', '');
+    $('next').hidden = true;
+    $('next').title = '';
   }
   function render() {
     const s = getSession();
@@ -180,11 +181,14 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     $('showPhoto').querySelector('span').textContent = '1 · ⤢';
     $('warmupActions').hidden = true;
     $('warmupLog').hidden = true;
-    const e = E.current(s),
-      n = E.count(s),
+    const display = F.displayIndex(s),
+      e = s.items[display],
+      n = E.count(s, display),
       p = s.pendingSet,
+      showingNext = display !== s.index,
       need = F.needsConfirmation(s),
       previous = F.previous(s, getHistory()),
+      displayPrevious = F.previousFor(s, e, getHistory()),
       saved = p?.logId ? s.logs.find((l) => l.id === p.logId) : null;
     txt(
       'program',
@@ -195,11 +199,11 @@ export function createFocusView({ getSession, getHistory, isLive }) {
         s.items.reduce((a, x) => a + x.sets, 0) +
         ' SERII',
     );
-    txt('position', 'EXERCIȚIUL ' + (s.index + 1) + ' / ' + s.items.length);
+    txt('position', 'EXERCIȚIUL ' + (display + 1) + ' / ' + s.items.length);
     $('progress').style.width =
       Math.min(100, (s.logs.length / s.items.reduce((a, x) => a + x.sets, 0)) * 100) + '%';
     txt('exercise', e.name);
-    txt('series', 'Seria ' + (p?.number ?? Math.min(n + 1, e.sets)) + ' / ' + e.sets);
+    txt('series', 'Seria ' + ((showingNext ? null : p?.number) ?? Math.min(n + 1, e.sets)) + ' / ' + e.sets);
     txt(
       'target',
       (e.min === e.max ? e.min : e.min + '–' + e.max) +
@@ -211,7 +215,7 @@ export function createFocusView({ getSession, getHistory, isLive }) {
         e.rest +
         ' s pauză',
     );
-    txt('last', previous ? 'Ultima: ' + fmt(previous.kg) + ' kg × ' + previous.reps : 'Prima înregistrare');
+    txt('last', displayPrevious ? 'Ultima: ' + fmt(displayPrevious.kg) + ' kg × ' + displayPrevious.reps : 'Prima înregistrare');
     drawPhoto(e);
     $('live').dataset.phase = s.phase;
     $('live').classList.toggle('entry', need);
@@ -219,17 +223,21 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     $('workActions').hidden = need || !!saved;
     $('confirmed').hidden = !saved;
     if (need) {
-      txt('entryTitle', 'Confirmă seria ' + p.number);
+      txt('entryTitle', 'Confirmă seria ' + p.number + (showingNext ? ' · ' + E.current(s).name : ''));
       draftInputs();
       $('same').hidden = !previous;
       txt('same', previous ? 'La fel: ' + fmt(previous.kg) + ' kg × ' + previous.reps : 'La fel');
       $('same').disabled = !previous;
     }
     if (saved) {
-      txt('savedValues', fmt(saved.kg) + ' kg × ' + saved.reps + ' rep.');
+      txt('savedValues', (showingNext ? saved.name + ' · ' : '') + fmt(saved.kg) + ' kg × ' + saved.reps + ' rep.');
       txt(
         'savedHint',
-        p.lastOfExercise ? 'Următorul exercițiu pornește automat.' : 'Următoarea serie pornește automat.',
+        s.phase === 'review'
+          ? 'Poți adăuga exerciții din meniu înainte de finalizare.'
+          : p.lastOfExercise
+            ? 'Următorul exercițiu pornește automat.'
+            : 'Următoarea serie pornește automat.',
       );
       txt(
         'nextSeries',
@@ -240,17 +248,9 @@ export function createFocusView({ getSession, getHistory, isLive }) {
           : '▶ Seria următoare',
       );
     }
-    const nextIndex = p?.lastOfExercise ? p.next : s.index + 1;
-    txt(
-      'next',
-      s.phase === 'warmup-transition'
-        ? 'URMEAZĂ: ' + e.name
-        : p && !p.lastOfExercise
-          ? 'URMEAZĂ: seria ' + (p.number + 1) + ' / ' + e.sets
-          : s.items[nextIndex]
-            ? 'URMEAZĂ: ' + s.items[nextIndex].name
-            : 'ULTIMUL EXERCIȚIU',
-    );
+    const next = F.previewExercise(s);
+    txt('next', next ? 'URMEAZĂ: ' + next.name : '');
+    $('next').hidden = !next;
     $('next').title = $('next').textContent;
   }
   function drawClock() {
@@ -315,7 +315,9 @@ export function createFocusView({ getSession, getHistory, isLive }) {
       'timerLabel',
       paused
         ? 'TIMER OPRIT'
-        : s.phase === 'wait'
+        : s.phase === 'review'
+          ? 'PREGĂTIT'
+          : s.phase === 'wait'
           ? 'DATE OBLIGATORII'
           : s.phase === 'untimed'
             ? 'TIMP SCURS'
@@ -329,7 +331,9 @@ export function createFocusView({ getSession, getHistory, isLive }) {
     );
     txt(
       'phaseHint',
-      s.phase === 'wait'
+      s.phase === 'review'
+        ? 'Adaugă exerciții din meniu sau finalizează.'
+        : s.phase === 'wait'
         ? 'Pauza a expirat. Salvează seria ca să continui.'
         : s.phase === 'ready'
           ? 'Apasă Start o singură dată.'
@@ -343,7 +347,8 @@ export function createFocusView({ getSession, getHistory, isLive }) {
                   : 'Continuare automată la zero.'
                 : 'Pregătește-te.',
     );
-    $('mainAction').hidden = s.phase !== 'ready';
+    $('mainAction').hidden = !['ready', 'review'].includes(s.phase);
+    txt('mainAction', s.phase === 'review' ? '✓ Finalizează' : '▶ Start antrenament');
     $('pauseWork').hidden = !['work', 'prepare', 'warmup-transition'].includes(s.phase);
     $('startAfterWarmup').hidden = s.phase !== 'warmup-transition';
     $('endWork').hidden = !['work', 'untimed'].includes(s.phase);
