@@ -22,14 +22,14 @@
 <div class="auth-mark">▰</div><p class="eyebrow accent">PERSONAL FITNESS SYSTEM</p><h1 id="accountTitle">Bine ai revenit</h1><p id="accountEmailLabel" class="muted">Datele tale, pe serverul tău.</p>
 </div>
 <div id="memberActions" class="panel" hidden><button id="accountLogout" type="button" class="danger full">Deconectare</button>
-<div class="row"><strong>Sincronizare</strong><span class="accent" id="accountSync"></span>
+<div class="row"><strong>Conexiune server</strong><span class="accent" id="accountSync"></span>
 </div>
 <div class="menu-list"><button id="syncNow">↻ Actualizează de pe server</button><button id="resolveConflict" hidden>Descarcă backup neconfirmat</button><button id="exportLocal">Descarcă o copie de siguranță JSON</button><button id="accountProfile" type="button" hidden>Profilul meu</button><button id="accountAdmin" type="button" hidden>Administrare utilizatori</button><button id="accountIntegrity" type="button" hidden>Verificare activități · anti-cheat</button>
 </div><p class="menu-caption">Datele contului sunt înregistrate pe server. Este necesară conexiunea pentru salvare, editare și ștergere.</p>
 </div>
 <form id="accountLogin" class="panel auth-form"><label>E-mail<input id="accountEmail" type="email" autocomplete="email" required maxlength="254"></label><label>Parolă<input id="accountPassword" type="password" autocomplete="current-password" maxlength="128" required></label><label id="inviteWrap" hidden>Cod de invitație<input id="accountInvite" type="password" autocomplete="off"></label><button class="primary full" id="accountSubmit" type="submit">Conectează-te</button><button class="link-button full" id="signupMode" type="button">Creează cont cu invitație</button>
 </form><p id="accountError" class="danger" role="alert"></p><input id="restoreFile" type="file" accept=".json,application/json" hidden><button id="restoreBackup" class="secondary full" hidden>Restaurează backup JSON într-un profil gol</button><button id="accountBack" class="link-button full" hidden>← Înapoi acasă</button><p class="menu-caption">Accesul necesită cont. Conturile noi se creează numai cu invitație individuală. Datele sunt citite de pe server după autentificare. Interfața poate fi instalată ca aplicație, dar utilizarea necesită conexiune.</p>
-<div class="panel"><small>GYM COMMAND CENTER · v1.0.0 RC</small><p class="menu-caption" id="offlineReadiness">Verificare fișiere offline…</p><p class="menu-caption">Pentru instalare: Chrome/Edge — Instalează aplicația; Safari pe iPhone — Partajare → Adaugă pe ecranul principal.</p><p class="menu-caption">Restaurarea JSON nu suprascrie un profil existent. Backupurile cu sesiuni active trebuie finalizate înainte de export.</p>
+<div class="panel"><small>GYM COMMAND CENTER · v1.0.0 RC</small><p class="menu-caption" id="offlineReadiness">Verificare instalare aplicație…</p><p class="menu-caption">Pentru instalare: Chrome/Edge — Instalează aplicația; Safari pe iPhone — Partajare → Adaugă pe ecranul principal.</p><p class="menu-caption">Restaurarea JSON nu suprascrie un profil existent. Backupurile cu sesiuni active trebuie finalizate înainte de export.</p>
 </div>
 </section>
 <section id="home" hidden><p class="eyebrow">ANTRENAMENTUL TĂU</p><h1>Pregătit să începi?</h1><p class="muted" id="standardDescription"></p>
@@ -44,7 +44,7 @@
 <div class="home-shortcuts"><button id="homeSettings" class="secondary">⚙ Setări standard</button><button id="homeTransition" class="secondary">⏱ Tranziție <span id="homeTransitionValue"></span></button>
 </div><p id="recent" class="panel"></p>
 <div class="home-shortcuts"><button id="openJournal" class="secondary">▦ Jurnalul meu</button><button id="openAnalytics" class="secondary">↗ Progresul meu</button>
-</div><button id="homeSpotify" class="secondary full spotify-home">♫ Conectează Spotify</button><p id="homeSpotifyStatus" class="menu-caption spotify-status" role="status"></p><button id="homeAccount" class="account-card"><span>Cont & sincronizare</span><strong id="homeAccountLabel"></strong><small id="homeSync"></small></button>
+</div><button id="homeSpotify" class="secondary full spotify-home">♫ Conectează Spotify</button><p id="homeSpotifyStatus" class="menu-caption spotify-status" role="status"></p><button id="homeAccount" class="account-card"><span>Cont & server</span><strong id="homeAccountLabel"></strong><small id="homeSync"></small></button>
 </section>
 <section id="journal" hidden>
 <div id="journalListView">
@@ -68,7 +68,7 @@
 <div id="journalSportsList">
 </div>
 <div id="sportHistory">
-<div class="row"><strong>Istoric sporturi</strong><button id="sportSyncNow" type="button" class="secondary" >↻ Sincronizează</button>
+<div class="row"><strong>Istoric sporturi</strong><button id="sportSyncNow" type="button" class="secondary" >↻ Actualizează</button>
 </div><p id="sportSync" class="journal-sync"></p>
 
 <div class="menu-list"><button id="sportExport" type="button" class="secondary full" >↓ CSV — activități sportive</button><button id="sportBackup" type="button" class="secondary full" >↓ Export JSON — sporturi</button>

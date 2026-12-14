@@ -448,18 +448,15 @@ export function createSportUI({
       renderHistory();
     });
   for (const id of ['sportReviewMinutes', 'sportReviewDate', 'sportReviewKcal']) $(id).oninput = preview;
-  $('sportExport').onclick = () =>
-    downloadFile(
-      'gym-sporturi-' + localDate(Date.now()) + '.csv',
-      csv(sportCsv(store.rows)),
-      'text/csv;charset=utf-8',
-    );
-  $('sportBackup').onclick = () =>
-    downloadFile(
-      'gym-sporturi-' + localDate(Date.now()) + '.json',
-      JSON.stringify(store.localExport(), null, 2),
-      'application/json',
-    );
+  $('sportExport').onclick = () => void action(async () => {
+    if(!await store.refresh())throw Error('Serverul nu a confirmat istoricul.');
+    downloadFile('gym-sporturi-'+localDate(Date.now())+'.csv',csv(sportCsv(store.rows)),'text/csv;charset=utf-8');
+  });
+  $('sportBackup').onclick = () => void action(async () => {
+    if(!await store.refresh())throw Error('Serverul nu a confirmat istoricul.');
+    await store.loadComposition();
+    downloadFile('gym-sporturi-'+localDate(Date.now())+'.json',JSON.stringify(store.localExport(),null,2),'application/json');
+  });
   document.addEventListener('visibilitychange', visibility);
   window.addEventListener('pagehide', () => stopTracking());
   window.addEventListener('online', () => {

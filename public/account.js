@@ -67,7 +67,7 @@ export async function restoreAccount(){
   return {...initial,notice:'Server indisponibil. Reîncarcă pagina după reconectare.'};
  }
 }
-export function createAccountClient({initial,getState,applyState,report,canAdopt}){
+export function createAccountClient({initial,getState,applyState,report}){
  const selection=initial.selection,member=selection?.kind==='account';
  let confirmed=initial.envelope?.state??null,revision=initial.envelope?.revision??0;
  let serial=confirmed?JSON.stringify(confirmed):null,pending=null,running=null,restoring=false,stopped=false,blocked=false,unreachable=false,needsRefresh=false,status='',recoveryDraft=null,checkingSession=null,loggingOut=false;
@@ -132,6 +132,7 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
     if(e.status===401||e.status===403){invalidateSession();return false}
     if(pending)recoveryDraft=JSON.parse(pending);pending=null;
     needsRefresh=true;unreachable=!e.status||e.status>=500;
+    publish('Se verifică serverul · cererea nu a fost confirmată');
     // The failed edit is never replayed on top of a newer server revision.
     // On ambiguous timeouts read the authoritative state, including any commit.
     if(navigator.onLine){
@@ -189,6 +190,7 @@ export function createAccountClient({initial,getState,applyState,report,canAdopt
   }finally{restoring=false}
  }
  async function exportServer(){
+  if(pending&&!await flush())throw err('Serverul nu a confirmat modificările.');
   const p=await request('state');identity(p);download(p.state,selection.id)
  }
  function exportRecovery(){

@@ -103,5 +103,5 @@ export function createSportStore({account,getMeasurements,onChange=()=>{},onErro
  }
  return {initialize,member,scope,setActive,patchActive,save,remove,flush:refresh,refresh,detail,edit,loadComposition,saveComposition,removeComposition,prepareLogout,clearCache,localExport,
   get ready(){return ready},get active(){return state.active},get rows(){return state.rows},get composition(){return state.composition},
-  get pending(){return 0},get truncated(){return state.truncated},get blocked(){return blocked},get error(){return lastError}};
+  get pending(){return 0},get truncated(){return state.truncated},get blocked(){return blocked},get error(){return lastError||(legacy?'Există un backup vechi de recuperat din exportul JSON.':'')}};
 }
